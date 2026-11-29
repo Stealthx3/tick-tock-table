@@ -1,0 +1,428 @@
+// SPDX-FileCopyrightText: Tick-Tock contributors
+// SPDX-License-Identifier: GPL-2.0-or-later
+//
+// The Table (artbook rules 5.1 to 5.9, plates pp. 105 to 119): the desktop
+// containment of the Tick-Tock shell. Empty by default: the wallpaper and
+// nothing else until asked (rule 5.3). Any Plasma widget can be added and
+// runs unchanged (rule 5.1), placed by Plasma's own AppletsLayout, as on
+// Plasma's desktop containment. A right-click, a press and hold, a pen's
+// barrel button or the Menu key on bare wallpaper opens the Table pie
+// (rules 5.3, 5.5), drawn by org.ticktock.pieengine and driven by
+// org.ticktock.input. The widget overlay is a second containment
+// (org.ticktock.table.overlay) that this Table holds; it lifts the Table's
+// widgets over the windows (rules 5.2, 5.7).
+//
+// Milestone M4 prototype. The look is a placeholder until tick-tock-themes.
+
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import QtQuick.Window
+
+import org.kde.plasma.plasmoid
+import org.kde.plasma.core as PlasmaCore
+import org.kde.kirigami as Kirigami
+import org.kde.draganddrop as DragDrop
+import org.kde.taskmanager as TaskManager
+import org.kde.plasma.workspace.dbus as DBus
+import org.kde.kcmutils as KCM
+import org.kde.plasma.private.containmentlayoutmanager as ContainmentLayoutManager
+
+import org.ticktock.table as Table
+
+ContainmentItem {
+    id: root
+
+    readonly property string overlayPlugin: "org.ticktock.table.overlay"
+    /// The overlay containment's root item, once it exists (see ensureOverlay).
+    property Item overlay: null
+    /// True while the overlay has lifted this Table's widgets (rule 5.2).
+    property bool lifted: false
+    /// The Table pie window (TablePieWindow.qml), loaded on first use.
+    readonly property var pieWindow: pieLoader.item
+    /// Test and debugging aid: the last Table pie opened, as "x,y:id,id,...".
+    property string lastPie: ""
+
+    // PLACEHOLDER screen name for the hub (rule 5.5 "the hub names the
+    // screen"); no document says how a screen is named.
+    readonly property string screenName: "Screen " + (Plasmoid.screen + 1)
+
+    TaskManager.VirtualDesktopInfo {
+        id: virtualDesktops
+    }
+
+    // ---- the Table pie ------------------------------------------------------
+
+    function tableState() {
+        const ids = virtualDesktops.desktopIds;
+        const names = virtualDesktops.desktopNames;
+        const desktops = [];
+        for (let i = 0; i < ids.length; ++i) {
+            desktops.push({ id: String(ids[i]), name: names[i] || ("Desktop " + (i + 1)) });
+        }
+        return {
+            screenName: root.screenName,
+            desktops: desktops,
+            currentDesktop: String(virtualDesktops.currentDesktop),
+            widgetsLocked: Plasmoid.immutable,
+            overlayAvailable: root.overlay !== null,
+            // PLACEHOLDER: Paste, New folder and New file land in the Table
+            // card (rule 5.6), which is not built yet; they stay dimmed.
+            canPaste: false,
+            canCreateFiles: false,
+            canCreateNote: root.noteInstalled,
+            // PLACEHOLDER: Mirror, Extend and Only this need libkscreen in
+            // host code; Arrange opens the display settings.
+            canChangeScreens: false,
+            canArrangeScreens: true,
+            canCreateDesktop: true,
+            slideshow: Plasmoid.wallpaperPlugin === "org.kde.slideshow",
+            // PLACEHOLDER: the clock-dial wallpaper (rule 5.4) is not built yet.
+            dialAvailable: false,
+        };
+    }
+
+    function openTablePie(x, y, held, mode) {
+        if (!pieLoader.item) {
+            console.warn("tick-tock-table: the Table pie cannot open:", pieLoader.errorString);
+            return;
+        }
+        const json = Table.TablePieMenu.document(root.tableState());
+        const win = pieLoader.item;
+        win.width = root.width;
+        win.height = root.height;
+        // PLACEHOLDER: the compositor puts the surface on its chosen output;
+        // opening on the screen under the pointer (rule 5.9) needs checking
+        // with several screens (docs/status.md, Linux machine checklist).
+        // Opened as by a click, never as held: when the pie's surface maps
+        // under a held button, KWin moves the pointer focus to it, and the
+        // button's release reaches neither surface (seen on Plasma 6.8.3 in
+        // the nested session). So a right-drag cannot choose in one stroke
+        // yet; the pie stays open on release and a click chooses.
+        // docs/status.md, open points.
+        if (!win.controller.summonJson(json, x, y, mode, false, false)) {
+            console.warn("tick-tock-table: the Table pie was refused:", win.controller.lastError);
+            return;
+        }
+        win.visible = true;
+        win.requestActivate();
+        const levels = win.controller.levels;
+        const slices = levels.length > 0 ? levels[levels.length - 1].slices : [];
+        const items = JSON.parse(json).menu.items;
+        root.lastPie = Math.round(x) + "," + Math.round(y) + ":" + slices.map(s => items[s.index].id + "@" + Math.round(s.center)).join(",");
+        console.info("tick-tock-table: Table pie open at", root.lastPie);
+    }
+
+    function runAction(path, type, args) {
+        console.info("tick-tock-table: chose", path.join("/"), type, JSON.stringify(args));
+        switch (type) {
+        case "table.add-widget":
+            Plasmoid.internalAction("add widgets").trigger();
+            break;
+        case "table.overlay.toggle":
+            root.toggleOverlay();
+            break;
+        case "table.settings":
+            Plasmoid.internalAction("configure").trigger();
+            break;
+        case "table.wallpaper":
+            root.wallpaperAction(args.do);
+            break;
+        case "table.desktop.activate": {
+            const index = virtualDesktops.desktopIds.map(String).indexOf(args.desktop);
+            if (index >= 0) {
+                callKWin("/KWin", "org.kde.KWin", "setCurrentDesktop", [new DBus.int32(index + 1)], "(i)");
+            }
+            break;
+        }
+        case "table.desktop.new":
+            callKWin("/VirtualDesktopManager", "org.kde.KWin.VirtualDesktopManager", "createDesktop",
+                     [new DBus.uint32(virtualDesktops.numberOfDesktops), new DBus.string("")], "(us)");
+            break;
+        case "table.screens":
+            if (args.mode === "arrange") {
+                // The display settings (kscreen's module), as Plasma's own
+                // "Configure Display Settings" action does.
+                KCM.KCMLauncher.openSystemSettings("kcm_kscreen");
+            }
+            break;
+        case "table.new":
+            if (args.kind === "note") {
+                root.addWidget("org.kde.plasma.notes");
+            }
+            break;
+        default:
+            console.warn("tick-tock-table: no host action for", type);
+        }
+    }
+
+    function wallpaperAction(what) {
+        switch (what) {
+        case "choose":
+            Plasmoid.internalAction("configure").trigger();
+            break;
+        case "slideshow":
+            Plasmoid.wallpaperPlugin = "org.kde.slideshow";
+            break;
+        case "next": {
+            // The slideshow wallpaper's own actions are Open and Next, in that
+            // order (plasma-workspace, wallpapers/image).
+            const actions = root.wallpaper ? root.wallpaper.contextualActions : [];
+            if (actions.length > 0) {
+                actions[actions.length - 1].trigger();
+            }
+            break;
+        }
+        }
+    }
+
+    function callKWin(path, iface, member, args, signature) {
+        DBus.SessionBus.asyncCall({
+            service: "org.kde.KWin",
+            path: path,
+            interface: iface,
+            member: member,
+            arguments: args,
+            signature: signature,
+        });
+    }
+
+    // ---- widgets ------------------------------------------------------------
+
+    property bool noteInstalled: false
+
+    /// Adds a widget through plasmashell's scripting API, which is what the
+    /// shell package's layout.js uses too.
+    function addWidget(plugin) {
+        return Plasmoid.corona.evaluateScript("var t = desktopById(" + Plasmoid.id + "); if (t) t.addWidget('" + plugin + "');");
+    }
+
+    /// The widget container at (x, y) in the widget layer, if any.
+    function widgetAt(x, y) {
+        const kids = appletsLayout.children;
+        for (let i = 0; i < kids.length; ++i) {
+            const k = kids[i];
+            if (k.visible && k.applet !== undefined && x >= k.x && x < k.x + k.width && y >= k.y && y < k.y + k.height) {
+                return k;
+            }
+        }
+        return null;
+    }
+
+    function widgetCount() {
+        const kids = appletsLayout.children;
+        let n = 0;
+        for (let i = 0; i < kids.length; ++i) {
+            if (kids[i].applet !== undefined) {
+                ++n;
+            }
+        }
+        return n;
+    }
+
+    function findOverlay() {
+        const applets = Plasmoid.applets;
+        for (let i = 0; i < applets.length; ++i) {
+            if (applets[i].pluginName === root.overlayPlugin) {
+                return root.itemFor(applets[i]);
+            }
+        }
+        return null;
+    }
+
+    function ensureOverlay() {
+        let item = root.findOverlay();
+        if (!item && !Plasmoid.immutable) {
+            // A Table made after the first start (a new screen) has no
+            // overlay from layout.js; add it the same way.
+            root.addWidget(root.overlayPlugin);
+            item = root.findOverlay();
+        }
+        if (item && item !== root.overlay) {
+            item.table = root;
+            root.overlay = item;
+            console.info("tick-tock-table: widget overlay ready on", root.screenName);
+        }
+    }
+
+    function toggleOverlay() {
+        if (root.overlay) {
+            root.overlay.toggle();
+        }
+    }
+
+    /// Called by the overlay: hands it the widget layer, or takes it back.
+    function liftInto(target) {
+        widgetLayer.parent = target;
+        root.lifted = true;
+    }
+    function putBack() {
+        widgetLayer.parent = tableArea;
+        root.lifted = false;
+    }
+
+    Connections {
+        target: Plasmoid
+        function onAppletsChanged() {
+            Qt.callLater(root.ensureOverlay);
+        }
+    }
+
+    Timer {
+        // Applets are restored after the containment; look once the Table has
+        // settled.
+        interval: 1500
+        running: true
+        onTriggered: {
+            root.ensureOverlay();
+            const known = Plasmoid.corona.evaluateScript("print(knownWidgetTypes.indexOf('org.kde.plasma.notes') >= 0)");
+            root.noteInstalled = String(known).trim() === "true";
+        }
+    }
+
+    // ---- layout ---------------------------------------------------------------
+
+    Item {
+        id: tableArea
+        anchors.fill: parent
+
+        // The widget layer keeps fixed geometry, so lifting it into the overlay
+        // window and putting it back never relayouts the widgets.
+        Item {
+            id: widgetLayer
+            x: root.availableScreenRect ? root.availableScreenRect.x : 0
+            y: root.availableScreenRect ? root.availableScreenRect.y : 0
+            width: root.availableScreenRect ? root.availableScreenRect.width : root.width
+            height: root.availableScreenRect ? root.availableScreenRect.height : root.height
+
+            DragDrop.DropArea {
+                id: dropArea
+                anchors.fill: parent
+                preventStealing: true
+                onDragEnter: event => {
+                    if (Plasmoid.immutable) {
+                        event.ignore();
+                    }
+                }
+                onDragMove: event => {
+                    appletsLayout.showPlaceHolderAt(Qt.rect(event.x - appletsLayout.minimumItemWidth / 2,
+                                                            event.y - appletsLayout.minimumItemHeight / 2,
+                                                            appletsLayout.minimumItemWidth,
+                                                            appletsLayout.minimumItemHeight));
+                }
+                onDragLeave: appletsLayout.hidePlaceHolder()
+                onDrop: event => {
+                    // PLACEHOLDER: a file dropped on bare wallpaper should add
+                    // the Table card and land in it (rule 5.6); for now Plasma
+                    // handles the drop (widgets from the picker, or an icon).
+                    root.processMimeData(event.mimeData,
+                                         event.x - appletsLayout.placeHolder.width / 2,
+                                         event.y - appletsLayout.placeHolder.height / 2);
+                    event.accept(event.proposedAction);
+                    appletsLayout.hidePlaceHolder();
+                }
+            }
+
+            ContainmentLayoutManager.AppletsLayout {
+                id: appletsLayout
+                anchors.fill: parent
+                relayoutLock: width !== root.availableScreenRect.width || height !== root.availableScreenRect.height
+                configKey: "ItemGeometries-" + Math.round(root.screenGeometry.width) + "x" + Math.round(root.screenGeometry.height)
+                fallbackConfigKey: root.availableScreenRect.width > root.availableScreenRect.height ? "ItemGeometriesHorizontal" : "ItemGeometriesVertical"
+                containment: Plasmoid
+                containmentItem: root
+                // The overlay is a containment held by the Table, not a widget
+                // on it.
+                acceptsAppletCallback: (applet, x, y) => applet.pluginName !== root.overlayPlugin
+                // The pie replaces Plasma's edit mode as the way in (case study
+                // p. 58): a press and hold on bare wallpaper opens the Table pie.
+                // Widgets still move after a press and hold on themselves until
+                // the widget pie (rule 2.39) takes over.
+                editModeCondition: Plasmoid.immutable ? ContainmentLayoutManager.AppletsLayout.Locked : ContainmentLayoutManager.AppletsLayout.Manual
+                minimumItemWidth: Kirigami.Units.gridUnit * 3
+                minimumItemHeight: minimumItemWidth
+                cellWidth: Kirigami.Units.iconSizes.small
+                cellHeight: cellWidth
+                defaultItemWidth: cellWidth * 6
+                defaultItemHeight: cellHeight * 6
+
+                appletContainerComponent: ContainmentLayoutManager.BasicAppletContainer {
+                    editModeCondition: Plasmoid.immutable ? ContainmentLayoutManager.ItemContainer.Locked : ContainmentLayoutManager.ItemContainer.AfterPressAndHold
+                    onAppletChanged: applet.visible = true
+                }
+                placeHolder: ContainmentLayoutManager.PlaceHolder {}
+
+                // Bare wallpaper: every input here belongs to the Table pie.
+                // Below the widgets (z), so a widget keeps its own input.
+                Loader {
+                    id: inputLoader
+                    z: -1
+                    anchors.fill: parent
+                    enabled: !root.lifted
+                    // Loaded by path, so a missing org.ticktock.input module
+                    // leaves the Table working without its pie.
+                    source: pieLoader.status === Loader.Ready ? "PieInputSurface.qml" : ""
+                    onLoaded: {
+                        item.controller = Qt.binding(() => pieLoader.item ? pieLoader.item.controller : null);
+                        item.containmentMask = bareWallpaper;
+                    }
+                }
+                // Input over a widget is the widget's own: it skips the pie
+                // surface and reaches the widget, then Plasma's context menu.
+                // PLACEHOLDER until the widget pie (rule 2.39).
+                QtObject {
+                    id: bareWallpaper
+                    function contains(point: point): bool {
+                        return !root.widgetAt(point.x, point.y);
+                    }
+                }
+                Connections {
+                    target: inputLoader.item
+                    function onSummonRequested(kind, x, y, held, mode) {
+                        if (kind === "context") {
+                            const p = inputLoader.item.mapToItem(root, x, y);
+                            root.openTablePie(p.x, p.y, held, mode);
+                        }
+                    }
+                }
+
+                // While lifted into the overlay, a click on empty space puts
+                // everything back (rule 5.2).
+                MouseArea {
+                    z: -1
+                    anchors.fill: parent
+                    enabled: root.lifted
+                    visible: root.lifted
+                    acceptedButtons: Qt.LeftButton | Qt.RightButton
+                    onClicked: root.toggleOverlay()
+                }
+            }
+        }
+    }
+
+    Loader {
+        id: pieLoader
+        source: "TablePieWindow.qml"
+        onStatusChanged: {
+            if (status === Loader.Error) {
+                console.warn("tick-tock-table: the Table pie needs the QML modules org.ticktock.pieengine and org.ticktock.input");
+            }
+        }
+    }
+
+    Connections {
+        target: pieLoader.item ? pieLoader.item.controller : null
+        function onActivated(path, type, args) {
+            // After the pie's surface is gone, so a surface the action opens
+            // (the overlay) gets the keyboard focus.
+            Qt.callLater(root.runAction, path, type, args);
+        }
+        function onClosed(reason) {
+            console.info("tick-tock-table: Table pie closed, reason", reason);
+        }
+    }
+
+    Component.onCompleted: {
+        console.info("tick-tock-table: the Table is ready on", root.screenName);
+    }
+}

@@ -1,0 +1,20 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Tick-Tock contributors"
+            }
+        ],
+        "Category": "Containments",
+        "Description": "The Tick-Tock widget overlay: lifts the Table's widgets over dimmed windows",
+        "Icon": "view-grid",
+        "Id": "org.ticktock.table.overlay",
+        "License": "GPL-2.0+",
+        "Name": "Tick-Tock Widget Overlay",
+        "Version": "0.1.0",
+        "Website": "https://github.com/Stealthx3/tick-tock-table"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-ContainmentType": "CustomEmbedded"
+}

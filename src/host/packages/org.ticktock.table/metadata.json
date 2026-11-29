@@ -1,0 +1,20 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Tick-Tock contributors"
+            }
+        ],
+        "Category": "Containments",
+        "Description": "The Tick-Tock Table: an empty desktop with the Table pie on right-click",
+        "Icon": "user-desktop",
+        "Id": "org.ticktock.table",
+        "License": "GPL-2.0+",
+        "Name": "Tick-Tock Table",
+        "Version": "0.1.0",
+        "Website": "https://github.com/Stealthx3/tick-tock-table"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-ContainmentType": "Desktop"
+}

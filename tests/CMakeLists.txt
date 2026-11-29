@@ -6,3 +6,56 @@ add_executable(table_core_version_test core_version_test.cpp)
 target_link_libraries(table_core_version_test PRIVATE TickTock::TableCore)
 target_compile_definitions(table_core_version_test PRIVATE EXPECTED_VERSION="${PROJECT_VERSION}")
 add_test(NAME tick-tock-table.core.version COMMAND table_core_version_test)
+
+# The Table pie against rule 5.5. With the pie engine in the same build (the
+# tick-tock-shell integration build) or installed, the menu document also goes
+# through the engine's own reader and layout.
+add_executable(table_pie_test table_pie_test.cpp)
+target_link_libraries(table_pie_test PRIVATE TickTock::TableCore)
+if(NOT TARGET TickTock::PieEngineCore)
+    find_package(TickTockPieEngine 0.1 QUIET)
+endif()
+if(TARGET TickTock::PieEngineCore)
+    target_link_libraries(table_pie_test PRIVATE TickTock::PieEngineCore)
+    target_compile_definitions(table_pie_test PRIVATE TICKTOCK_WITH_PIEENGINE)
+    message(STATUS "tick-tock-table: the Table pie test validates with the pie engine")
+endif()
+add_test(NAME tick-tock-table.core.table-pie COMMAND table_pie_test)
+
+# The renderer's QML type gives the same document as the core.
+if(TICKTOCK_BUILD_RENDERER)
+    find_package(Qt6 ${QT_MIN_VERSION} REQUIRED COMPONENTS QuickTest)
+    add_executable(table_qml_test qml_test.cpp)
+    target_link_libraries(table_qml_test PRIVATE Qt6::QuickTest Qt6::Qml)
+    add_test(NAME tick-tock-table.renderer.qml COMMAND table_qml_test -input "${CMAKE_CURRENT_SOURCE_DIR}/qml" -import "${CMAKE_BINARY_DIR}/bin")
+    set_tests_properties(tick-tock-table.renderer.qml PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+endif()
+
+# The exit check, end to end (e2e/test-table.sh): in a headless nested KWin,
+# plasmashell loads the Tick-Tock shell package with this project's layout.js
+# and defaults; the Table is empty with its overlay, a right-click opens the
+# Table pie, a stroke to Widgets lifts the widgets, and a widget installed
+# with kpackagetool6 (as the KDE Store installs one) runs on the Table. Needs
+# the host layer, kwin_wayland, plasmashell, the engine's and the input
+# layer's QML modules and tick-tock-input's fake-input driver in the same
+# build: tick-tock-shell's integration build.
+find_program(KWIN_WAYLAND_EXECUTABLE kwin_wayland)
+find_program(PLASMASHELL_EXECUTABLE plasmashell)
+if(TICKTOCK_BUILD_HOST AND KWIN_WAYLAND_EXECUTABLE AND PLASMASHELL_EXECUTABLE
+   AND TARGET TickTockPieEngineQml AND TARGET TickTockInputQml AND TARGET ticktock-fake-input)
+    # tick-tock-shell stages its shell package in <build>/share at build time.
+    set(_shell_package "${CMAKE_BINARY_DIR}/share/plasma/shells/org.ticktock.desktop")
+    add_test(NAME tick-tock-table.e2e.table
+        COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/e2e/test-table.sh"
+            "${CMAKE_BINARY_DIR}/bin"
+            "${TICKTOCK_TABLE_STAGE_DIR}"
+            "${_shell_package}"
+            "${TICKTOCK_TABLE_SHELL_FILES_DIR}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/e2e/test-widget"
+            $<TARGET_FILE:ticktock-fake-input>
+            "$<TARGET_PROPERTY:TickTockInputQml,SOURCE_DIR>/../../data/desktop-release1.json")
+    set_tests_properties(tick-tock-table.e2e.table PROPERTIES LABELS e2e TIMEOUT 240)
+else()
+    message(STATUS "tick-tock-table: the end-to-end test needs the host layer, kwin_wayland, plasmashell, "
+                   "org.ticktock.pieengine, org.ticktock.input and ticktock-fake-input in one build (tick-tock-shell); skipped")
+endif()

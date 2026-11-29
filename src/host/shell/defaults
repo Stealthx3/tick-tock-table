@@ -1,0 +1,23 @@
+# SPDX-FileCopyrightText: KDE plasma-desktop contributors <https://invent.kde.org/plasma/plasma-desktop>
+# SPDX-FileCopyrightText: Tick-Tock contributors
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# Shell package defaults for org.ticktock.desktop, from tick-tock-table
+# (src/host/shell/defaults), milestone M4, from plasma-desktop's
+# desktoppackage defaults (Plasma/6.6). The desktop containment of every
+# screen is the Table. A right-click on bare wallpaper never reaches Plasma's
+# context menu: the Table takes it for the Table pie. The context menu stays
+# for a right-click on a widget until the widget pie (rule 2.39) replaces it.
+[Desktop]
+Containment=org.ticktock.table
+ToolBox=
+RuntimePlatform=Desktop
+
+[Desktop][ContainmentActions]
+RightButton;NoModifier=org.kde.contextmenu
+
+[Panel]
+Containment=org.kde.panel
+ToolBox=org.kde.paneltoolbox
+[Panel][ContainmentActions]
+RightButton;NoModifier=org.kde.contextmenu

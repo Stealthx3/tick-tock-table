@@ -1,0 +1,190 @@
+// SPDX-FileCopyrightText: Tick-Tock contributors
+// SPDX-License-Identifier: GPL-2.0-or-later
+//
+// The Table pie against artbook rule 5.5 and the atlas page (p. 73): eight
+// slices in their clockwise order, Paste at 3 o'clock, the three submenus,
+// every virtual desktop plus New, and dimming that keeps every slot in place.
+// With the pie engine in the same build (TICKTOCK_WITH_PIEENGINE), the menu
+// document also goes through the engine's own reader and layout.
+
+#include <tablepie.h>
+
+#ifdef TICKTOCK_WITH_PIEENGINE
+#include <geometry.h>
+#include <menuformat.h>
+#endif
+
+#include <cmath>
+#include <cstdio>
+#include <string>
+#include <vector>
+
+using namespace ticktock::table;
+
+static int failures = 0;
+
+#define CHECK(cond)                                                                                                                                            \
+    do {                                                                                                                                                       \
+        if (!(cond)) {                                                                                                                                         \
+            std::fprintf(stderr, "%s:%d: CHECK failed: %s\n", __FILE__, __LINE__, #cond);                                                                    \
+            ++failures;                                                                                                                                        \
+        }                                                                                                                                                      \
+    } while (false)
+
+static std::vector<std::string> ids(const Slice &s)
+{
+    std::vector<std::string> out;
+    for (const auto &i : s.items) {
+        out.push_back(i.id);
+    }
+    return out;
+}
+
+static std::vector<std::string> labels(const Slice &s)
+{
+    std::vector<std::string> out;
+    for (const auto &i : s.items) {
+        out.push_back(i.label);
+    }
+    return out;
+}
+
+static const Slice *child(const Slice &s, const std::string &id)
+{
+    for (const auto &i : s.items) {
+        if (i.id == id) {
+            return &i;
+        }
+    }
+    return nullptr;
+}
+
+static TableState everythingPossible()
+{
+    TableState st;
+    st.screenName = "Screen 1";
+    st.desktops = {{"d1", "Desktop 1"}, {"d2", "Desktop 2"}, {"d3", "Desktop 3"}};
+    st.currentDesktop = "d2";
+    st.overlayAvailable = true;
+    st.canPaste = true;
+    st.canCreateFiles = true;
+    st.canCreateNote = true;
+    st.canChangeScreens = true;
+    st.canArrangeScreens = true;
+    st.canCreateDesktop = true;
+    st.slideshow = true;
+    st.dialAvailable = true;
+    return st;
+}
+
+static void testOrder()
+{
+    const Slice pie = tablePie(everythingPossible());
+    // Rule 5.5: clockwise from the top.
+    CHECK((labels(pie) == std::vector<std::string>{"Add widget", "Widgets", "Paste", "New", "Screens", "Desktops", "Settings", "Wallpaper"}));
+    CHECK((ids(pie) == std::vector<std::string>{"add-widget", "widgets", "paste", "new", "screens", "desktops", "settings", "wallpaper"}));
+    // Paste keeps its anchored slot on the right: item 2 of 8 points to 3 o'clock.
+    CHECK(pie.items.size() == 8 && pie.items[2].id == "paste");
+
+    const Slice *wallpaper = child(pie, "wallpaper");
+    CHECK(wallpaper && (labels(*wallpaper) == std::vector<std::string>{"Next", "Choose…", "Dial", "Slideshow"}));
+    const Slice *screens = child(pie, "screens");
+    CHECK(screens && (labels(*screens) == std::vector<std::string>{"Mirror", "Extend", "Arrange", "Only this"}));
+    const Slice *desktops = child(pie, "desktops");
+    CHECK(desktops && (labels(*desktops) == std::vector<std::string>{"Desktop 1", "Desktop 2", "Desktop 3", "New"}));
+    CHECK(desktops && desktops->items[1].description == "Current");
+    CHECK(desktops && desktops->items[1].actionArgs.at("desktop") == "d2");
+    const Slice *newMenu = child(pie, "new");
+    CHECK(newMenu && (labels(*newMenu) == std::vector<std::string>{"Folder", "File", "Note"}));
+
+    // The hub names the virtual desktop and the screen.
+    CHECK(pie.label == "The Table");
+    CHECK(pie.description == "Desktop 2 · Screen 1");
+
+    // Leaves carry the host's action types; submenus carry none.
+    CHECK(child(pie, "widgets")->actionType == std::string(actions::ToggleOverlay));
+    CHECK(child(pie, "add-widget")->actionType == std::string(actions::AddWidget));
+    CHECK(child(pie, "settings")->actionType == std::string(actions::Settings));
+    CHECK(wallpaper && wallpaper->actionType.empty());
+}
+
+static void testDimmingKeepsSlots()
+{
+    TableState st; // nothing possible, widgets locked
+    st.widgetsLocked = true;
+    st.desktops = {{"d1", "Desktop 1"}};
+    st.currentDesktop = "d1";
+    const Slice pie = tablePie(st);
+    // Same eight slots in the same order (rules 2.28, 2.30): nothing closes up.
+    CHECK((ids(pie) == std::vector<std::string>{"add-widget", "widgets", "paste", "new", "screens", "desktops", "settings", "wallpaper"}));
+    CHECK(!child(pie, "add-widget")->enabled);
+    CHECK(!child(pie, "widgets")->enabled);
+    CHECK(!child(pie, "paste")->enabled);
+    CHECK(child(pie, "settings")->enabled);
+    const Slice *wallpaper = child(pie, "wallpaper");
+    CHECK(wallpaper && wallpaper->items.size() == 4 && !wallpaper->items[0].enabled && wallpaper->items[1].enabled && !wallpaper->items[2].enabled);
+    const Slice *desktops = child(pie, "desktops");
+    CHECK(desktops && desktops->items.size() == 2 && !desktops->items[1].enabled);
+    CHECK(pie.description == "Desktop 1");
+}
+
+static void testDocument()
+{
+    TableState st = everythingPossible();
+    st.screenName = "Odd \"name\"\\\n";
+    const std::string doc = tablePieDocument(st);
+    CHECK(doc.rfind("{\"format\":\"org.ticktock.menu\",\"version\":1,\"menu\":{\"id\":\"table\"", 0) == 0);
+    CHECK(doc.find("Odd \\\"name\\\"\\\\\\n") != std::string::npos);
+    CHECK(doc.find("\"enabled\":false") == std::string::npos);
+
+#ifdef TICKTOCK_WITH_PIEENGINE
+    namespace pe = ticktock::pieengine;
+    const pe::MenuReadResult read = pe::readMenu(doc);
+    for (const auto &e : read.errors) {
+        std::fprintf(stderr, "engine refused the Table pie: %s\n", e.c_str());
+    }
+    for (const auto &w : read.warnings) {
+        std::fprintf(stderr, "engine warned: %s\n", w.c_str());
+    }
+    CHECK(read.menu.has_value());
+    CHECK(read.warnings.empty());
+    if (read.menu) {
+        CHECK(pe::validate(*read.menu).empty());
+        CHECK(read.menu->root.items.size() == 8);
+        CHECK(read.menu->root.items[2].id == "paste");
+        // Laid out by the engine in the middle of a screen: Add widget at
+        // 12 o'clock and Paste at 3 o'clock (rule 5.5, rule 2.31).
+        const pe::PieGeometry g = pe::layoutLevel(read.menu->root.items.size(), {}, {960, 540}, {0, 0, 1920, 1080}, 1.0, 0, 0, pe::Metrics{});
+        CHECK(g.form == pe::PieForm::Full);
+        CHECK(g.slices.size() == 8);
+        if (g.slices.size() == 8) {
+            CHECK(std::fabs(g.slices[0].center - 0) < 0.01 || std::fabs(g.slices[0].center - 360) < 0.01);
+            CHECK(std::fabs(g.slices[2].center - 90) < 0.01);
+            CHECK(std::fabs(g.slices[7].center - 315) < 0.01);
+        }
+    }
+    // A locked Table: dimmed items go through the reader as disabled.
+    TableState locked;
+    locked.widgetsLocked = true;
+    const pe::MenuReadResult lockedRead = pe::readMenu(tablePieDocument(locked));
+    CHECK(lockedRead.menu.has_value());
+    if (lockedRead.menu) {
+        CHECK(!lockedRead.menu->root.items[0].enabled);
+        CHECK(lockedRead.menu->root.items[6].enabled);
+    }
+    std::printf("validated with the pie engine's reader and layout\n");
+#endif
+}
+
+int main()
+{
+    testOrder();
+    testDimmingKeepsSlots();
+    testDocument();
+    if (failures) {
+        std::fprintf(stderr, "%d check(s) failed\n", failures);
+        return 1;
+    }
+    std::printf("Table pie: all checks passed\n");
+    return 0;
+}
