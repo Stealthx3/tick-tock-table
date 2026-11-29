@@ -1,0 +1,116 @@
+// SPDX-FileCopyrightText: Tick-Tock contributors
+// SPDX-License-Identifier: GPL-2.0-or-later
+//
+// The widget overlay (artbook rules 5.2 and 5.7, plate p. 119; case study
+// "The widget overlay"): a second containment, held by each screen's Table,
+// shown on a layer-shell surface above the windows. Summoning it dims the
+// windows and lifts the Table's widgets to the front, fully usable; the
+// windows never move. Summoning it again, Esc or a click on empty space puts
+// everything back.
+//
+// Summons: the Table pie's Widgets slice (the Table calls toggle()) and
+// Meta+Space, which layout.js sets as this containment's global shortcut
+// (Plasma's own "activate widget" shortcut, through kglobalaccel). The
+// four-finger pinch and "held: every screen" are not built yet (see
+// docs/status.md).
+//
+// Milestone M4 prototype. PLACEHOLDER look: a plain dim, no blur (KWin's blur
+// effect is the planned backdrop); the look belongs to tick-tock-themes.
+
+import QtQuick
+import QtQuick.Window
+
+import org.kde.plasma.plasmoid
+import org.kde.layershell as LayerShell
+
+ContainmentItem {
+    id: root
+
+    /// The Table that holds this overlay; set by the Table.
+    property Item table: null
+    readonly property bool shown: overlayWindow.visible
+
+    function open() {
+        if (overlayWindow.visible || !root.table) {
+            return;
+        }
+        overlayWindow.width = root.table.width;
+        overlayWindow.height = root.table.height;
+        // PLACEHOLDER: the compositor puts the surface on its chosen output;
+        // opening on the screen under the pointer (rule 5.9) needs checking
+        // with several screens (docs/status.md, Linux machine checklist).
+        root.table.liftInto(liftArea);
+        overlayWindow.visible = true;
+        overlayWindow.requestActivate();
+        liftArea.forceActiveFocus();
+        console.info("tick-tock-table: widget overlay shown, lifting " + root.table.widgetCount() + " widget(s)");
+    }
+
+    function close() {
+        if (!overlayWindow.visible) {
+            return;
+        }
+        overlayWindow.visible = false;
+        if (root.table) {
+            root.table.putBack();
+        }
+        console.info("tick-tock-table: widget overlay hidden");
+    }
+
+    function toggle() {
+        if (overlayWindow.visible) {
+            root.close();
+        } else {
+            root.open();
+        }
+    }
+
+    // Meta+Space, through the applet's global shortcut (rule 5.7: a tap brings
+    // it up and a second tap closes it).
+    Connections {
+        target: Plasmoid
+        function onActivated() {
+            root.toggle();
+        }
+    }
+
+    Window {
+        id: overlayWindow
+        visible: false
+        // This containment's item is in no window (the Table holds it but
+        // never draws it); without this the window would wait for one.
+        transientParent: null
+        color: "transparent"
+        flags: Qt.FramelessWindowHint
+
+        LayerShell.Window.scope: "tick-tock-widget-overlay"
+        // Above the windows; the pie (overlay layer) still opens above it.
+        LayerShell.Window.layer: LayerShell.Window.LayerTop
+        LayerShell.Window.anchors: LayerShell.Window.AnchorTop | LayerShell.Window.AnchorBottom | LayerShell.Window.AnchorLeft | LayerShell.Window.AnchorRight
+        LayerShell.Window.exclusionZone: -1
+        // Exclusive, so Esc works at once (rule 5.2). PLACEHOLDER: a widget's own
+        // popup windows cannot take keys while it is shown; revisit with the
+        // widget pie.
+        LayerShell.Window.keyboardInteractivity: LayerShell.Window.KeyboardInteractivityExclusive
+
+        // PLACEHOLDER dim (rule 5.2 "over dimmed windows").
+        Rectangle {
+            anchors.fill: parent
+            color: Qt.rgba(0, 0, 0, 0.45)
+        }
+
+        Item {
+            id: liftArea
+            anchors.fill: parent
+            focus: true
+            Keys.onEscapePressed: root.close()
+        }
+
+        // Esc wherever the focus is inside the overlay, a lifted widget included.
+        Shortcut {
+            sequence: "Escape"
+            context: Qt.WindowShortcut
+            onActivated: root.close()
+        }
+    }
+}

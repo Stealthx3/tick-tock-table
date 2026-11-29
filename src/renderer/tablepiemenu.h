@@ -1,0 +1,30 @@
+// SPDX-FileCopyrightText: Tick-Tock contributors
+// SPDX-License-Identifier: GPL-2.0-or-later
+//
+// The Table pie for QML: turns what the host knows (a map, see document())
+// into a menu document for org.ticktock.pieengine's PieController.summonJson.
+// The menu itself is built in the core (tablepie.h); this is glue only.
+
+#pragma once
+
+#include <QObject>
+#include <QString>
+#include <QVariantMap>
+#include <qqmlregistration.h>
+
+class TablePieMenu : public QObject
+{
+    Q_OBJECT
+    QML_ELEMENT
+    QML_SINGLETON
+
+public:
+    using QObject::QObject;
+
+    /// Keys of `state` (all optional): screenName (string), desktops (list of
+    /// {id, name}), currentDesktop (string), and the booleans widgetsLocked,
+    /// overlayAvailable, canPaste, canCreateFiles, canCreateNote,
+    /// canChangeScreens, canArrangeScreens, canCreateDesktop, slideshow,
+    /// dialAvailable (the fields of ticktock::table::TableState).
+    Q_INVOKABLE QString document(const QVariantMap &state) const;
+};

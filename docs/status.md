@@ -1,28 +1,87 @@
 # Status
 
-## Milestone M0 (Groundwork): done, in review
+## Check first: who else wants Meta+Space (answered 2026-11-29, one item left for the Linux machine)
 
-Pull request from branch `m0-groundwork`:
+**Result: on the workstation's real Plasma 6.6.7 session, nothing holds Meta+Space.** Checked read-only on the running desktop:
 
-- CMake skeleton with the layer split (plan section 4): a core target (`src/core`, `TickTock::TableCore`, C++ standard library only), a renderer QML module (`src/renderer`, `org.ticktock.table` on Qt Quick, linking the core), a host target (`src/host`, `TickTock::TableHost`) that links libplasma only to prove the dependency resolves. All of it is a placeholder: the core only reports its version, and the QML module only exposes it as `ModuleInfo.coreVersion`.
-- One placeholder test (`tick-tock-table.core.version`).
-- An exported, versioned CMake package: `find_package(TickTockTable 0.1 REQUIRED)`; `tests/consumer` checks it after install.
-- CI: `plasma-free` and `with-plasma` jobs on Arch Linux containers, and a REUSE lint job.
-- Build and test commands in `CLAUDE.md`; workstation standards (lab, PII, phone alerts) set up.
+- **kglobalaccel, live:** `getGlobalShortcutsByKey` for Meta+Space returns nothing, and `isGlobalShortcutAvailable(Meta+Space)` is true. The same query finds KRunner on Alt+Space and KWin's Overview on Meta+W, so the query works. Meta+Shift+Space, Meta+Ctrl+Space and Meta+Alt+Space are free too. None of the 19 components in `kglobalshortcutsrc` binds Meta+Space: KDE's own (KWin, plasmashell, ksmserver, KMix, media keys, the keyboard layout switcher, Spectacle, activities, accessibility, power management) and third-party apps (browsers, music players, a pie launcher, a chat app).
+- **Installed shortcut defaults** (`/usr/share/kglobalaccel`, `/usr/share/applications`, `X-KDE-Shortcuts`): only the emoji picker comes close, with Meta+Ctrl+Alt+Shift+Space (and Meta+.). No conflict.
+- **Input methods, the one real risk:** IBus is installed and its default trigger (`org.freedesktop.ibus.general.hotkey triggers`) is `<Super>space`. It is not running here. Where IBus (or Fcitx 5) is picked as KWin's input method, its engine switch would compete with Meta+Space. GNOME's own `switch-input-source` is also `<Super>space`, but only GNOME Shell reads it.
+- **XKB:** no `grp:win_space_toggle` (Meta+Space as the layout switch) in the keyboard options here; a system that sets it would conflict.
+- **KWin and plasma-workspace** bind no default Meta+Space (case study p. 59, from the sources; confirmed by the live query).
 
-Checked in the lab guest (2026-11-29): builds and passes its test on its own and inside the tick-tock-shell integration build, with no Plasma installed and against Plasma 6.8.3 and 6.6.7 for the host layer; the installed package is found by `tests/consumer`.
+Still to check on the Linux machine (checklist below): Meta+Space with IBus and with Fcitx 5 selected as the virtual keyboard in System Settings, and with `grp:win_space_toggle` set, to see whether KWin's global shortcut or the input method wins.
+
+## Milestone M4 (the Table's share): built, in review
+
+Branch `m4-table`. Exit check, *in the nested session the Tick-Tock shell package loads with the empty Table, the Table pie opens on right-click, and a Plasma widget installed from the KDE Store runs on the Table; an end-to-end test covers the first two*: **passed in the lab** on Plasma 6.8.3 (Arch) and 6.6.7 (Ubuntu 26.04), as `tick-tock-table.e2e.table` inside tick-tock-shell's integration build, with one gap: the widget in the test is a third-party test widget installed with `kpackagetool6`, the same install path the KDE Store's KNewStuff uses, not a download from the store (checklist below).
+
+What the end-to-end test checks, in a headless nested `kwin_wayland --virtual` with real plasmashell:
+
+1. The shell package (tick-tock-shell's, with this project's `layout.js` and `defaults` over it) loads: no panels, the desktop is `org.ticktock.table`, and it holds exactly one widget, its overlay containment.
+2. The test widget installs with `kpackagetool6`, is added as the widget picker adds one, and runs on the Table.
+3. A right-click on the widget does not open the Table pie; a right-click on bare wallpaper opens it at the pointer with its eight slices at 12, 1:30, 3, ... 10:30 o'clock in rule 5.5's order (the directions come from the engine's own layout).
+4. A flick toward Widgets and a click choose it: the overlay opens and lifts the widget into it. Esc puts everything back; a second time, a click on empty space does.
+
+What this branch adds:
+
+- **Core** (`src/core/tablepie.h`): the Table pie as a menu in the menu model (format 1), from what the host can do (`TableState`). Slices that cannot run stay in place, dimmed. Tested against rule 5.5 and, in the integration build, through the engine's `readMenu` and `layoutLevel` (Paste at 3 o'clock).
+- **Renderer** (`org.ticktock.table`): `TablePieMenu.document(state)`, with a QML test.
+- **Host** (`src/host/packages`): the Table containment `org.ticktock.table` (pure QML on Plasma's AppletsLayout, so widgets run unchanged; bare wallpaper is tick-tock-input's `PieInputArea`, so every input's context trigger opens the Table pie in that input's mode; the pie on a layer-shell overlay surface) and the overlay containment `org.ticktock.table.overlay` (a second containment held by each Table, a layer-shell surface on the top layer with a placeholder dim; Meta+Space through its applet global shortcut).
+- **The shell package's share** (`src/host/shell/layout.js`, `defaults`): proposed to tick-tock-shell by pull request; `defaults` has to change too, because only it names the desktop containment (plasmashell's scripting API cannot change a desktop's plugin).
+
+What each Table pie slice does now:
+
+| Slice | Now |
+|---|---|
+| Add widget | Plasma's widget picker (the containment's "add widgets" action). |
+| Widgets | Opens or closes the widget overlay. |
+| Paste | Dimmed. PLACEHOLDER: pasting lands in the Table card (rule 5.6), not built. |
+| New | Folder and File dimmed (the Table card); Note adds Plasma's note widget when it is installed. |
+| Screens | Arrange opens the display settings; Mirror, Extend, Only this dimmed (need libkscreen in host code). |
+| Desktops | Every virtual desktop (switches through KWin's D-Bus) plus New (creates one). |
+| Settings | The containment's settings dialog. |
+| Wallpaper | Next (slideshow only), Choose… (the settings dialog), Slideshow; Dial dimmed until the clock-dial wallpaper exists (rule 5.4). |
 
 ## Next
 
-After M1: the shell package's `layout.js` creating an empty Table. tick-tock-shell's M0 shell package already has a placeholder `layout.js` with no panels and no widgets; the Table takes it over.
+- Merge this branch; tick-tock-shell merges the `layout.js`/`defaults` pull request and moves the Table's pin.
+- The rest of the Table's release 1 scope: the clock-dial wallpaper (rule 5.4), the Table card (5.6), the widget pie (2.39), the desktop ring with previews (5.8), Screens through libkscreen (5.9), the overlay's four-finger pinch and "held: every screen" (5.7).
+
+## Milestone M0 (Groundwork): done
+
+Merged (#1): the CMake skeleton with the layer split, an exported, versioned CMake package (`find_package(TickTockTable 0.1 REQUIRED)`), CI (`plasma-free`, `with-plasma`, REUSE) and the workstation standards.
 
 ## Open points
 
-- See the release 1 plan, section 10, for design points this component touches.
-- Placeholder names chosen at M0 by the integration session, not by a design document: CMake package `TickTockTable`, targets `TickTock::TableCore`/`TickTock::TableHost`, QML URI `org.ticktock.table`. To confirm or rename before other projects depend on them.
+Questions the design documents do not answer, and technical findings; each has a marked placeholder (`PLACEHOLDER` or `INTERPRETATION` in the code).
+
+1. **One-stroke choice from a right-drag on the Table does not work yet (technical).** When the pie's full-screen layer-shell surface maps under a held button, KWin moves the pointer focus to it and the button's release reaches neither surface (seen on Plasma 6.8.3, nested). The Table pie therefore opens as if clicked: the release keeps it open and a click chooses. Rule 1.10's one-stroke choice needs either the pie surface mapped before the press (an always-mapped surface with an empty input region) or a KWin change; for tick-tock-pie-engine and tick-tock-input to decide, possibly upstream (KDE foundations p. 11).
+2. **The hub text** (rule 5.5 "names the screen and the virtual desktop"; atlas p. 73 writes "The Table"): label "The Table", metadata "Desktop 2 · Screen 1". Order, separator and the screen's name ("Screen N") are placeholders.
+3. **New's submenu**: Folder, File, Note, read from the atlas line "New folder, file or note" (interpretation); no plate draws it.
+4. **The current desktop** in the Desktops ring carries "Current" as its metadata (placeholder; the plate shows previews instead, which are not built).
+5. **Icons** of the eight slices are Breeze names (placeholder until tick-tock-themes' icon set); submenu items use their labels.
+6. **Which widgets the overlay shows.** Rule 5.2 lifts "the widgets"; the widget pie's Overlay only slice (rule 2.39) implies widgets that live only in the overlay. The overlay now lifts all of the Table's widgets; overlay-only widgets wait for the widget pie, and the overlay containment holds none yet.
+7. **Meta+Space across screens.** kglobalaccel lets one owner hold a key, so `layout.js` puts the shortcut on the first screen's overlay; it opens there, not on the screen in use (rule 5.9). Holding it for every screen (rule 5.7) needs press and release, which an applet shortcut does not give. Likely a KWin script, as the input layer does for Meta; to settle with tick-tock-input.
+8. **Which output the pie and the overlay open on.** Both surfaces leave the output to the compositor; correct with one screen, unchecked with several (checklist).
+9. **Look**: the overlay's dim is a plain 45% black with no blur (KWin's blur effect is the plan, case study p. 59); the pie is the engine's placeholder renderer.
+10. **Plasma's edit mode** is off on bare wallpaper (a press and hold opens the Table pie, as case study p. 58 intends); widgets still move after a press and hold on themselves, and a right-click on a widget still shows Plasma's context menu, until the widget pie.
+11. **Dependencies on Plasma internals** (API churn, plan section 9): the Table uses plasma-workspace's private `containmentlayoutmanager` QML module (as Plasma's own desktop does) and calls plasmashell's `evaluateScript` slot from QML to add widgets (Note, and the overlay on a screen added later). The shell package no longer needs the folder-view containment, but still needs plasma-desktop for the rest of its copied QML (tick-tock-shell open point 7).
+12. **Keyboard focus in the overlay**: the overlay takes the keyboard exclusively so Esc works at once; a widget's own popup windows then cannot take keys while the overlay is up.
+- Placeholder names chosen at M0 by the integration session, not by a design document: CMake package `TickTockTable`, targets `TickTock::TableCore`/`TickTock::TableHost`, QML URI `org.ticktock.table`, and now the plugin ids `org.ticktock.table` and `org.ticktock.table.overlay`. To confirm or rename before other projects depend on them.
 - Toolchain minimums (CMake 3.24, Qt 6.8, KDE Frameworks 6.13) are the lowest that Debian 13 brings; whether release 1 needs lower or higher ones follows from the 6.6 LTS question (plan section 10).
 - Upstream packaging bug: `PlasmaConfig.cmake` (libplasma, seen on Plasma 6.6.7 in Ubuntu 26.04) links `KF6::ConfigCore` without finding KF6Config, so `find_package(Plasma)` fails alone. Worked around in `CMakeLists.txt` by finding `KF6 Config` first. To report upstream (KDE foundations p. 11).
 
+## Checklist for the Linux machine
+
+- [ ] Meta+Space with IBus selected as the input method (System Settings, Keyboard, Virtual Keyboard): does the Tick-Tock shortcut still fire, or does IBus switch engines? The same with Fcitx 5, and with the XKB option `grp:win_space_toggle`.
+- [ ] A widget from the KDE Store (Add widget, then "Get New Widgets…" in the picker, or `kpackagetool6 -i` on a downloaded `.plasmoid`) installs and runs on the Table and in the overlay. Needs the maintainer's OK to download from the store.
+- [ ] Meta+Space in a full Tick-Tock login: the overlay opens and closes; nothing else reacts.
+- [ ] Several screens: the Table pie opens on the screen under the pointer, the overlay on that screen; each screen has its own Table and overlay (open points 7 and 8).
+- [ ] The Table pie with a pen (barrel button), a touch screen (press and hold) and a touchpad (two-finger tap) on bare wallpaper.
+
 ## Interface needs
 
-- None recorded yet.
+- **None of the shared formats changes.** The Table pie uses the menu model as it is (format 1); its action types (`table.*`) are this project's own.
+- **tick-tock-shell** (pull request opened): the shell package's `layout.js` and `defaults` from `src/host/shell/`. The shell's build must have tick-tock-table's packages staged next to its own (they are, in `<build>/share`), and an installed shell needs tick-tock-table installed.
+- **tick-tock-pie-engine / tick-tock-input** (no change requested yet): open point 1 (one-stroke choice when the pie's surface maps under a held button). The engine's `levels` slice maps carry no `id`; the Table maps slices to items by `index`, which is enough.

@@ -1,0 +1,41 @@
+// SPDX-FileCopyrightText: Tick-Tock contributors
+// SPDX-License-Identifier: GPL-2.0-or-later
+//
+// org.ticktock.table's TablePieMenu turns the host's state into the Table
+// pie's menu document (rule 5.5).
+
+import QtQuick
+import QtTest
+import org.ticktock.table
+
+TestCase {
+    name: "TablePieMenu"
+
+    function test_document() {
+        const doc = JSON.parse(TablePieMenu.document({
+            screenName: "Screen 2",
+            desktops: [{ id: "a", name: "Work" }, { id: "b", name: "Play" }],
+            currentDesktop: "b",
+            overlayAvailable: true,
+            canCreateDesktop: true,
+        }));
+        compare(doc.format, "org.ticktock.menu");
+        compare(doc.version, 1);
+        compare(doc.menu.label, "The Table");
+        compare(doc.menu.description, "Play · Screen 2");
+        compare(doc.menu.items.map(i => i.id), ["add-widget", "widgets", "paste", "new", "screens", "desktops", "settings", "wallpaper"]);
+        compare(doc.menu.items[1].action.type, "table.overlay.toggle");
+        compare(doc.menu.items[1].enabled, undefined); // enabled by default
+        compare(doc.menu.items[2].enabled, false); // nothing to paste: dimmed in place
+        const desktops = doc.menu.items[5].items;
+        compare(desktops.map(i => i.label), ["Work", "Play", "New"]);
+        compare(desktops[1].action.args.desktop, "b");
+    }
+
+    function test_emptyState() {
+        const doc = JSON.parse(TablePieMenu.document({}));
+        compare(doc.menu.items.length, 8);
+        compare(doc.menu.items[5].items.map(i => i.id), ["new-desktop"]);
+        compare(doc.menu.items[1].enabled, false); // no overlay yet
+    }
+}

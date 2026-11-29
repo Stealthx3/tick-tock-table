@@ -1,0 +1,18 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Tick-Tock contributors"
+            }
+        ],
+        "Category": "Utilities",
+        "Description": "Test fixture: a third-party Plasma widget, installed the way the KDE Store installs one (kpackagetool6)",
+        "Icon": "applications-utilities",
+        "Id": "org.ticktock.test.storewidget",
+        "License": "GPL-2.0+",
+        "Name": "Tick-Tock Test Widget",
+        "Version": "1.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}
