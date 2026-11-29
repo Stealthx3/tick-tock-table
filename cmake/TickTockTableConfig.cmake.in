@@ -5,6 +5,7 @@
 
 include(CMakeFindDependencyMacro)
 if(@TICKTOCK_BUILD_HOST@)
+    find_dependency(KF6Config)
     find_dependency(Plasma 6)
 endif()
 

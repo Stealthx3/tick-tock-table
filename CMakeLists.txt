@@ -50,6 +50,9 @@ endif()
 # Host layer: needs Plasma's own libraries (libplasma (containments and applets) is released with Plasma).
 # Off in the Plasma-free CI job, which proves core and renderer need no Plasma.
 if(TICKTOCK_BUILD_HOST)
+    # PlasmaConfig.cmake (seen on Plasma 6.6) links KF6::ConfigCore without finding
+    # it (upstream packaging bug; see docs/status.md), so find KF6Config first.
+    find_package(KF6 ${KF_MIN_VERSION} REQUIRED COMPONENTS Config)
     find_package(Plasma 6 REQUIRED)
     add_subdirectory(src/host)
 endif()
