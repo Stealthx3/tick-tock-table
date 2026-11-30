@@ -5,9 +5,10 @@
 # Shell package defaults for org.ticktock.desktop, from tick-tock-table
 # (src/host/shell/defaults), milestone M4, from plasma-desktop's
 # desktoppackage defaults (Plasma/6.6). The desktop containment of every
-# screen is the Table. A right-click on bare wallpaper never reaches Plasma's
-# context menu: the Table takes it for the Table pie. The context menu stays
-# for a right-click on a widget until the widget pie (rule 2.39) replaces it.
+# screen is the Table. A right-click on the Table never reaches Plasma's
+# context menu: the Table takes it for the Table pie on bare wallpaper and for
+# the widget pie (rule 2.39) on a widget. The RightButton entry below is kept
+# as Plasma's fallback for any containment that does not take the input.
 [Desktop]
 Containment=org.ticktock.table
 ToolBox=

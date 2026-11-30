@@ -12,14 +12,12 @@
 
 Still to check on the Linux machine (checklist below): Meta+Space with IBus and with Fcitx 5 selected as the virtual keyboard in System Settings, and with `grp:win_space_toggle` set, to see whether KWin's global shortcut or the input method wins.
 
-## Screens and Other screen (rule 5.9): in review
-
-Branch `m5-screens`.
+## Screens and Other screen (rule 5.9): done, merged (#5)
 
 - **Core** (`src/core/screens.h`): Mirror, Extend and Only this as a new output layout planned from the current one, seen from the screen the pie opened on; which mode the layout is in; whether two or more outputs are connected. Unit tested (`tick-tock-table.core.screens`). The Table pie marks the current mode "Current" (placeholder wording, as for the current desktop). The widget pie's Other screen moves the widget to the one other screen, or opens the other screens by name when there are more (interpretation).
 - **Host** (`src/host/qml`, QML module `org.ticktock.table.host`): `ScreenLayout` reads and applies layouts on libkscreen (KF6Screen, optional: without it the three slices stay dimmed). `TableScreens` finds the other screens' Tables and moves a widget there with libplasma's `Containment::addApplet`, which carries its settings over; built against both signatures (a raw pointer up to Plasma 6.6, `std::unique_ptr` from 6.7).
 - **Each window on its Table's screen**: the pie and the overlay now open on the screen of the Table they belong to (open point 8).
-- **End to end** (`tick-tock-table.e2e.screens`, nested KWin with two virtual outputs): a Table on each screen; Other screen moves the test widget to the second screen's Table; Screens applies Only this, Extend, Mirror and Extend again from the first screen. After each one the layout read back through libkscreen matches; kscreen-doctor also counts one enabled output after Only this and two after Extend. Passes on Plasma 6.8.3. On 6.6.7 the `ubuntu-plasma` image has no libkscreen backend plugins (`libkscreen-bin`), so the test reports a skip; Other screen was seen working there in the same run, before the skip.
+- **End to end** (`tick-tock-table.e2e.screens`, nested KWin with two virtual outputs): a Table on each screen; Other screen moves the test widget to the second screen's Table; Screens applies Only this, Extend, Mirror and Extend again from the first screen. After each one the layout read back through libkscreen matches; kscreen-doctor also counts one enabled output after Only this and two after Extend. Passes in the lab on Plasma 6.8.3 and 6.6.7. Without libkscreen's backend plugins (`libkscreen-bin` on Debian and Ubuntu) the test reports a skip.
 - A widget moved to another screen arrives unlocked and on the Table (it leaves the source Table's Lock in place and Overlay only lists; interpretation).
 
 ## Flip slices as switches: done, merged (#4)
@@ -76,7 +74,7 @@ What each Table pie slice does now:
 
 ## Next
 
-- Review and merge `m5-screens`.
+- The desktop ring with previews and a wallpaper per desktop (5.8), next.
 - The rest of the Table's release 1 scope: the desktop ring with previews and per-desktop wallpaper (5.8), the Table card (5.6), the clock-dial wallpaper (5.4), the overlay's four-finger pinch and "held: every screen" (5.7).
 
 ## Milestone M0 (Groundwork): done
@@ -102,7 +100,7 @@ Questions the design documents do not answer, and technical findings; each has a
 13. **Flip slices and the menu model** (answered). Menu format 2 (tick-tock-pie-engine#5) has `checked` and the `flip` control type. Lock in place and Overlay only are switches now: a click flips one and the pie stays open, a stroke that ends on it flips it and closes (rule 2.26). While the pie stays open, Resize does not dim after Lock in place flips on; it dims the next time the pie opens.
 14. **The widget pie's hollow ring** for a widget small enough for the open center (atlas p. 74) is a pie form the engine lacks; the widget pie is always a full pie at the pointer (placeholder).
 15. **A widget that takes right-clicks itself** keeps them and has no widget pie from the mouse. Rule 1.11 suggests the pie should win; doing that means filtering the widget's input, which no document settles.
-16. **The shell's `defaults` comment** still says the context menu stays for widgets. The `RightButton` entry is now unused on the Table (the widget pie takes that input). It is left as is until the next shell pull request.
+16. **The shell's `defaults` comment** (fixed): it now says the Table takes a right-click on a widget for the widget pie; the `RightButton` entry stays as Plasma's fallback. Sent to tick-tock-shell by pull request.
 17. **The screen's name** in the Other screen submenu is the connector name (such as "DP-1"); the hub says "Screen N". Neither is a designed name (placeholder).
 18. **Mirror** turns every connected output on, placed where the pie's screen is, showing that screen; KWin scales the picture to each output. Extend from a mirror puts the primary on the left and the rest to its right, in their last order; Only this leaves the other outputs off with their positions kept. Interpretations of rule 5.9's three words.
 - Placeholder names chosen at M0 by the integration session, not by a design document: CMake package `TickTockTable`, targets `TickTock::TableCore`/`TickTock::TableHost`, QML URI `org.ticktock.table`, and now the plugin ids `org.ticktock.table` and `org.ticktock.table.overlay`. To confirm or rename before other projects depend on them.
@@ -121,5 +119,4 @@ Questions the design documents do not answer, and technical findings; each has a
 
 - **None of the shared formats changes.** The Table pie and the widget pie use the menu model as it is (format 2); their action types (`table.*`, `widget.*`) are this project's own.
 - **tick-tock-shell** (pull request opened): the shell package's `layout.js` and `defaults` from `src/host/shell/`. The shell's build must have tick-tock-table's packages staged next to its own (they are, in `<build>/share`), and an installed shell needs tick-tock-table installed.
-- **tick-tock-shell (lab and CI images)**: `libkscreen-bin` on Debian and Ubuntu (libkscreen's backend plugins), so the screens e2e test runs on Plasma 6.6 too (asked 2026-11-30).
 - **tick-tock-pie-engine / tick-tock-input** (no change requested yet): open point 1 (one-stroke choice when the pie's surface maps under a held button). The engine's `levels` slice maps carry no `id`; the Table maps slices to items by `index`, which is enough.
