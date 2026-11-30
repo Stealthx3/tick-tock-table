@@ -103,6 +103,20 @@ if(TICKTOCK_BUILD_HOST AND KWIN_WAYLAND_EXECUTABLE AND PLASMASHELL_EXECUTABLE
             $<TARGET_FILE:ticktock-fake-input>
             "$<TARGET_PROPERTY:TickTockInputQml,SOURCE_DIR>/../../data/desktop-release1.json")
     set_tests_properties(tick-tock-table.e2e.desktops PROPERTIES LABELS e2e TIMEOUT 240)
+    # TEMPORARY: ticktock-fake-input with keydown and keyup, until
+    # tick-tock-input's driver has them (see e2e/fakeinput.c).
+    enable_language(C)
+    find_package(Wayland REQUIRED COMPONENTS Client)
+    find_package(WaylandScanner REQUIRED)
+    find_package(PlasmaWaylandProtocols REQUIRED)
+    set(_fake_sources e2e/fakeinput.c)
+    ecm_add_wayland_client_protocol(_fake_sources
+        PROTOCOL ${PLASMA_WAYLAND_PROTOCOLS_DIR}/fake-input.xml
+        BASENAME fake-input)
+    add_executable(table-fake-input ${_fake_sources})
+    set_target_properties(table-fake-input PROPERTIES AUTOMOC OFF LINKER_LANGUAGE C)
+    target_link_libraries(table-fake-input PRIVATE Wayland::Client m)
+
     # Summoning the overlay (rules 5.2, 5.7, 5.9), with two virtual outputs.
     add_test(NAME tick-tock-table.e2e.summon
         COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/e2e/test-summon.sh"
@@ -111,7 +125,7 @@ if(TICKTOCK_BUILD_HOST AND KWIN_WAYLAND_EXECUTABLE AND PLASMASHELL_EXECUTABLE
             "${_shell_package}"
             "${TICKTOCK_TABLE_SHELL_FILES_DIR}"
             "${CMAKE_CURRENT_SOURCE_DIR}/e2e/test-widget"
-            $<TARGET_FILE:ticktock-fake-input>
+            $<TARGET_FILE:table-fake-input>
             "$<TARGET_PROPERTY:TickTockInputQml,SOURCE_DIR>/../../data/desktop-release1.json")
     set_tests_properties(tick-tock-table.e2e.summon PROPERTIES LABELS e2e TIMEOUT 240)
 

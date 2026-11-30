@@ -12,16 +12,18 @@
 
 Still to check on the Linux machine (checklist below): Meta+Space with IBus and with Fcitx 5 selected as the virtual keyboard in System Settings, and with `grp:win_space_toggle` set, to see whether KWin's global shortcut or the input method wins.
 
-## Summoning the overlay: tap on the screen in use, held on every screen (rules 5.2, 5.7, 5.9): in review
+## A held Meta+Space, tested as a real chord: in review
 
-Branch `m5-overlay-summon`. A tap of the summon opens the widget overlay on the screen in use and a second tap closes it; held, it opens on every screen at once.
+Branch `m5-held-chord`. The summon end-to-end test now holds Meta+Space as a real chord through KWin: a tap opens the overlay on the screen in use, a second tap closes it, and held 900 ms it opens on both screens; a tap closes both. It also shows that KWin reports the shortcut's release to plasmashell (the router logs the first one). The chord needs key down and key up, which tick-tock-input's `ticktock-fake-input` lacks, so `tests/e2e/fakeinput.c` is a TEMPORARY copy of tick-tock-timepiece's (built as `table-fake-input`), to go when input's driver has them (tick-tock-shell docs/status.md, Follow-ups). Passes in the lab on Plasma 6.8.3 and 6.6.7 (full integration ctest 63/63 and 61/61).
+
+## Summoning the overlay: tap on the screen in use, held on every screen (rules 5.2, 5.7, 5.9): done, merged (#12)
+ A tap of the summon opens the widget overlay on the screen in use and a second tap closes it; held, it opens on every screen at once.
 
 - **One router** (`OverlayRouter` in `org.ticktock.table.host`, one object for the whole plasmashell process): every screen's overlay registers with it. The screen in use is KWin's active output (`activeOutputName` over D-Bus; it follows the pointer). A second summon closes every overlay that is up. A press that lasts 400 ms (placeholder: rule 5.7 says only "held") spreads the overlay to every screen.
 - **Meta+Space** stays the overlay applet's global shortcut (`layout.js`). The router hears its press and release on kglobalaccel's D-Bus signals for plasmashell's component, and the applet's own activation as a fallback; the two are one press. A hold counts only once kglobalaccel has reported a release, so a press whose release never comes is a tap, never a hold. This answers open point 7's first half (it opened on the first screen only).
 - **Other triggers** reach the router on plasmashell's D-Bus connection: `org.kde.plasmashell /org/ticktock/Table/Overlay org.ticktock.Table.Overlay`, `Summon(output)` for a tap and `Press(output)`/`Release()` for a press that may be held (empty output: the screen in use). For the four-finger pinch (below) and later a controller's View or a remote's Home.
-- **The four-finger pinch out**: not wired yet. KWin's declarative scripts have `PinchGestureHandler` (touchpad, four fingers, expanding) from Plasma 6.4 on. Whether the Table ships that small KWin script or tick-tock-input's matrix v3 binds it is with the integration session (proposed 2026-11-30); either way it calls `Summon("")`.
+- **The four-finger pinch out** belongs to tick-tock-input (integration session, 2026-11-30): its matrix v3 binds pinch-out-4 to a global `overlay` intent and its declarative KWin script (`PinchGestureHandler`, Plasma 6.4 on) calls `Summon("")`. The Table ships no KWin script for it.
 - **End to end** (`tick-tock-table.e2e.summon`, two virtual outputs): a tap on a named screen opens that overlay and a second closes it; a tap opens on the screen under the pointer, left and right; a held press opens both and a tap closes both; the applet's global shortcut, invoked through kglobalaccel, opens on the screen in use and a second press closes it. Passes in the lab on Plasma 6.8.3 and 6.6.7 (full integration ctest 63/63 and 61/61).
-- **Not tested**: a real held Meta+Space chord (the fake-input driver taps single keys; key down and up asked of tick-tock-input), and whether KWin reports the release of plasmashell's shortcuts (Linux machine checklist).
 
 ## The clock-dial wallpaper (rule 5.4): done, merged (#11)
  The Table's default wallpaper keeps time: a quiet gradient with one oversized clock dial whose faint amber hand follows the hour; the tint warms by day and cools at night.
@@ -119,8 +121,23 @@ What each Table pie slice does now:
 
 ## Next
 
-- Review and merge `m5-overlay-summon`.
-- The four-finger pinch (rule 5.7), once the integration session has settled who binds it.
+- Review and merge `m5-held-chord`.
+- The overlay's backdrop blur through KWin's blur effect (case study p. 59; open point 9): the mechanism is not blocked, its strength and the dim are tick-tock-themes'.
+- Everything else left in the Table's release 1 scope is blocked; see Blocked.
+
+## Blocked (what is left, and on what)
+
+| Item | Blocked on |
+|---|---|
+| The four-finger pinch out (rule 5.7) | tick-tock-input: matrix v3's `overlay` intent and its KWin script calling `Summon("")` |
+| Removing the TEMPORARY `tests/e2e/fakeinput.c` | tick-tock-input: `keydown`/`keyup` in `ticktock-fake-input` |
+| One-stroke choice from a right-drag (open point 1, rule 1.10) | tick-tock-pie-engine / tick-tock-input: a pie surface mapped before the press, or a KWin change |
+| The widget pie's hollow ring for small widgets (open point 14) | tick-tock-pie-engine: the ring form |
+| Remove "pulled past the rim" (rule 2.39) | tick-tock-controls: the pull gesture (format 2's `pull` control) |
+| The look: pie, overlay dim, dial, previews, card size, icons (open points 5, 9, 20, 21) | tick-tock-themes, and measured plates (pp. 107 to 119) |
+| Designed names and wording: hub text, screen names, "Current", New's names (open points 2, 4, 17, 22) | The design documents (raised in open points) |
+| A widget that takes right-clicks itself (open point 15) | A design decision on filtering a widget's input (rule 1.11) |
+| A widget from the KDE Store; real screens, pen, touch, touchpad; Meta+Space with IBus and Fcitx | The Linux machine checklist (the store download needs the maintainer's OK) |
 
 ## Milestone M0 (Groundwork): done
 
@@ -136,7 +153,7 @@ Questions the design documents do not answer, and technical findings; each has a
 4. **The current desktop** in the Desktops ring carries "Current" as its metadata (placeholder; the plate shows previews instead, which are not built).
 5. **Icons** of the eight slices are Breeze names (placeholder until tick-tock-themes' icon set); submenu items use their labels.
 6. **Which widgets the overlay shows.** Rule 5.2 lifts "the widgets"; the widget pie's Overlay only slice (rule 2.39) implies widgets that live only in the overlay. The overlay now lifts all of the Table's widgets; overlay-only widgets wait for the widget pie, and the overlay containment holds none yet.
-7. **Meta+Space across screens** (answered in code, #12 in review): the shortcut stays on the first screen's overlay applet, and the router opens the overlay on the screen in use; held, on every screen. A held real chord is not tested yet (see the summon section).
+7. **Meta+Space across screens** (answered, #12): the shortcut stays on the first screen's overlay applet, and the router opens the overlay on the screen in use; held, on every screen. A held real chord is not tested yet (see the summon section).
 8. **Which output the pie and the overlay open on** (answered in code). Each opens on its Table's screen, so the pie opens on the screen that was right-clicked. The overlay from Meta+Space still rises on the first screen (open point 7).
 9. **Look**: the overlay's dim is a plain 45% black with no blur (KWin's blur effect is the plan, case study p. 59); the pie is the engine's placeholder renderer.
 10. **Plasma's edit mode** is off: a press and hold on bare wallpaper opens the Table pie (as case study p. 58 intends) and on a widget its widget pie. Widgets are resized and moved through the widget pie's Resize, which turns on Plasma's own edit state for that one widget (handles to resize; Plasma also lets a widget be dragged in that state, which the end-to-end test does not cover). No document says how a widget is moved under the pie; a Move slice does not exist (placeholder).
@@ -160,14 +177,22 @@ Questions the design documents do not answer, and technical findings; each has a
 
 - [ ] Meta+Space with IBus selected as the input method (System Settings, Keyboard, Virtual Keyboard): does the Tick-Tock shortcut still fire, or does IBus switch engines? The same with Fcitx 5, and with the XKB option `grp:win_space_toggle`.
 - [ ] A widget from the KDE Store (Add widget, then "Get New Widgets…" in the picker, or `kpackagetool6 -i` on a downloaded `.plasmoid`) installs and runs on the Table and in the overlay. Needs the maintainer's OK to download from the store.
-- [ ] Meta+Space in a full Tick-Tock login: a tap opens the overlay on the screen in use and closes it; held (400 ms), it opens on every screen; nothing else reacts. This also shows whether KWin reports the shortcut's release to plasmashell.
-- [ ] The four-finger pinch out on a touchpad opens the overlay (once wired; fake input has no touchpad gestures).
+- [ ] Meta+Space in a full Tick-Tock login on real screens: a tap opens the overlay on the screen in use and closes it; held (400 ms), it opens on every screen; nothing else reacts (tested in the nested session; KWin reports the release there).
+- [ ] The four-finger pinch out on a real touchpad opens the overlay on the screen in use, once tick-tock-input binds it (fake input has no touchpad gestures).
 - [ ] Several real screens: the Table pie opens on the screen under the pointer, the overlay on that screen; each screen has its own Table and overlay; Mirror, Extend and Only this and Other screen on real outputs of different sizes and scales (the e2e test uses two equal virtual outputs) (open points 7, 8 and 18).
 - [ ] The Table pie with a pen (barrel button), a touch screen (press and hold) and a touchpad (two-finger tap) on bare wallpaper.
+
+## Interfaces (what other projects call)
+
+- **The widget overlay's summon**, on plasmashell's D-Bus connection: service `org.kde.plasmashell`, path `/org/ticktock/Table/Overlay`, interface `org.ticktock.Table.Overlay` (`src/host/qml/overlayrouter.h`). Agreed with the integration session, 2026-11-30.
+  - `Summon(s output)`: a tap. Opens the overlay on `output` (a screen's connector name, such as `DP-1`), or on the screen in use (KWin's active output) when `output` is empty; when any overlay is up, closes them all instead.
+  - `Press(s output)` then `Release()`: a press that may be held. Opens as `Summon` does; if `Release()` comes 400 ms or more later (placeholder), the overlay has spread to every screen at 400 ms.
+  - Callers: tick-tock-input's four-finger pinch out (`Summon("")`); later a controller's View or a remote's Home (`Press`/`Release`). Meta+Space does not use it: the router hears the overlay applet's shortcut through kglobalaccel itself.
+- **The Table's action types** (`table.*`, `widget.*`) in its pie menus are its own; nobody else calls them.
 
 ## Interface needs
 
 - **None of the shared formats changes.** The Table pie and the widget pie use the menu model as it is (format 2); their action types (`table.*`, `widget.*`) are this project's own.
 - **tick-tock-shell** (pull request opened): the shell package's `layout.js` and `defaults` from `src/host/shell/`. The shell's build must have tick-tock-table's packages staged next to its own (they are, in `<build>/share`), and an installed shell needs tick-tock-table installed.
-- **tick-tock-input** (proposed 2026-11-30, through the integration session): `keydown K` / `keyup K` in `ticktock-fake-input`, so a held Meta+Space chord can be tested; and who binds the four-finger pinch out (the matrix's v3 or a Table KWin script).
+- **tick-tock-input** (on its list, tick-tock-shell docs/status.md, Follow-ups): `keydown K` / `keyup K` in `ticktock-fake-input`, after which the Table's TEMPORARY `tests/e2e/fakeinput.c` goes; and the four-finger pinch out in matrix v3, calling the Table's `Summon("")` (see Interfaces).
 - **tick-tock-pie-engine / tick-tock-input** (no change requested yet): open point 1 (one-stroke choice when the pie's surface maps under a held button). The engine's `levels` slice maps carry no `id`; the Table maps slices to items by `index`, which is enough.
