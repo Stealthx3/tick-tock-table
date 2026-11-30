@@ -14,6 +14,7 @@ TestCase {
     function test_document() {
         const doc = JSON.parse(TablePieMenu.document({
             screenName: "Screen 2",
+            screenCount: 2,
             desktops: [{ id: "a", name: "Work" }, { id: "b", name: "Play" }],
             currentDesktop: "b",
             overlayAvailable: true,

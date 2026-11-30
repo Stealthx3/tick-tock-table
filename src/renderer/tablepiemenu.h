@@ -23,9 +23,10 @@ class TablePieMenu : public QObject
 public:
     using QObject::QObject;
 
-    /// Keys of `state` (all optional): screenName (string), desktops (list of
+    /// Keys of `state` (all optional): screenName (string), screenCount
+    /// (number), desktops (list of
     /// {id, name}), currentDesktop (string), and the booleans widgetsLocked,
-    /// overlayAvailable, canPaste, canCreateFiles, canCreateNote,
+    /// overlayAvailable, canPaste, canCreateFiles,
     /// canChangeScreens, canArrangeScreens, canCreateDesktop, slideshow,
     /// dialAvailable, and screenMode ("mirror", "extend" or "only-this") (the
     /// fields of ticktock::table::TableState).

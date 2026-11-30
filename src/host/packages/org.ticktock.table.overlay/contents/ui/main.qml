@@ -15,8 +15,8 @@
 // held on every screen. Other triggers (the four-finger pinch) reach the
 // router over D-Bus (see overlayrouter.h and docs/status.md).
 //
-// PLACEHOLDER look: a plain dim over KWin's blur; the look belongs to
-// tick-tock-themes.
+// Look (artbook ed. 5.12/5.13): the dim rgba(6,8,12,0.62) over KWin's blur
+// (24 px in the book; KWin's blur strength is its own global setting).
 
 import QtQuick
 import QtQuick.Window
@@ -58,8 +58,8 @@ ContainmentItem {
         root.table.liftInto(liftArea);
         overlayWindow.visible = true;
         // The windows behind are blurred as well as dimmed (case study p. 59:
-        // KWin's blur effect). PLACEHOLDER strength: KWin's own; the dim and
-        // any tint are tick-tock-themes'.
+        // KWin's blur effect). The book's 24 px cannot be asked per window:
+        // KWin's blur strength is one setting for all (docs/status.md).
         Host.TableEffects.blurBehind(overlayWindow, true);
         console.info("tick-tock-table: overlay blur behind requested, KWin blur", Host.TableEffects.blurAvailable() ? "available" : "not available");
         overlayWindow.requestActivate();
@@ -116,10 +116,11 @@ ContainmentItem {
         // widget pie.
         LayerShell.Window.keyboardInteractivity: LayerShell.Window.KeyboardInteractivityExclusive
 
-        // PLACEHOLDER dim (rule 5.2 "over dimmed windows").
+        // The dim (rule 5.2 "over dimmed windows"; artbook ed. 5.12, drawn):
+        // rgba(6, 8, 12, 0.62).
         Rectangle {
             anchors.fill: parent
-            color: Qt.rgba(0, 0, 0, 0.45)
+            color: Qt.rgba(6 / 255, 8 / 255, 12 / 255, 0.62)
         }
 
         Item {

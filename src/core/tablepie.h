@@ -31,7 +31,7 @@ namespace actions
 inline constexpr const char *AddWidget = "table.add-widget"; ///< Opens the widget picker.
 inline constexpr const char *ToggleOverlay = "table.overlay.toggle"; ///< Opens or closes the widget overlay.
 inline constexpr const char *Paste = "table.paste"; ///< Pastes onto the Table.
-inline constexpr const char *New = "table.new"; ///< args.kind: folder, file or note.
+inline constexpr const char *New = "table.new"; ///< args.kind: folder or file.
 inline constexpr const char *Screens = "table.screens"; ///< args.mode: mirror, extend, arrange or only-this.
 inline constexpr const char *ActivateDesktop = "table.desktop.activate"; ///< args.desktop: the virtual desktop's id.
 inline constexpr const char *NewDesktop = "table.desktop.new";
@@ -55,7 +55,8 @@ struct VirtualDesktop {
 
 /// What the host knows and can do when the pie opens.
 struct TableState {
-    std::string screenName; ///< The screen the pie opens on (rule 5.9).
+    std::string screenName; ///< The screen the pie opens on, by its number: "Screen 1" (rule 5.5, artbook ed. 5.12).
+    int screenCount = 1; ///< How many screens there are: the hub names the screen only when there is more than one.
     std::vector<VirtualDesktop> desktops; ///< In the window manager's order.
     std::string currentDesktop; ///< Id of the current virtual desktop.
 
@@ -63,7 +64,6 @@ struct TableState {
     bool overlayAvailable = false; ///< The widget overlay containment exists on this screen.
     bool canPaste = false; ///< Something on the clipboard can land on the Table.
     bool canCreateFiles = false; ///< New folder and New file (they land in the Table card, rule 5.6).
-    bool canCreateNote = false; ///< A note widget is installed.
     bool canChangeScreens = false; ///< Mirror, Extend and Only this.
     bool canArrangeScreens = false; ///< Arrange: the display settings.
     std::string screenMode; ///< "mirror", "extend" or "only-this" when the layout is one of them (screens.h).

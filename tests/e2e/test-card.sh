@@ -115,10 +115,13 @@ drop() {
 
 drop hello.txt 640
 echo "card_added=$(grep -c 'Table card added' "$log")" >>"$r"
+# It appears at the top right, 620 × 420, 120 px from the right edge and
+# 150 px from the top (rule 5.6, artbook ed. 5.12): on 1280 × 800, x 540.
+echo "card_geometry=$(grep 'Table card at' "$log" | tail -n 1 | sed 's/.*Table card at //')" >>"$r"
 echo "landed_one=$(ls "$h/Desktop" 2>/dev/null | tr '\n' ' ')" >>"$r"
 echo "source_kept=$(ls "$h/files" | tr '\n' ' ')" >>"$r"
-# The card now sits around (640, 740); bare wallpaper to its left takes the
-# second file into the same card.
+# Bare wallpaper away from the card (top right) takes the second file into
+# the same card.
 drop second.txt 150
 echo "landed_two=$(ls "$h/Desktop" 2>/dev/null | tr '\n' ' ')" >>"$r"
 
@@ -147,13 +150,13 @@ choose() {
 # New: Folder and File land in the card's folder (rule 5.6), created at once
 # and then named in place: typing replaces the name (not a file's extension)
 # and Enter keeps it.
-choose 1000 450 new folder
+choose 300 450 new folder
 sleep 1
 type_name() { # only into the rename editor: keys on the bare Table start KRunner
     if [ "$(grep -c 'renaming in the Table card' "$log")" -gt "$1" ]; then "$TT_FAKE" $2; fi
 }
 type_name 0 "key 30 sleep 80 key 48 sleep 300 key 28 sleep 1200"
-choose 1000 450 new file
+choose 300 450 new file
 sleep 1
 type_name 1 "key 46 sleep 80 key 32 sleep 300 key 28 sleep 1200"
 echo "renaming=$(grep -c 'renaming in the Table card' "$log")" >>"$r"
@@ -164,7 +167,7 @@ echo "created=$(ls "$h/Desktop" | tr '\n' ' ')" >>"$r"
 copier=$!
 for i in $(seq 1 25); do grep -q 'on the clipboard' "$h/copy.log" && break; sleep 0.2; done
 sleep 0.5
-choose 1000 450 paste
+choose 300 450 paste
 echo "pasted=$(ls "$h/Desktop" | tr '\n' ' ')" >>"$r"
 kill $copier 2>/dev/null
 
@@ -191,6 +194,11 @@ check() { grep -Eq "$1" "$home/result" 2>/dev/null || { echo "FAIL: $2"; ok=0; }
 check '^cards_start= ?0$' "the Table did not start without a card"
 check '^menu_hello.txt=1$' "the drop on bare wallpaper did not reach the Table card"
 check '^card_added=1$' "the first drop did not add the Table card"
+# Within one cell of the drawn place and size: the Table's layout snaps
+# widgets to its 16 px grid (Plasma's, as on its own desktop).
+if ! grep '^card_geometry=' "$home/result" | sed 's/[^0-9]/ /g' | awk '{ exit !(NF == 4 && ($1-540)^2 <= 256 && ($2-150)^2 <= 256 && ($3-620)^2 <= 256 && ($4-420)^2 <= 256) }'; then
+    echo "FAIL: the Table card did not appear at the top right at 620 × 420 (120 px from the right, 150 px from the top)"; ok=0
+fi
 check '^landed_one=hello.txt $' "the first file did not land in ~/Desktop"
 check '^source_kept=hello.txt second.txt third.txt $' "Copy Here did not leave the source file in place"
 check '^landed_two=hello.txt second.txt $' "the second file did not land in ~/Desktop"

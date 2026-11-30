@@ -68,7 +68,7 @@ static TableState everythingPossible()
     st.overlayAvailable = true;
     st.canPaste = true;
     st.canCreateFiles = true;
-    st.canCreateNote = true;
+    st.screenCount = 2;
     st.canChangeScreens = true;
     st.canArrangeScreens = true;
     st.canCreateDesktop = true;
@@ -92,14 +92,23 @@ static void testOrder()
     CHECK(screens && (labels(*screens) == std::vector<std::string>{"Mirror", "Extend", "Arrange", "Only this"}));
     const Slice *desktops = child(pie, "desktops");
     CHECK(desktops && (labels(*desktops) == std::vector<std::string>{"Desktop 1", "Desktop 2", "Desktop 3", "New"}));
-    CHECK(desktops && desktops->items[1].description == "Current");
+    CHECK(desktops && desktops->items[1].description.empty()); // the preview's amber outline marks it (rule 5.8)
     CHECK(desktops && desktops->items[1].actionArgs.at("desktop") == "d2");
     const Slice *newMenu = child(pie, "new");
-    CHECK(newMenu && (labels(*newMenu) == std::vector<std::string>{"Folder", "File", "Note"}));
+    CHECK(newMenu && (labels(*newMenu) == std::vector<std::string>{"Folder", "File"}));
 
-    // The hub names the virtual desktop and the screen.
+    // The hub names the virtual desktop and the screen, each only when
+    // there is more than one (rule 5.5, artbook ed. 5.12).
     CHECK(pie.label == "The Table");
     CHECK(pie.description == "Desktop 2 · Screen 1");
+    {
+        TableState one = everythingPossible();
+        one.screenCount = 1;
+        CHECK(tablePie(one).description == "Desktop 2");
+        one.desktops = {{"d2", "Desktop 2"}};
+        one.screenCount = 3;
+        CHECK(tablePie(one).description == "Screen 1");
+    }
 
     // Leaves carry the host's action types; submenus carry none.
     CHECK(child(pie, "widgets")->actionType == std::string(actions::ToggleOverlay));
@@ -125,7 +134,7 @@ static void testDimmingKeepsSlots()
     CHECK(wallpaper && wallpaper->items.size() == 4 && !wallpaper->items[0].enabled && wallpaper->items[1].enabled && !wallpaper->items[2].enabled);
     const Slice *desktops = child(pie, "desktops");
     CHECK(desktops && desktops->items.size() == 2 && !desktops->items[1].enabled);
-    CHECK(pie.description == "Desktop 1");
+    CHECK(pie.description.empty()); // one desktop, one screen: neither is named (rule 5.5)
 }
 
 static void testDocument()
