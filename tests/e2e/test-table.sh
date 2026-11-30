@@ -30,7 +30,21 @@ SHELL_ID=org.ticktock.desktop
 if [ -n "${TICKTOCK_TEST_KEEP:-}" ]; then
     home="$TICKTOCK_TEST_KEEP"; rm -rf "$home"; mkdir -p "$home"
 else
-    home=$(mktemp -d); trap 'rm -rf "$home"' EXIT
+    home=$(mktemp -d)
+    # On failure, the logs stay for diagnosis: copied into the test's build
+    # folder (ctest's working directory), failed-logs/<test>/, which outlives
+    # the container; the scratch home itself is removed either way.
+    keep_logs() {
+        if [ "${failed:-0}" = 1 ]; then
+            kept="$PWD/failed-logs/$(basename "$0" .sh)"
+            rm -rf "$kept"; mkdir -p "$kept"
+            for f in "$home"/*.log "$home"/*.log.* "$home/result" "$home/session.sh"; do [ -f "$f" ] && cp "$f" "$kept/"; done
+            [ -d "$home/config" ] && cp -r "$home/config" "$kept/config" 2>/dev/null
+            echo "logs kept in $kept"
+        fi
+        rm -rf "$home"
+    }
+    trap keep_logs EXIT
 fi
 mkdir -p "$home/config" "$home/data" "$home/cache" "$home/state" "$home/runtime" "$home/share/plasma/shells"
 chmod 700 "$home/runtime"
@@ -150,6 +164,7 @@ echo "pie_where_widget_was=$(grep 'pie open at' "$log" | tail -n 1 | sed 's/.*pi
 echo "pie=$(grep 'Table pie open at' "$log" | tail -n 1 | sed 's/.*open at //')" >>"$r"
 echo "chosen=$(grep -c 'chose widgets table.overlay.toggle' "$log")" >>"$r"
 echo "overlay_shown=$(grep 'widget overlay shown' "$log" | tail -n 1 | sed 's/.*shown//')" >>"$r"
+echo "blur=$(grep -c 'overlay blur behind requested' "$log") $(grep 'overlay blur behind requested' "$log" | tail -n 1 | sed 's/.*KWin blur //')" >>"$r"
 # In the overlay the widget has its pie too; Esc closes the pie, then Esc
 # puts everything back.
 before=$(grep -c 'widget pie open at' "$log")
@@ -201,6 +216,7 @@ check '^config=.*locked= ?[0-9]+.*overlayOnly= ?[0-9]+' "the flips were not save
 check '^pie=320,600:add-widget@(0|360),widgets@45,paste@90,new@135,screens@180,desktops@225,settings@270,wallpaper@315 hub The Table$' "the Table pie did not open at the pointer with its eight slices in order"
 check '^chosen=1$' "the flick and click on Widgets did not choose it"
 check '^overlay_shown=.*lifting 1 widget' "the overlay did not open with the widget lifted into it"
+check '^blur=[1-9][0-9]* (available|not available)$' "the overlay did not ask KWin to blur the windows behind it"
 check '^overlay_hidden_esc=1$' "Esc did not close the overlay"
 check '^overlay_shown_again=2$' "the overlay did not open a second time"
 check '^overlay_hidden_click=2$' "a click on empty space did not close the overlay"
@@ -212,4 +228,5 @@ fi
 echo "--- plasmashell (tick-tock lines and errors)"
 grep -E "tick-tock|PieInputArea|qml|QML|error|Error|warn" "$home/plasmashell.log" 2>/dev/null | grep -v "^$" | tail -n 40
 echo "--- kwin"; grep -v '^dbus-daemon' "$home/kwin.log" | tail -n 10
+failed=1
 exit 1

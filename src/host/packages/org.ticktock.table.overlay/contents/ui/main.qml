@@ -15,8 +15,8 @@
 // held on every screen. Other triggers (the four-finger pinch) reach the
 // router over D-Bus (see overlayrouter.h and docs/status.md).
 //
-// Milestone M4 prototype. PLACEHOLDER look: a plain dim, no blur (KWin's blur
-// effect is the planned backdrop); the look belongs to tick-tock-themes.
+// PLACEHOLDER look: a plain dim over KWin's blur; the look belongs to
+// tick-tock-themes.
 
 import QtQuick
 import QtQuick.Window
@@ -57,6 +57,11 @@ ContainmentItem {
         }
         root.table.liftInto(liftArea);
         overlayWindow.visible = true;
+        // The windows behind are blurred as well as dimmed (case study p. 59:
+        // KWin's blur effect). PLACEHOLDER strength: KWin's own; the dim and
+        // any tint are tick-tock-themes'.
+        Host.TableEffects.blurBehind(overlayWindow, true);
+        console.info("tick-tock-table: overlay blur behind requested, KWin blur", Host.TableEffects.blurAvailable() ? "available" : "not available");
         overlayWindow.requestActivate();
         liftArea.forceActiveFocus();
         console.info("tick-tock-table: widget overlay shown, lifting " + root.table.widgetCount() + " widget(s)");
