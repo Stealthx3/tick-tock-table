@@ -4,6 +4,10 @@
 // table-drag-source: a window that starts a real drag of the given file URLs
 // (as text/x-moz-url, copy only) when the left button is dragged on it, as a file
 // manager does. Tests only. Usage: table-drag-source <url> [<url>...]
+//   --copy <url>...      puts the URLs on the clipboard once the window has focus;
+//   --has-clipboard <url> waits (up to 15 s) until the system clipboard, read the
+//                        way plasmashell reads it (KSystemClipboard, KWin's data
+//                        control), offers <url>; exit status 0 if it does, 1 if not.
 
 #include <QClipboard>
 #include <QDrag>
@@ -15,7 +19,10 @@
 #include <QRasterWindow>
 #include <QUrl>
 
+#include <KSystemClipboard>
+
 #include <cstdio>
+#include <cstdlib>
 
 class Source : public QRasterWindow
 {
@@ -74,6 +81,31 @@ int main(int argc, char **argv)
 {
     QGuiApplication app(argc, argv);
     QStringList args = app.arguments().mid(1);
+    if (args.size() == 2 && args.first() == QStringLiteral("--has-clipboard")) {
+        const QUrl want(args.at(1));
+        auto *clipboard = KSystemClipboard::instance();
+        const auto check = [&] {
+            const QMimeData *data = clipboard->mimeData(QClipboard::Clipboard);
+            if (data && data->urls().contains(want)) {
+                std::printf("table-drag-source: the clipboard holds %s\n", qPrintable(want.toString()));
+                std::fflush(stdout);
+                // Not app.exit(): tearing down KSystemClipboard's data control
+                // connection can hang; a test tool has nothing to clean up.
+                std::_Exit(0);
+            }
+        };
+        QObject::connect(clipboard, &KSystemClipboard::changed, &app, check);
+        QTimer poll;
+        QObject::connect(&poll, &QTimer::timeout, &app, check);
+        poll.start(200);
+        QTimer::singleShot(15000, &app, [] {
+            std::printf("table-drag-source: the clipboard does not hold the URL\n");
+            std::fflush(stdout);
+            std::_Exit(1);
+        });
+        QTimer::singleShot(0, &app, check);
+        return app.exec();
+    }
     const bool copy = !args.isEmpty() && args.first() == QStringLiteral("--copy");
     if (copy) {
         args.removeFirst();
@@ -86,8 +118,12 @@ int main(int argc, char **argv)
     if (copy) {
         // The clipboard owner must stay alive while the Table pastes.
         window.resize(300, 200);
+        // Once: a new selection on every focus gain would replace the
+        // clipboard's offer while the Table reads it.
         QObject::connect(&app, &QGuiApplication::focusWindowChanged, &app, [&urls](QWindow *focus) {
-            if (focus) {
+            static bool done = false;
+            if (focus && !done) {
+                done = true;
                 auto *mime = new QMimeData;
                 mime->setUrls(urls);
                 QGuiApplication::clipboard()->setMimeData(mime);

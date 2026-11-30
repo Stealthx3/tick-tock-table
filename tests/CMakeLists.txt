@@ -68,8 +68,10 @@ if(TICKTOCK_BUILD_HOST AND KWIN_WAYLAND_EXECUTABLE AND PLASMASHELL_EXECUTABLE
     set_tests_properties(tick-tock-table.e2e.table PROPERTIES LABELS e2e TIMEOUT 240)
     # The Table card (rule 5.6): a file dragged from another window onto bare
     # wallpaper adds the card and lands in ~/Desktop.
+    # It also checks the clipboard the way plasmashell reads it (KSystemClipboard).
+    find_package(KF6GuiAddons REQUIRED)
     add_executable(table-drag-source e2e/drag-source.cpp)
-    target_link_libraries(table-drag-source PRIVATE Qt6::Gui)
+    target_link_libraries(table-drag-source PRIVATE Qt6::Gui KF6::GuiAddons)
     add_test(NAME tick-tock-table.e2e.card
         COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/e2e/test-card.sh"
             "${CMAKE_BINARY_DIR}/bin"
