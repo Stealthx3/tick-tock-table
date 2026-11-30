@@ -98,7 +98,7 @@ ContainmentItem {
     function openTablePie(x, y, held, mode) {
         root.pieWidget = null;
         root.pieAt = Qt.point(x, y);
-        root.openPie("Table", Table.TablePieMenu.document(root.tableState()), x, y, mode);
+        root.openPie("Table", Table.TablePieMenu.document(root.tableState()), x, y, mode, held);
     }
 
     /// The widget pie (rule 2.39) on the widget in `container`, on the Table
@@ -107,7 +107,7 @@ ContainmentItem {
     /// pie form the engine does not have yet.
     function openWidgetPie(container, x, y, held, mode) {
         root.pieWidget = container;
-        root.openPie("widget", Table.TablePieMenu.widgetDocument(root.widgetState(container)), x, y, mode);
+        root.openPie("widget", Table.TablePieMenu.widgetDocument(root.widgetState(container)), x, y, mode, false);
     }
 
     function widgetState(container) {
@@ -143,7 +143,7 @@ ContainmentItem {
         return Qt.application.screens.find(s => s.name === root.Screen.name) || null;
     }
 
-    function openPie(kind, json, x, y, mode) {
+    function openPie(kind, json, x, y, mode, held) {
         if (!pieLoader.item) {
             console.warn("tick-tock-table: the pie cannot open:", pieLoader.errorString);
             return;
@@ -156,23 +156,27 @@ ContainmentItem {
         if (screen) {
             win.screen = screen;
         }
-        // Opened as by a click, never as held: when the pie's surface maps
-        // under a held button, KWin moves the pointer focus to it, and the
-        // button's release reaches neither surface (seen on Plasma 6.8.3 in
-        // the nested session). So a right-drag cannot choose in one stroke
-        // yet; the pie stays open on release and a click chooses.
-        // docs/status.md, open points.
+        // A held summon opens as held (rule 1.10, one stroke): the stroke
+        // stays with the Table's own surface, which the press grabbed and
+        // whose input surface drives the pie. The pie's surface takes the
+        // keyboard only once the stroke ends (TablePieWindow.strokeHeld).
+        // The widget pie still opens as clicked: its right-button catcher
+        // does not pass the stroke on (docs/status.md, open point 1).
         const ids = virtualDesktops.desktopIds;
         win.desktops = ids.map((id, i) => ({ id: String(id), name: virtualDesktops.desktopNames[i] || ("Desktop " + (i + 1)) }));
         win.currentDesktop = root.currentDesktopId;
         win.screenGeometry = Qt.rect(root.Screen.virtualX, root.Screen.virtualY, root.width, root.height);
         root.loggedDepth = 1; // the first level is logged below, as the pie
-        if (!win.controller.summonJson(json, x, y, mode, false, false)) {
+        win.strokeHeld = held === true;
+        if (!win.controller.summonJson(json, x, y, mode, false, held === true)) {
             console.warn("tick-tock-table: the", kind, "pie was refused:", win.controller.lastError);
             return;
         }
         win.visible = true;
-        win.requestActivate();
+        if (!win.strokeHeld) {
+            win.requestActivate();
+        }
+        console.info("tick-tock-table:", kind, "pie opened", held ? "held" : "as clicked");
         const levels = win.controller.levels;
         const slices = levels.length > 0 ? levels[levels.length - 1].slices : [];
         const items = JSON.parse(json).menu.items;
