@@ -12,9 +12,16 @@
 
 Still to check on the Linux machine (checklist below): Meta+Space with IBus and with Fcitx 5 selected as the virtual keyboard in System Settings, and with `grp:win_space_toggle` set, to see whether KWin's global shortcut or the input method wins.
 
-## The ring of desktops and a wallpaper per desktop (rule 5.8): in review
+## The Table card (rule 5.6): in review
 
-Branch `m5-desktop-ring`.
+Branch `m5-table-card`. Files live in a Table card, not on the wallpaper: Plasma's folder view widget on ~/Desktop (`desktop:/`), added the first time a file is dropped on bare wallpaper.
+
+- **The drop**: local files dropped on bare wallpaper land in ~/Desktop through KIO's own drop job (`TableCard` in `org.ticktock.table.host`), the one the folder view uses, so KIO asks Move, Copy or Link (or follows the modifiers) as on Plasma's desktop. Widgets from the picker and URLs that are not local files keep Plasma's handling. Files already in ~/Desktop are not landed again.
+- **The card**: added once, where the file was dropped (400 by 300, placeholder size), and remembered in the Table's settings (`tableCard`). It is a widget like any other: it moves, resizes, rides the overlay and has its widget pie. A file dropped on the card itself goes to its folder view. If the card is removed, the next file dropped on bare wallpaper adds it again (interpretation).
+- **End to end** (`tick-tock-table.e2e.card`): a test window (`table-drag-source`) drags a file onto bare wallpaper; the card is added, KIO's menu asks, Copy Here copies the file into ~/Desktop and leaves the original. A second file dropped beside the card lands in the same card, and no second card appears. Passes in the lab on Plasma 6.8.3 and 6.6.7 (full integration ctest 60/60 and 58/58).
+- **Test finding**: Qt offers a document-portal file transfer with every URL drag, and the receiver then reads the files only through the portal. Without fuse (the lab's containers) the receiver gets no URLs at all, with no fallback. The test's drag source offers `text/x-moz-url` instead, which Qt turns into `text/uri-list` without the portal. A real session has a working portal.
+
+## The ring of desktops and a wallpaper per desktop (rule 5.8): done, merged (#8)
 
 - **The ring**: the Table pie's Desktops slice already opened every virtual desktop plus New (rule 5.5); a desktop slice switches to it and New adds one through KWin's D-Bus interface, now covered end to end.
 - **The strip of previews** (`DesktopPreviews.qml`): below the ring (above it when there is no room), one miniature per desktop in the ring's order, with that desktop's windows on this screen as outlines, the way Plasma's pager draws them (TaskManager's `TasksModel`). The desktop the pie aims at is outlined. PLACEHOLDER look, size and place: the atlas does not draw the strip.
@@ -74,17 +81,18 @@ What each Table pie slice does now:
 |---|---|
 | Add widget | Plasma's widget picker (the containment's "add widgets" action). |
 | Widgets | Opens or closes the widget overlay. |
-| Paste | Dimmed. PLACEHOLDER: pasting lands in the Table card (rule 5.6), not built. |
-| New | Folder and File dimmed (the Table card); Note adds Plasma's note widget when it is installed. |
-| Screens | Arrange opens the display settings; Mirror, Extend, Only this dimmed (need libkscreen in host code). |
+| Paste | Dimmed. PLACEHOLDER: pasting lands in the Table card (rule 5.6); the card exists now, Paste is next. |
+| New | Folder and File dimmed until they land in the Table card (next); Note adds Plasma's note widget when it is installed. |
+| Screens | Mirror, Extend and Only this through libkscreen (#5); Arrange opens the display settings. |
 | Desktops | Every virtual desktop (switches through KWin's D-Bus) plus New (creates one). |
 | Settings | The containment's settings dialog. |
 | Wallpaper | Next (slideshow only), Choose… (the settings dialog), Slideshow; Dial dimmed until the clock-dial wallpaper exists (rule 5.4). |
 
 ## Next
 
-- Review and merge `m5-desktop-ring`.
-- The rest of the Table's release 1 scope: the Table card (5.6), the clock-dial wallpaper (5.4), the overlay's four-finger pinch and "held: every screen" (5.7).
+- Review and merge `m5-table-card`.
+- Paste, New folder and New file in the Table pie, landing in the Table card (rules 5.5, 5.6); they stay dimmed until then.
+- The rest of the Table's release 1 scope: the clock-dial wallpaper (5.4), the overlay's four-finger pinch and "held: every screen" (5.7).
 
 ## Milestone M0 (Groundwork): done
 
@@ -114,6 +122,7 @@ Questions the design documents do not answer, and technical findings; each has a
 18. **Mirror** turns every connected output on, placed where the pie's screen is, showing that screen; KWin scales the picture to each output. Extend from a mirror puts the primary on the left and the rest to its right, in their last order; Only this leaves the other outputs off with their positions kept. Interpretations of rule 5.9's three words.
 19. **A wallpaper per desktop covers the image wallpaper only.** A slideshow or another wallpaper plugin is the same on every desktop (placeholder). Switching swaps the image through the wallpaper's own settings, so the cross-fade is the image wallpaper's own.
 20. **The strip of previews** draws windows as outlines, with no thumbnails (live thumbnails on Wayland need a screencast stream per window; placeholder). It shows the aimed desktop but takes no input itself; a desktop is chosen from the ring.
+21. **The Table card's size and place** (400 by 300 at the drop point) are placeholders until plate p. 109's card is measured; re-adding a removed card on the next drop is an interpretation.
 - Placeholder names chosen at M0 by the integration session, not by a design document: CMake package `TickTockTable`, targets `TickTock::TableCore`/`TickTock::TableHost`, QML URI `org.ticktock.table`, and now the plugin ids `org.ticktock.table` and `org.ticktock.table.overlay`. To confirm or rename before other projects depend on them.
 - Toolchain minimums (CMake 3.24, Qt 6.8, KDE Frameworks 6.13) are the lowest that Debian 13 brings; whether release 1 needs lower or higher ones follows from the 6.6 LTS question (plan section 10).
 - Upstream packaging bug: `PlasmaConfig.cmake` (libplasma, seen on Plasma 6.6.7 in Ubuntu 26.04) links `KF6::ConfigCore` without finding KF6Config, so `find_package(Plasma)` fails alone. Worked around in `CMakeLists.txt` by finding `KF6 Config` first. To report upstream (KDE foundations p. 11).

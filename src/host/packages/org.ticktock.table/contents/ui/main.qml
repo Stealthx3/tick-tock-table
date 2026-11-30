@@ -373,6 +373,79 @@ ContainmentItem {
     readonly property string wallpaperImage: root.wallpaperConfig ? String(root.wallpaperConfig.Image || "") : ""
     onWallpaperImageChanged: root.recordDesktopWallpaper()
 
+    // ---- the Table card (rule 5.6) ------------------------------------------
+
+    // Files live in a Table card, not on the wallpaper: Plasma's folder view
+    // widget on ~/Desktop, added the first time a file is dropped on bare
+    // wallpaper. It is a widget like any other (it moves, resizes, rides the
+    // overlay and has its widget pie). INTERPRETATION: if it is removed, the
+    // next file dropped on bare wallpaper adds it again.
+    readonly property string cardPlugin: "org.kde.plasma.folder"
+
+    function tableCard() {
+        const id = Plasmoid.configuration.tableCard;
+        const applets = Plasmoid.applets;
+        for (let i = 0; i < applets.length; ++i) {
+            if (applets[i].id === id && applets[i].pluginName === root.cardPlugin) {
+                return applets[i];
+            }
+        }
+        return null;
+    }
+
+    /// Adds the card at (x, y) unless it is there, as the widget picker adds
+    /// a widget, showing the desktop folder.
+    function ensureTableCard(x, y) {
+        if (root.tableCard()) {
+            return;
+        }
+        // PLACEHOLDER size, until the plate's card size is known (p. 109).
+        const out = Plasmoid.corona.evaluateScript("var t = desktopById(" + Plasmoid.id + "); if (t) { "
+            + "var w = t.addWidget('" + root.cardPlugin + "', " + Math.round(x) + ", " + Math.round(y) + ", 400, 300); "
+            + "w.currentConfigGroup = ['General']; w.writeConfig('url', 'desktop:/'); print(w.id); }");
+        const id = parseInt(String(out).trim());
+        if (isNaN(id)) {
+            console.warn("tick-tock-table: the Table card could not be added:", out);
+            return;
+        }
+        Plasmoid.configuration.tableCard = id;
+        Plasmoid.configuration.writeConfig();
+        console.info("tick-tock-table: Table card added, widget", id);
+    }
+
+    /// A drop on bare wallpaper: local files land in the card's folder
+    /// (true); anything else is Plasma's to handle (false).
+    function landInTableCard(event) {
+        const data = event.mimeData;
+        const formats = data ? Array.from(data.formats || []) : [];
+        if (!data || formats.indexOf("text/x-plasmoidservicename") >= 0 || formats.indexOf("text/uri-list") < 0) {
+            return false;
+        }
+        const urls = Array.from(data.urls || [], String);
+        const files = Host.TableCard.filesToLand(urls);
+        console.info("tick-tock-table: drop on bare wallpaper:", urls.length, "URL(s),", files.length, "file(s) to land");
+        if (files.length === 0) {
+            return false;
+        }
+        root.ensureTableCard(event.x - 200, event.y - 150);
+        const at = root.mapToGlobal(event.x, event.y);
+        Host.TableCard.land(files, event.possibleActions, event.proposedAction, event.modifiers, at, root.Window.window);
+        console.info("tick-tock-table: landing", files.length, "file(s) in the Table card");
+        return true;
+    }
+
+    Connections {
+        target: Host.TableCard
+        function onLanded(url) {
+            console.info("tick-tock-table: landed in the Table card:", url);
+        }
+        function onFinished(ok, error) {
+            if (!ok) {
+                console.warn("tick-tock-table: the drop did not land:", error);
+            }
+        }
+    }
+
     function callKWin(path, iface, member, args, signature) {
         DBus.SessionBus.asyncCall({
             service: "org.kde.KWin",
@@ -509,9 +582,13 @@ ContainmentItem {
                 }
                 onDragLeave: appletsLayout.hidePlaceHolder()
                 onDrop: event => {
-                    // PLACEHOLDER: a file dropped on bare wallpaper should add
-                    // the Table card and land in it (rule 5.6); for now Plasma
-                    // handles the drop (widgets from the picker, or an icon).
+                    // Files land in the Table card (rule 5.6); widgets from
+                    // the picker and anything else are Plasma's.
+                    appletsLayout.hidePlaceHolder();
+                    if (root.landInTableCard(event)) {
+                        event.accept(event.proposedAction);
+                        return;
+                    }
                     root.processMimeData(event.mimeData,
                                          event.x - appletsLayout.placeHolder.width / 2,
                                          event.y - appletsLayout.placeHolder.height / 2);

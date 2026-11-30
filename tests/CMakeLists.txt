@@ -60,6 +60,21 @@ if(TICKTOCK_BUILD_HOST AND KWIN_WAYLAND_EXECUTABLE AND PLASMASHELL_EXECUTABLE
             $<TARGET_FILE:ticktock-fake-input>
             "$<TARGET_PROPERTY:TickTockInputQml,SOURCE_DIR>/../../data/desktop-release1.json")
     set_tests_properties(tick-tock-table.e2e.table PROPERTIES LABELS e2e TIMEOUT 240)
+    # The Table card (rule 5.6): a file dragged from another window onto bare
+    # wallpaper adds the card and lands in ~/Desktop.
+    add_executable(table-drag-source e2e/drag-source.cpp)
+    target_link_libraries(table-drag-source PRIVATE Qt6::Gui)
+    add_test(NAME tick-tock-table.e2e.card
+        COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/e2e/test-card.sh"
+            "${CMAKE_BINARY_DIR}/bin"
+            "${TICKTOCK_TABLE_STAGE_DIR}"
+            "${_shell_package}"
+            "${TICKTOCK_TABLE_SHELL_FILES_DIR}"
+            $<TARGET_FILE:table-drag-source>
+            $<TARGET_FILE:ticktock-fake-input>
+            "$<TARGET_PROPERTY:TickTockInputQml,SOURCE_DIR>/../../data/desktop-release1.json")
+    set_tests_properties(tick-tock-table.e2e.card PROPERTIES LABELS e2e TIMEOUT 240)
+
     # The ring of desktops and a wallpaper per desktop (rule 5.8).
     add_test(NAME tick-tock-table.e2e.desktops
         COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/e2e/test-desktops.sh"
