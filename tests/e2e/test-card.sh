@@ -130,9 +130,19 @@ choose() {
     fi
 }
 
-# New: Folder and File land in the card's folder (rule 5.6).
+# New: Folder and File land in the card's folder (rule 5.6), created at once
+# and then named in place: typing replaces the name (not a file's extension)
+# and Enter keeps it.
 choose 1000 450 new folder
+sleep 1
+type_name() { # only into the rename editor: keys on the bare Table start KRunner
+    if [ "$(grep -c 'renaming in the Table card' "$log")" -gt "$1" ]; then "$TT_FAKE" $2; fi
+}
+type_name 0 "key 30 sleep 80 key 48 sleep 300 key 28 sleep 1200"
 choose 1000 450 new file
+sleep 1
+type_name 1 "key 46 sleep 80 key 32 sleep 300 key 28 sleep 1200"
+echo "renaming=$(grep -c 'renaming in the Table card' "$log")" >>"$r"
 echo "created=$(ls "$h/Desktop" | tr '\n' ' ')" >>"$r"
 
 # Paste: a file on the clipboard lands in the card's folder.
@@ -170,8 +180,9 @@ check '^card_added=1$' "the first drop did not add the Table card"
 check '^landed_one=hello.txt $' "the first file did not land in ~/Desktop"
 check '^source_kept=hello.txt second.txt third.txt $' "Copy Here did not leave the source file in place"
 check '^landed_two=hello.txt second.txt $' "the second file did not land in ~/Desktop"
-check '^created=New File.txt New Folder hello.txt second.txt $' "New folder and New file did not land in ~/Desktop"
-check '^pasted=New File.txt New Folder hello.txt second.txt third.txt $' "Paste did not land the copied file in ~/Desktop"
+check '^renaming=2$' "New folder and New file did not open the card's inline rename"
+check '^created=ab cd.txt hello.txt second.txt $' "New folder and New file were not created and named in place in ~/Desktop"
+check '^pasted=ab cd.txt hello.txt second.txt third.txt $' "Paste did not land the copied file in ~/Desktop"
 check '^cards= ?1$' "there is not exactly one Table card"
 check '^card_url= ?desktop:/' "the card does not show the desktop folder"
 check '^card_id= ?true' "the Table does not know its card"

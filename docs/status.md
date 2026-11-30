@@ -12,9 +12,15 @@
 
 Still to check on the Linux machine (checklist below): Meta+Space with IBus and with Fcitx 5 selected as the virtual keyboard in System Settings, and with `grp:win_space_toggle` set, to see whether KWin's global shortcut or the input method wins.
 
-## A held Meta+Space, tested as a real chord: in review
+## New ▸ Folder and New ▸ File: create, then rename in place: in review
 
-Branch `m5-held-chord`. The summon end-to-end test now holds Meta+Space as a real chord through KWin: a tap opens the overlay on the screen in use, a second tap closes it, and held 900 ms it opens on both screens; a tap closes both. It also shows that KWin reports the shortcut's release to plasmashell (the router logs the first one). The chord needs key down and key up, which tick-tock-input's `ticktock-fake-input` lacks, so `tests/e2e/fakeinput.c` is a TEMPORARY copy of tick-tock-timepiece's (built as `table-fake-input`), to go when input's driver has them (tick-tock-shell docs/status.md, Follow-ups). Passes in the lab on Plasma 6.8.3 and 6.6.7 (full integration ctest 63/63 and 61/61).
+Branch `m5-create-rename`. As the maintainer decided (open point 22, `docs/decisions.md`): New ▸ Folder and New ▸ File make "New Folder" / "New File.txt" in the Table card at once, then open the card's own inline rename on the new item, as a file manager does. The Table finds the item in the card's folder view (Plasma's folder widget: its FolderView's model and `rename()`, the ones its F2 uses) once the folder lists it. Typing replaces the name, not a file's extension, and Enter keeps it. The card end-to-end test names a new folder "ab" and a new file "cd" (kept as "cd.txt"). Passes in the lab on Plasma 6.8.3 and 6.6.7.
+
+- Found on the way: keys typed on the bare Table go to plasmashell's type-to-search, which starts KRunner; in the nested session KWin then went down. The test only types once the rename has opened.
+- Relies on the folder widget's internals: its root's `folderViewLayer`, the FolderView's `model`, `view` and `rename()`, and `FolderModel`'s `UrlRole` (Qt.UserRole + 6), the same in Plasma 6.6 and 6.8 (open point 11, Plasma internals).
+
+## A held Meta+Space, tested as a real chord: done, merged (#13)
+ The summon end-to-end test now holds Meta+Space as a real chord through KWin: a tap opens the overlay on the screen in use, a second tap closes it, and held 900 ms it opens on both screens; a tap closes both. It also shows that KWin reports the shortcut's release to plasmashell (the router logs the first one). The chord needs key down and key up, which tick-tock-input's `ticktock-fake-input` lacks, so `tests/e2e/fakeinput.c` is a TEMPORARY copy of tick-tock-timepiece's (built as `table-fake-input`), to go when input's driver has them (tick-tock-shell docs/status.md, Follow-ups). Passes in the lab on Plasma 6.8.3 and 6.6.7 (full integration ctest 63/63 and 61/61).
 
 ## Summoning the overlay: tap on the screen in use, held on every screen (rules 5.2, 5.7, 5.9): done, merged (#12)
  A tap of the summon opens the widget overlay on the screen in use and a second tap closes it; held, it opens on every screen at once.
@@ -121,8 +127,8 @@ What each Table pie slice does now:
 
 ## Next
 
-- Review and merge `m5-held-chord`.
-- The overlay's backdrop blur through KWin's blur effect (case study p. 59; open point 9): the mechanism is not blocked, its strength and the dim are tick-tock-themes'.
+- Review and merge `m5-create-rename`.
+- Then, in this order (integration session, 2026-11-30): open point 15 (the pie wins on every widget; the widget's own actions as slices); Remove's pull past the rim (format 2's `pull` control with tick-tock-controls' ControlHost); the overlay's blur request (built on branch `m5-overlay-blur`, PR to come).
 - Everything else left in the Table's release 1 scope is blocked; see Blocked.
 
 ## Blocked (what is left, and on what)
@@ -133,10 +139,8 @@ What each Table pie slice does now:
 | Removing the TEMPORARY `tests/e2e/fakeinput.c` | tick-tock-input: `keydown`/`keyup` in `ticktock-fake-input` |
 | One-stroke choice from a right-drag (open point 1, rule 1.10) | tick-tock-pie-engine / tick-tock-input: a pie surface mapped before the press, or a KWin change |
 | The widget pie's hollow ring for small widgets (open point 14) | tick-tock-pie-engine: the ring form |
-| Remove "pulled past the rim" (rule 2.39) | tick-tock-controls: the pull gesture (format 2's `pull` control) |
 | The look: pie, overlay dim, dial, previews, card size, icons (open points 5, 9, 20, 21) | tick-tock-themes, and measured plates (pp. 107 to 119) |
 | Designed names and wording: hub text, screen names, "Current", New's names (open points 2, 4, 17, 22) | The design documents (raised in open points) |
-| A widget that takes right-clicks itself (open point 15) | A design decision on filtering a widget's input (rule 1.11) |
 | A widget from the KDE Store; real screens, pen, touch, touchpad; Meta+Space with IBus and Fcitx | The Linux machine checklist (the store download needs the maintainer's OK) |
 
 ## Milestone M0 (Groundwork): done
@@ -161,14 +165,14 @@ Questions the design documents do not answer, and technical findings; each has a
 12. **Keyboard focus in the overlay**: the overlay takes the keyboard exclusively so Esc works at once; a widget's own popup windows then cannot take keys while the overlay is up.
 13. **Flip slices and the menu model** (answered). Menu format 2 (tick-tock-pie-engine#5) has `checked` and the `flip` control type. Lock in place and Overlay only are switches now: a click flips one and the pie stays open, a stroke that ends on it flips it and closes (rule 2.26). While the pie stays open, Resize does not dim after Lock in place flips on; it dims the next time the pie opens.
 14. **The widget pie's hollow ring** for a widget small enough for the open center (atlas p. 74) is a pie form the engine lacks; the widget pie is always a full pie at the pointer (placeholder).
-15. **A widget that takes right-clicks itself** keeps them and has no widget pie from the mouse. Rule 1.11 suggests the pie should win; doing that means filtering the widget's input, which no document settles.
+15. **A widget that takes right-clicks itself** (decided, `docs/decisions.md`): the pie wins, and the widget's own actions become widget pie slices after the fixed ones. Next to build.
 16. **The shell's `defaults` comment** (fixed): it now says the Table takes a right-click on a widget for the widget pie; the `RightButton` entry stays as Plasma's fallback. Sent to tick-tock-shell by pull request.
 17. **The screen's name** in the Other screen submenu is the connector name (such as "DP-1"); the hub says "Screen N". Neither is a designed name (placeholder).
 18. **Mirror** turns every connected output on, placed where the pie's screen is, showing that screen; KWin scales the picture to each output. Extend from a mirror puts the primary on the left and the rest to its right, in their last order; Only this leaves the other outputs off with their positions kept. Interpretations of rule 5.9's three words.
 19. **A wallpaper per desktop covers the image wallpaper only.** A slideshow or another wallpaper plugin is the same on every desktop (placeholder). Switching swaps the image through the wallpaper's own settings, so the cross-fade is the image wallpaper's own.
 20. **The strip of previews** draws windows as outlines, with no thumbnails (live thumbnails on Wayland need a screencast stream per window; placeholder). It shows the aimed desktop but takes no input itself; a desktop is chosen from the ring.
 21. **The Table card's size and place** (400 by 300 at the drop point) are placeholders until plate p. 109's card is measured; re-adding a removed card on the next drop is an interpretation.
-22. **New ▸ Folder and New ▸ File ask no name**: they make "New Folder" and "New File.txt" and the name is changed in the card. Plasma's own Create New asks first; no document says which the Table does (interpretation, placeholder names).
+22. **New ▸ Folder and New ▸ File** (decided, `docs/decisions.md`): created at once, then renamed in place in the card. The names "New Folder" and "New File.txt" stay placeholders.
 - Placeholder names chosen at M0 by the integration session, not by a design document: CMake package `TickTockTable`, targets `TickTock::TableCore`/`TickTock::TableHost`, QML URI `org.ticktock.table`, and now the plugin ids `org.ticktock.table` and `org.ticktock.table.overlay`. To confirm or rename before other projects depend on them.
 - Toolchain minimums (CMake 3.24, Qt 6.8, KDE Frameworks 6.13) are the lowest that Debian 13 brings; whether release 1 needs lower or higher ones follows from the 6.6 LTS question (plan section 10).
 - Upstream packaging bug: `PlasmaConfig.cmake` (libplasma, seen on Plasma 6.6.7 in Ubuntu 26.04) links `KF6::ConfigCore` without finding KF6Config, so `find_package(Plasma)` fails alone. Worked around in `CMakeLists.txt` by finding `KF6 Config` first. To report upstream (KDE foundations p. 11).
@@ -195,4 +199,5 @@ Questions the design documents do not answer, and technical findings; each has a
 - **None of the shared formats changes.** The Table pie and the widget pie use the menu model as it is (format 2); their action types (`table.*`, `widget.*`) are this project's own.
 - **tick-tock-shell** (pull request opened): the shell package's `layout.js` and `defaults` from `src/host/shell/`. The shell's build must have tick-tock-table's packages staged next to its own (they are, in `<build>/share`), and an installed shell needs tick-tock-table installed.
 - **tick-tock-input** (on its list, tick-tock-shell docs/status.md, Follow-ups): `keydown K` / `keyup K` in `ticktock-fake-input`, after which the Table's TEMPORARY `tests/e2e/fakeinput.c` goes; and the four-finger pinch out in matrix v3, calling the Table's `Summon("")` (see Interfaces).
+- **tick-tock-context-pies** (maintainer decision, `docs/decisions.md`): a dynamic pie built from any element's own context menu (an app's DBusMenu or Qt menu) where no case-specific pie exists. The Table builds only the applet part (a widget's `contextualActions` in its widget pie).
 - **tick-tock-pie-engine / tick-tock-input** (no change requested yet): open point 1 (one-stroke choice when the pie's surface maps under a held button). The engine's `levels` slice maps carry no `id`; the Table maps slices to items by `index`, which is enough.

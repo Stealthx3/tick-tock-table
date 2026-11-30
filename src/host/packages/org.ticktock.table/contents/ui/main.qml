@@ -225,6 +225,10 @@ ContainmentItem {
                 root.addWidget("org.kde.plasma.notes");
             } else {
                 root.ensureTableCard(root.pieAt.x - 200, root.pieAt.y - 150);
+                // Created at once, then named in place (maintainer decision,
+                // 2026-11-30): the card's folder view opens its inline rename
+                // on the new item, as a file manager does.
+                root.renameWhenLanded = true;
                 if (args.kind === "folder") {
                     Host.TableCard.createFolder();
                 } else {
@@ -458,6 +462,66 @@ ContainmentItem {
         console.info("tick-tock-table: Table card added, widget", id);
     }
 
+    /// New ▸ Folder and New ▸ File: the next item to land is renamed in place.
+    property bool renameWhenLanded: false
+    property string pendingRename: ""
+    property int renameTries: 0
+
+    /// Opens the card's own inline rename on the item at `url`, once its folder
+    /// view lists it (the folder's lister catches up a moment later).
+    function renameInCard(url) {
+        root.pendingRename = url;
+        root.renameTries = 0;
+        renameTimer.restart();
+    }
+
+    Timer {
+        id: renameTimer
+        interval: 150
+        repeat: true
+        onTriggered: {
+            if (root.tryRenameInCard(root.pendingRename)) {
+                stop();
+            } else if (++root.renameTries > 30) {
+                stop();
+                console.warn("tick-tock-table: the Table card does not list", root.pendingRename, "to rename it");
+            }
+        }
+    }
+
+    function fileName(url) {
+        return decodeURIComponent(url.replace(/\/+$/, "").split("/").pop());
+    }
+
+    function tryRenameInCard(url) {
+        const card = root.tableCard();
+        const item = card ? root.itemFor(card) : null;
+        // Plasma's folder view widget (plasma-desktop's folder package): its
+        // root's folderViewLayer holds the FolderView, with the model and
+        // rename() that its own F2 uses.
+        const layer = item && item.folderViewLayer ? item.folderViewLayer.item : null;
+        const view = layer ? layer.view : null;
+        if (!view || !view.model) {
+            return false;
+        }
+        const model = view.model;
+        // FolderModel's UrlRole: Qt.UserRole + 6 (plasma-desktop's foldermodel.h,
+        // the same in Plasma 6.6 and 6.8).
+        const urlRole = 256 + 6;
+        for (let row = 0; row < model.rowCount(); ++row) {
+            // By file name: the card lists ~/Desktop as desktop:/<name>, the
+            // job reports file:///…/Desktop/<name>, percent-encoded.
+            if (root.fileName(String(model.data(model.index(row, 0), urlRole))) === root.fileName(url)) {
+                view.view.currentIndex = row;
+                model.setSelected(row);
+                view.rename();
+                console.info("tick-tock-table: renaming in the Table card:", url);
+                return true;
+            }
+        }
+        return false;
+    }
+
     /// A drop on bare wallpaper: local files land in the card's folder
     /// (true); anything else is Plasma's to handle (false).
     function landInTableCard(event) {
@@ -483,6 +547,10 @@ ContainmentItem {
         target: Host.TableCard
         function onLanded(url) {
             console.info("tick-tock-table: landed in the Table card:", url);
+            if (root.renameWhenLanded) {
+                root.renameWhenLanded = false;
+                root.renameInCard(String(url));
+            }
         }
         function onFinished(ok, error) {
             if (!ok) {
