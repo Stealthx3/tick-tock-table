@@ -133,7 +133,7 @@ static void testDocument()
     TableState st = everythingPossible();
     st.screenName = "Odd \"name\"\\\n";
     const std::string doc = tablePieDocument(st);
-    CHECK(doc.rfind("{\"format\":\"org.ticktock.menu\",\"version\":1,\"menu\":{\"id\":\"table\"", 0) == 0);
+    CHECK(doc.rfind("{\"format\":\"org.ticktock.menu\",\"version\":2,\"menu\":{\"id\":\"table\"", 0) == 0);
     CHECK(doc.find("Odd \\\"name\\\"\\\\\\n") != std::string::npos);
     CHECK(doc.find("\"enabled\":false") == std::string::npos);
 
@@ -188,9 +188,10 @@ static void testWidgetPie()
     CHECK(pie.items.size() == 8 && pie.items[4].id == "remove");
     CHECK(pie.label == "Weather");
     CHECK(child(pie, "remove")->actionArgs.at("widget") == "42");
-    CHECK(child(pie, "lock")->actionArgs.at("on") == "true");
-    CHECK(child(pie, "lock")->description == "Off");
-    CHECK(child(pie, "overlay-only")->actionArgs.at("on") == "true");
+    CHECK(child(pie, "lock")->flip && !child(pie, "lock")->checked);
+    CHECK(child(pie, "lock")->actionArgs.at("widget") == "42");
+    CHECK(child(pie, "overlay-only")->flip && !child(pie, "overlay-only")->checked);
+    CHECK(!child(pie, "remove")->flip);
     CHECK(!child(pie, "other-screen")->enabled);
     const Slice *own = child(pie, "widget-actions");
     CHECK(own && own->items.size() == 2 && own->items[0].label == "Refresh" && own->items[0].actionArgs.at("action") == "0");
@@ -203,8 +204,9 @@ static void testWidgetPie()
     const Slice locked = widgetPie(st);
     CHECK((ids(locked) == ids(pie)));
     CHECK(!child(locked, "resize")->enabled);
-    CHECK(child(locked, "lock")->actionArgs.at("on") == "false" && child(locked, "lock")->description == "On");
-    CHECK(child(locked, "overlay-only")->actionArgs.at("on") == "false");
+    CHECK(child(locked, "lock")->checked && child(locked, "overlay-only")->checked);
+    const std::string lockedDoc = widgetPieDocument(st);
+    CHECK(lockedDoc.find("\"id\":\"lock\",\"label\":\"Lock in place\",\"icon\":\"object-locked\",\"checked\":true,\"control\":{\"type\":\"flip\"}") != std::string::npos);
     CHECK(!child(locked, "widget-actions")->enabled && child(locked, "widget-actions")->items.empty());
 
     // A locked Table: only Configure… and Widget actions can run.
@@ -221,6 +223,11 @@ static void testWidgetPie()
         std::fprintf(stderr, "engine refused the widget pie: %s\n", e.c_str());
     }
     CHECK(read.menu.has_value() && read.warnings.empty());
+    if (read.menu) {
+        CHECK(read.menu->root.items[2].isFlip() && read.menu->root.items[2].checked);
+        CHECK(read.menu->root.items[7].isFlip() && read.menu->root.items[7].checked);
+        CHECK(!read.menu->root.items[4].isFlip());
+    }
 #endif
 }
 

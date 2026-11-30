@@ -12,20 +12,24 @@
 
 Still to check on the Linux machine (checklist below): Meta+Space with IBus and with Fcitx 5 selected as the virtual keyboard in System Settings, and with `grp:win_space_toggle` set, to see whether KWin's global shortcut or the input method wins.
 
-## The widget pie (rule 2.39): built, in review
+## Flip slices as switches: in review
 
-Branch `m5-widget-pie`. A right-click (or any input's context trigger) on a widget opens the widget pie there, on the Table and inside the overlay. Its eight slices, clockwise from the top, are Configure…, Resize, Lock in place, Other screen, Remove, Add widget, Widget actions and Overlay only, and the hub names the widget. It replaces Plasma's context menu and edit mode on widgets: a widget that takes a press itself keeps it, and any other input goes to its pie.
+Branch `m5-flips`. The widget pie's Lock in place and Overlay only are flip slices in menu format 2 (`checked` and the `flip` control type, tick-tock-pie-engine#5) instead of "On"/"Off" in the hub. A click flips one and the pie stays open; a stroke that ends on it flips it and closes the pie (rule 2.26). The host saves the new state from the pie's `toggled` signal. The end-to-end test now also checks that the pie stays open after the click. Table tests pass in the lab on Plasma 6.8.3 (full integration ctest 56/56) and 6.6.7 (the Table's 4/4, in a build trimmed to the pie engine, input and the Table, because the `ubuntu-plasma` image has no KRunner for home-search).
+
+## The widget pie (rule 2.39): done, merged (#3)
+
+A right-click (or any input's context trigger) on a widget opens the widget pie there, on the Table and inside the overlay. Its eight slices, clockwise from the top, are Configure…, Resize, Lock in place, Other screen, Remove, Add widget, Widget actions and Overlay only, and the hub names the widget. It replaces Plasma's context menu and edit mode on widgets: a widget that takes a press itself keeps it, and any other input goes to its pie.
 
 | Slice | Now |
 |---|---|
 | Configure… | The widget's own settings (dimmed when it has none). |
 | Resize | Plasma's corner handles (`ResizeOverlay.qml`); a press elsewhere ends it. Dimmed while the widget is locked. |
-| Lock in place | Flip slice: a locked widget cannot be resized or moved. Kept in the Table's settings (`lockedWidgets`). |
+| Lock in place | Switch: a locked widget cannot be resized or moved. Kept in the Table's settings (`lockedWidgets`). |
 | Other screen | Dimmed. PLACEHOLDER: there is no route from QML to another screen's Table yet. |
 | Remove | Removes the widget. PLACEHOLDER: a plain choice until the controls' "pull past the rim" exists. |
 | Add widget | The widget picker. |
 | Widget actions | The widget's own actions (Plasma's contextual actions) as a submenu; dimmed when it has none. |
-| Overlay only | Flip slice: the widget leaves the Table and shows only in the overlay (`overlayOnlyWidgets`). |
+| Overlay only | Switch: the widget leaves the Table and shows only in the overlay (`overlayOnlyWidgets`). |
 
 The end-to-end test now also checks the widget pie on the test widget (slice directions and hub), that Lock in place and Overlay only flip on and are saved, that the overlay-only widget leaves the Table, and that the widget pie opens inside the overlay. It passes in the lab on Plasma 6.8.3 and 6.6.7 (full integration ctest 25/25 and 24/24). Resize, Configure…, Remove and Widget actions are not in the end-to-end test.
 
@@ -42,7 +46,7 @@ What the end-to-end test checks, in a headless nested `kwin_wayland --virtual` w
 
 What this branch adds:
 
-- **Core** (`src/core/tablepie.h`): the Table pie as a menu in the menu model (format 1), from what the host can do (`TableState`). Slices that cannot run stay in place, dimmed. Tested against rule 5.5 and, in the integration build, through the engine's `readMenu` and `layoutLevel` (Paste at 3 o'clock).
+- **Core** (`src/core/tablepie.h`): the Table pie as a menu in the menu model (format 2), from what the host can do (`TableState`). Slices that cannot run stay in place, dimmed. Tested against rule 5.5 and, in the integration build, through the engine's `readMenu` and `layoutLevel` (Paste at 3 o'clock).
 - **Renderer** (`org.ticktock.table`): `TablePieMenu.document(state)`, with a QML test.
 - **Host** (`src/host/packages`): the Table containment `org.ticktock.table` (pure QML on Plasma's AppletsLayout, so widgets run unchanged; bare wallpaper is tick-tock-input's `PieInputArea`, so every input's context trigger opens the Table pie in that input's mode; the pie on a layer-shell overlay surface) and the overlay containment `org.ticktock.table.overlay` (a second containment held by each Table, a layer-shell surface on the top layer with a placeholder dim; Meta+Space through its applet global shortcut).
 - **The shell package's share** (`src/host/shell/layout.js`, `defaults`): proposed to tick-tock-shell by pull request; `defaults` has to change too, because only it names the desktop containment (plasmashell's scripting API cannot change a desktop's plugin).
@@ -62,7 +66,7 @@ What each Table pie slice does now:
 
 ## Next
 
-- Review and merge `m5-widget-pie`.
+- Review and merge `m5-flips`.
 - The rest of the Table's release 1 scope: Screens through libkscreen and Other screen (5.9), the desktop ring with previews and per-desktop wallpaper (5.8), the Table card (5.6), the clock-dial wallpaper (5.4), the overlay's four-finger pinch and "held: every screen" (5.7).
 
 ## Milestone M0 (Groundwork): done
@@ -85,7 +89,7 @@ Questions the design documents do not answer, and technical findings; each has a
 10. **Plasma's edit mode** is off: a press and hold on bare wallpaper opens the Table pie (as case study p. 58 intends) and on a widget its widget pie. Widgets are resized and moved through the widget pie's Resize, which turns on Plasma's own edit state for that one widget (handles to resize; Plasma also lets a widget be dragged in that state, which the end-to-end test does not cover). No document says how a widget is moved under the pie; a Move slice does not exist (placeholder).
 11. **Dependencies on Plasma internals** (API churn, plan section 9): the Table uses plasma-workspace's private `containmentlayoutmanager` QML module (as Plasma's own desktop does) and calls plasmashell's `evaluateScript` slot from QML to add widgets (Note, and the overlay on a screen added later). The shell package no longer needs the folder-view containment, but still needs plasma-desktop for the rest of its copied QML (tick-tock-shell open point 7).
 12. **Keyboard focus in the overlay**: the overlay takes the keyboard exclusively so Esc works at once; a widget's own popup windows then cannot take keys while the overlay is up.
-13. **Flip slices and the menu model.** The model (format 1) has no toggle state, though the case study's model lists "toggle and its state" (p. 44). Lock in place and Overlay only write their state ("On"/"Off") into the hub's metadata line, and their action asks for the other state (placeholder). See interface needs.
+13. **Flip slices and the menu model** (answered). Menu format 2 (tick-tock-pie-engine#5) has `checked` and the `flip` control type. Lock in place and Overlay only are switches now: a click flips one and the pie stays open, a stroke that ends on it flips it and closes (rule 2.26). While the pie stays open, Resize does not dim after Lock in place flips on; it dims the next time the pie opens.
 14. **The widget pie's hollow ring** for a widget small enough for the open center (atlas p. 74) is a pie form the engine lacks; the widget pie is always a full pie at the pointer (placeholder).
 15. **A widget that takes right-clicks itself** keeps them and has no widget pie from the mouse. Rule 1.11 suggests the pie should win; doing that means filtering the widget's input, which no document settles.
 16. **The shell's `defaults` comment** still says the context menu stays for widgets. The `RightButton` entry is now unused on the Table (the widget pie takes that input). It is left as is until the next shell pull request.
@@ -103,7 +107,6 @@ Questions the design documents do not answer, and technical findings; each has a
 
 ## Interface needs
 
-- **None of the shared formats changes.** The Table pie uses the menu model as it is (format 1); its action types (`table.*`) are this project's own.
+- **None of the shared formats changes.** The Table pie and the widget pie use the menu model as it is (format 2); their action types (`table.*`, `widget.*`) are this project's own.
 - **tick-tock-shell** (pull request opened): the shell package's `layout.js` and `defaults` from `src/host/shell/`. The shell's build must have tick-tock-table's packages staged next to its own (they are, in `<build>/share`), and an installed shell needs tick-tock-table installed.
-- **tick-tock-pie-engine (menu model)**: a toggle field (a flip slice's state) for the widget pie's Lock in place and Overlay only (open point 13). Not requested yet; it would be a format change reviewed by tick-tock-shell, and tick-tock-controls' flip slices may need the same field.
 - **tick-tock-pie-engine / tick-tock-input** (no change requested yet): open point 1 (one-stroke choice when the pie's surface maps under a held button). The engine's `levels` slice maps carry no `id`; the Table maps slices to items by `index`, which is enough.

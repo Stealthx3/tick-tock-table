@@ -20,7 +20,7 @@ TestCase {
             canCreateDesktop: true,
         }));
         compare(doc.format, "org.ticktock.menu");
-        compare(doc.version, 1);
+        compare(doc.version, 2);
         compare(doc.menu.label, "The Table");
         compare(doc.menu.description, "Play · Screen 2");
         compare(doc.menu.items.map(i => i.id), ["add-widget", "widgets", "paste", "new", "screens", "desktops", "settings", "wallpaper"]);
@@ -49,7 +49,9 @@ TestCase {
         compare(doc.menu.label, "Notes");
         compare(doc.menu.items.map(i => i.id), ["configure", "resize", "lock", "other-screen", "remove", "add-widget", "widget-actions", "overlay-only"]);
         compare(doc.menu.items[1].enabled, false); // locked in place: no Resize
-        compare(doc.menu.items[2].action.args.on, "false");
+        compare(doc.menu.items[2].control.type, "flip"); // Lock in place is a switch, on
+        compare(doc.menu.items[2].checked, true);
+        compare(doc.menu.items[7].checked, false);
         compare(doc.menu.items[6].items.map(i => i.label), ["Refresh", "Save & close"]);
         compare(doc.menu.items[6].items[1].enabled, false);
         compare(doc.menu.items[4].action.args.widget, "7");
