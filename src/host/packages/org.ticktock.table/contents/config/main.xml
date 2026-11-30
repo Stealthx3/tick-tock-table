@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    SPDX-FileCopyrightText: Tick-Tock contributors
+    SPDX-License-Identifier: GPL-2.0-or-later
+-->
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0 http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
+  <kcfgfile name=""/>
+  <group name="General">
+    <!-- The widget pie's flip slices (rule 2.39), by widget id. -->
+    <entry name="lockedWidgets" type="StringList">
+      <default></default>
+    </entry>
+    <entry name="overlayOnlyWidgets" type="StringList">
+      <default></default>
+    </entry>
+  </group>
+</kcfg>

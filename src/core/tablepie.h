@@ -37,6 +37,15 @@ inline constexpr const char *ActivateDesktop = "table.desktop.activate"; ///< ar
 inline constexpr const char *NewDesktop = "table.desktop.new";
 inline constexpr const char *Settings = "table.settings"; ///< The Table's settings.
 inline constexpr const char *Wallpaper = "table.wallpaper"; ///< args.do: next, choose, dial or slideshow.
+
+// The widget pie (rule 2.39). args.widget: the widget's id on its Table.
+inline constexpr const char *ConfigureWidget = "widget.configure";
+inline constexpr const char *ResizeWidget = "widget.resize";
+inline constexpr const char *LockWidget = "widget.lock"; ///< args.on: "true" or "false", the state to set.
+inline constexpr const char *WidgetToOtherScreen = "widget.other-screen";
+inline constexpr const char *RemoveWidget = "widget.remove";
+inline constexpr const char *WidgetAction = "widget.action"; ///< args.action: the widget's own action, by index.
+inline constexpr const char *OverlayOnly = "widget.overlay-only"; ///< args.on: "true" or "false", the state to set.
 }
 
 struct VirtualDesktop {
@@ -74,6 +83,30 @@ struct Slice {
     std::vector<Slice> items;
 };
 
+/// One of a widget's own actions (Plasma's contextual actions), such as Refresh.
+struct WidgetOwnAction {
+    std::string label; ///< Without the keyboard accelerator marker.
+    std::string icon;
+    bool enabled = true;
+};
+
+/// What the host knows about the widget the pie opens on.
+struct WidgetState {
+    std::string id; ///< The widget's id on its Table.
+    std::string name; ///< The hub names the widget (atlas p. 74).
+    bool widgetsLocked = false; ///< The whole Table is locked: nothing moves, nothing is added or removed.
+    bool locked = false; ///< This widget is locked in place.
+    bool overlayOnly = false; ///< It lives only in the overlay.
+    bool hasSettings = true;
+    bool otherScreenAvailable = false; ///< Another screen's Table can take it.
+    std::vector<WidgetOwnAction> actions;
+};
+
+/// The widget pie (rule 2.39, atlas p. 74): eight slices, clockwise from the
+/// top: Configure…, Resize, Lock in place, Other screen, Remove, Add widget,
+/// Widget actions and Overlay only. The hub names the widget.
+Slice widgetPie(const WidgetState &state);
+
 /// The Table pie for this state. The root is the hub.
 Slice tablePie(const TableState &state);
 
@@ -82,5 +115,8 @@ std::string toMenuDocument(const Slice &root);
 
 /// Shorthand: toMenuDocument(tablePie(state)).
 std::string tablePieDocument(const TableState &state);
+
+/// Shorthand: toMenuDocument(widgetPie(state)).
+std::string widgetPieDocument(const WidgetState &state);
 
 } // namespace ticktock::table
