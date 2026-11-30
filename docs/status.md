@@ -12,7 +12,13 @@
 
 Still to check on the Linux machine (checklist below): Meta+Space with IBus and with Fcitx 5 selected as the virtual keyboard in System Settings, and with `grp:win_space_toggle` set, to see whether KWin's global shortcut or the input method wins.
 
-## The pie wins on every widget; a widget's own actions keyed stably (open point 15): in review
+## The overlay's backdrop blur: in review
+
+Branch `m5-overlay-blur-2`. When the widget overlay opens, it asks KWin to blur the windows behind it (KWindowSystem's `KWindowEffects::enableBlurBehind`, case study p. 59: KWin's blur effect), under the placeholder dim. The strength is KWin's own; the dim and any tint are tick-tock-themes'. The Table's end-to-end test checks that the blur is asked for and logs whether KWin offers it; the nested lab KWin cannot composite, so how it looks is for the Linux machine checklist. Passes in the lab on Plasma 6.8.3 and 6.6.7.
+
+Also in this branch: every Table end-to-end test now keeps its logs when it fails, in the test's build folder, `failed-logs/<test>/` (the plasmashell and KWin logs, the result lines, the session script and the Table's config), so a flaky failure such as `e2e.card`'s one-off on Plasma 6.6.7 can be diagnosed next time.
+
+## The pie wins on every widget; a widget's own actions keyed stably (open point 15): in review (#15)
 
 Branch `m5-widget-rightclick`. As the maintainer decided (`docs/decisions.md`), with the placement settled by the integration session (option i):
 
@@ -135,8 +141,8 @@ What each Table pie slice does now:
 
 ## Next
 
-- Review and merge `m5-widget-rightclick`.
-- Then: the overlay's blur request (built on branch `m5-overlay-blur`, PR to come); Remove's pull past the rim (format 2's `pull` control with tick-tock-controls' ControlHost).
+- Review and merge `m5-widget-rightclick` (#15), then `m5-overlay-blur-2`.
+- Then: Remove's pull past the rim (format 2's `pull` control with tick-tock-controls' ControlHost).
 - Everything else left in the Table's release 1 scope is blocked; see Blocked.
 
 ## Blocked (what is left, and on what)
@@ -167,7 +173,7 @@ Questions the design documents do not answer, and technical findings; each has a
 6. **Which widgets the overlay shows.** Rule 5.2 lifts "the widgets"; the widget pie's Overlay only slice (rule 2.39) implies widgets that live only in the overlay. The overlay now lifts all of the Table's widgets; overlay-only widgets wait for the widget pie, and the overlay containment holds none yet.
 7. **Meta+Space across screens** (answered, #12): the shortcut stays on the first screen's overlay applet, and the router opens the overlay on the screen in use; held, on every screen. A held real chord is not tested yet (see the summon section).
 8. **Which output the pie and the overlay open on** (answered in code). Each opens on its Table's screen, so the pie opens on the screen that was right-clicked. The overlay from Meta+Space still rises on the first screen (open point 7).
-9. **Look**: the overlay's dim is a plain 45% black with no blur (KWin's blur effect is the plan, case study p. 59); the pie is the engine's placeholder renderer.
+9. **Look**: the overlay's dim is a plain 45% black over KWin's blur (asked for, `m5-overlay-blur-2`); the pie is the engine's placeholder renderer.
 10. **Plasma's edit mode** is off: a press and hold on bare wallpaper opens the Table pie (as case study p. 58 intends) and on a widget its widget pie. Widgets are resized and moved through the widget pie's Resize, which turns on Plasma's own edit state for that one widget (handles to resize; Plasma also lets a widget be dragged in that state, which the end-to-end test does not cover). No document says how a widget is moved under the pie; a Move slice does not exist (placeholder).
 11. **Dependencies on Plasma internals** (API churn, plan section 9): the Table uses plasma-workspace's private `containmentlayoutmanager` QML module (as Plasma's own desktop does) and calls plasmashell's `evaluateScript` slot from QML to add widgets (Note, and the overlay on a screen added later). The shell package no longer needs the folder-view containment, but still needs plasma-desktop for the rest of its copied QML (tick-tock-shell open point 7).
 12. **Keyboard focus in the overlay**: the overlay takes the keyboard exclusively so Esc works at once; a widget's own popup windows then cannot take keys while the overlay is up.
@@ -191,6 +197,7 @@ Questions the design documents do not answer, and technical findings; each has a
 - [ ] A widget from the KDE Store (Add widget, then "Get New Widgets…" in the picker, or `kpackagetool6 -i` on a downloaded `.plasmoid`) installs and runs on the Table and in the overlay. Needs the maintainer's OK to download from the store.
 - [ ] Meta+Space in a full Tick-Tock login on real screens: a tap opens the overlay on the screen in use and closes it; held (400 ms), it opens on every screen; nothing else reacts (tested in the nested session; KWin reports the release there).
 - [ ] The four-finger pinch out on a real touchpad opens the overlay on the screen in use, once tick-tock-input binds it (fake input has no touchpad gestures).
+- [ ] The overlay's backdrop blur on real hardware with KWin's blur effect on: the windows behind blur, under the dim.
 - [ ] Several real screens: the Table pie opens on the screen under the pointer, the overlay on that screen; each screen has its own Table and overlay; Mirror, Extend and Only this and Other screen on real outputs of different sizes and scales (the e2e test uses two equal virtual outputs) (open points 7, 8 and 18).
 - [ ] The Table pie with a pen (barrel button), a touch screen (press and hold) and a touchpad (two-finger tap) on bare wallpaper.
 

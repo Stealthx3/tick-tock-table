@@ -18,7 +18,21 @@ SHELL_ID=org.ticktock.desktop
 if [ -n "${TICKTOCK_TEST_KEEP:-}" ]; then
     home="$TICKTOCK_TEST_KEEP"; rm -rf "$home"; mkdir -p "$home"
 else
-    home=$(mktemp -d); trap 'rm -rf "$home"' EXIT
+    home=$(mktemp -d)
+    # On failure, the logs stay for diagnosis: copied into the test's build
+    # folder (ctest's working directory), failed-logs/<test>/, which outlives
+    # the container; the scratch home itself is removed either way.
+    keep_logs() {
+        if [ "${failed:-0}" = 1 ]; then
+            kept="$PWD/failed-logs/$(basename "$0" .sh)"
+            rm -rf "$kept"; mkdir -p "$kept"
+            for f in "$home"/*.log "$home"/*.log.* "$home/result" "$home/session.sh"; do [ -f "$f" ] && cp "$f" "$kept/"; done
+            [ -d "$home/config" ] && cp -r "$home/config" "$kept/config" 2>/dev/null
+            echo "logs kept in $kept"
+        fi
+        rm -rf "$home"
+    }
+    trap keep_logs EXIT
 fi
 mkdir -p "$home/config" "$home/data" "$home/cache" "$home/state" "$home/runtime" "$home/share/plasma/shells"
 chmod 700 "$home/runtime"
@@ -159,4 +173,5 @@ fi
 echo "--- plasmashell (tick-tock lines and errors)"
 grep -E "tick-tock|qml|QML|error|Error|warn" "$home/plasmashell.log" "$home/plasmashell.log.first" 2>/dev/null | grep -v "^$" | tail -n 40
 echo "--- kwin"; grep -v '^dbus-daemon' "$home/kwin.log" | tail -n 10
+failed=1
 exit 1
