@@ -9,11 +9,12 @@
 #      for its widget overlay containment (rules 5.3, 7.1);
 #   2. a third-party widget installed with kpackagetool6, the way the KDE Store
 #      installs one, runs on the Table (rule 5.1);
-#   3. a right-click on bare wallpaper opens the Table pie there, with its
-#      eight slices in order (rule 5.5), and a right-click on the widget does
-#      not (the widget keeps its own input);
+#   3. a right-click on the widget opens its widget pie (rule 2.39); Lock in
+#      place and Overlay only flip on and are saved; an overlay-only widget
+#      leaves the Table; a right-click on bare wallpaper opens the Table pie
+#      there, with its eight slices in order (rule 5.5);
 #   4. a flick and a click on Widgets opens the widget overlay and lifts the
-#      widget into it; Esc puts it back; again, and a click on empty space puts
+#      widget into it, where it has its pie too; Esc puts it back; again, and a click on empty space puts
 #      it back (rules 5.2, 5.7).
 #
 # Usage: test-table.sh <qml import path> <staged share dir> <shell package dir>
@@ -96,38 +97,55 @@ geometry=$(script 'var w = desktops()[0].widgets("org.ticktock.test.storewidget"
 echo "widget_center=$geometry" >>"$r"
 sleep 1
 
-# A right-click on the widget is the widget's: no Table pie (Plasma's context
-# menu opens; Esc closes it).
 set -- $geometry
-if [ -n "${1:-}" ] && [ -n "${2:-}" ]; then
-    "$TT_FAKE" move "$1" "$2" sleep 300 click right sleep 800 key 1 sleep 400
-fi
-echo "pie_on_widget=$(grep -c 'Table pie open' "$log")" >>"$r"
+wx=${1:-0}; wy=${2:-0}
+# flick X Y ANGLE: pointer moves from (X, Y) out along ANGLE (clockwise from
+# 12 o'clock), well past the drawn pie (rule 1.12).
+flick() {
+    p=""
+    for d in 30 70 120 180 260; do
+        p="$p move $(awk -v x="$1" -v y="$2" -v a="$3" -v d="$d" 'BEGIN { r = a * 3.14159265 / 180; printf "%d %d", x + d * sin(r), y - d * cos(r) }') sleep 40"
+    done
+    echo "$p"
+}
+# Every pie here opens as by a click (a held right-drag cannot choose in one
+# stroke yet: see the Table's main.qml and docs/status.md); a flick and a
+# click choose. One fake-input connection per gesture.
+
+# The widget pie (rule 2.39): a right-click on the widget opens it there,
+# naming the widget; Lock in place (3 o'clock) flips on.
+"$TT_FAKE" move "$wx" "$wy" sleep 400 click right sleep 600 $(flick "$wx" "$wy" 90) sleep 200 click left sleep 900
+echo "widget_pie=$(grep 'widget pie open at' "$log" | tail -n 1 | sed 's/.*open at //')" >>"$r"
+echo "locked=$(grep -c 'widget [0-9]* lockedWidgets true' "$log")" >>"$r"
+# Overlay only (10:30) flips on: the widget leaves the Table...
+"$TT_FAKE" move "$wx" "$wy" sleep 400 click right sleep 600 $(flick "$wx" "$wy" 315) sleep 200 click left sleep 900
+echo "overlay_only=$(grep -c 'widget [0-9]* overlayOnlyWidgets true' "$log")" >>"$r"
+# ...so a right-click where it was opens the Table pie; Esc closes it.
+"$TT_FAKE" move "$wx" "$wy" sleep 400 click right sleep 600 key 1 sleep 500
+echo "pie_where_widget_was=$(grep 'pie open at' "$log" | tail -n 1 | sed 's/.*pie open at [0-9,]*:\([a-z-]*\)@.*/\1/')" >>"$r"
 
 # A right-click on bare wallpaper (away from the widget, which Plasma places
-# in the middle) opens the Table pie at the pointer; a flick toward Widgets
-# (1:30, 45 degrees) and a click choose it. (A held right-drag cannot choose in
-# one stroke yet: see the Table's main.qml and docs/status.md.) One fake-input
-# connection for the whole gesture.
-path=""
-for d in 30 70 120 180 260; do
-    path="$path move $(awk -v d="$d" 'BEGIN { r = 45 * 3.14159265 / 180; printf "%d %d", 320 + d * sin(r), 600 - d * cos(r) }') sleep 40"
-done
-"$TT_FAKE" move 320 600 sleep 400 click right sleep 600 $path sleep 200 click left sleep 1200
+# in the middle) opens the Table pie at the pointer; Widgets (1:30) opens the
+# overlay, which lifts the widget (overlay-only ones too).
+"$TT_FAKE" move 320 600 sleep 400 click right sleep 600 $(flick 320 600 45) sleep 200 click left sleep 1200
 echo "pie=$(grep 'Table pie open at' "$log" | tail -n 1 | sed 's/.*open at //')" >>"$r"
 echo "chosen=$(grep -c 'chose widgets table.overlay.toggle' "$log")" >>"$r"
 echo "overlay_shown=$(grep 'widget overlay shown' "$log" | tail -n 1 | sed 's/.*shown//')" >>"$r"
-
-# Esc puts everything back.
+# In the overlay the widget has its pie too; Esc closes the pie, then Esc
+# puts everything back.
+before=$(grep -c 'widget pie open at' "$log")
+"$TT_FAKE" move "$wx" "$wy" sleep 400 click right sleep 700 key 1 sleep 600
+echo "widget_pie_in_overlay=$(( $(grep -c 'widget pie open at' "$log") - before ))" >>"$r"
 "$TT_FAKE" sleep 300 key 1 sleep 800
 echo "overlay_hidden_esc=$(grep -c 'widget overlay hidden' "$log")" >>"$r"
 
 # Again, and this time a click on empty space puts everything back (rule 5.2).
-"$TT_FAKE" move 320 600 sleep 400 click right sleep 600 $path sleep 200 click left sleep 1200
+"$TT_FAKE" move 320 600 sleep 400 click right sleep 600 $(flick 320 600 45) sleep 200 click left sleep 1200
 echo "overlay_shown_again=$(grep -c 'widget overlay shown' "$log")" >>"$r"
 "$TT_FAKE" move 1100 120 sleep 300 click left sleep 800
 echo "overlay_hidden_click=$(grep -c 'widget overlay hidden' "$log")" >>"$r"
 echo "widget_after=$(script 'print(desktops()[0].widgets("org.ticktock.test.storewidget").length)')" >>"$r"
+echo "config=$(script 'var d = desktops()[0]; d.currentConfigGroup = ["General"]; print("locked=" + d.readConfig("lockedWidgets") + " overlayOnly=" + d.readConfig("overlayOnlyWidgets"))')" >>"$r"
 
 kill $pid 2>/dev/null
 wait $pid 2>/dev/null
@@ -150,8 +168,13 @@ check '^layout=.*panels=0 desktops=[1-9]' "the shell package did not load with n
 check '^table=.*type=org.ticktock.table widgets=1 overlays=1' "the desktop is not an empty Table holding its overlay"
 check '^shortcut= ?Meta\+Space' "layout.js did not give the overlay Meta+Space"
 check '^widget_running=[1-9]' "the third-party widget did not run on the Table"
-check '^pie_on_widget=0$' "a right-click on the widget opened the Table pie"
-check '^pie=320,600:add-widget@(0|360),widgets@45,paste@90,new@135,screens@180,desktops@225,settings@270,wallpaper@315$' "the Table pie did not open at the pointer with its eight slices in order"
+check '^widget_pie=[0-9]+,[0-9]+:configure@(0|360),resize@45,lock@90,other-screen@135,remove@180,add-widget@225,widget-actions@270,overlay-only@315 hub Tick-Tock Test Widget$' "a right-click on the widget did not open its widget pie"
+check '^locked=1$' "Lock in place did not flip on"
+check '^overlay_only=1$' "Overlay only did not flip on"
+check '^pie_where_widget_was=add-widget$' "an overlay-only widget stayed on the Table"
+check '^widget_pie_in_overlay=1$' "the widget pie did not open in the overlay"
+check '^config=.*locked= ?[0-9]+.*overlayOnly= ?[0-9]+' "the flips were not saved in the Table's settings"
+check '^pie=320,600:add-widget@(0|360),widgets@45,paste@90,new@135,screens@180,desktops@225,settings@270,wallpaper@315 hub The Table$' "the Table pie did not open at the pointer with its eight slices in order"
 check '^chosen=1$' "the flick and click on Widgets did not choose it"
 check '^overlay_shown=.*lifting 1 widget' "the overlay did not open with the widget lifted into it"
 check '^overlay_hidden_esc=1$' "Esc did not close the overlay"

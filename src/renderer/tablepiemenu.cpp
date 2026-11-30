@@ -34,4 +34,27 @@ QString TablePieMenu::document(const QVariantMap &state) const
     return QString::fromStdString(ticktock::table::tablePieDocument(st));
 }
 
+
+QString TablePieMenu::widgetDocument(const QVariantMap &state) const
+{
+    using namespace Qt::StringLiterals;
+    ticktock::table::WidgetState st;
+    st.id = state.value(u"id"_s).toString().toStdString();
+    st.name = state.value(u"name"_s).toString().toStdString();
+    st.widgetsLocked = state.value(u"widgetsLocked"_s).toBool();
+    st.locked = state.value(u"locked"_s).toBool();
+    st.overlayOnly = state.value(u"overlayOnly"_s).toBool();
+    st.hasSettings = state.value(u"hasSettings"_s, true).toBool();
+    st.otherScreenAvailable = state.value(u"otherScreenAvailable"_s).toBool();
+    const QVariantList actions = state.value(u"actions"_s).toList();
+    for (const QVariant &a : actions) {
+        const QVariantMap m = a.toMap();
+        QString label = m.value(u"label"_s).toString();
+        // Qt's accelerator marker: "&&" is a literal "&", a single "&" marks a key.
+        label.replace(u"&&"_s, u"\x01"_s).remove(u'&').replace(u"\x01"_s, u"&"_s);
+        st.actions.push_back({label.toStdString(), m.value(u"icon"_s).toString().toStdString(), m.value(u"enabled"_s, true).toBool()});
+    }
+    return QString::fromStdString(ticktock::table::widgetPieDocument(st));
+}
+
 #include "moc_tablepiemenu.cpp"

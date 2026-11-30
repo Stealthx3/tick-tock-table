@@ -38,4 +38,20 @@ TestCase {
         compare(doc.menu.items[5].items.map(i => i.id), ["new-desktop"]);
         compare(doc.menu.items[1].enabled, false); // no overlay yet
     }
+
+    function test_widgetDocument() {
+        const doc = JSON.parse(TablePieMenu.widgetDocument({
+            id: "7",
+            name: "Notes",
+            locked: true,
+            actions: [{ label: "&Refresh", icon: "view-refresh" }, { label: "Save && close", enabled: false }],
+        }));
+        compare(doc.menu.label, "Notes");
+        compare(doc.menu.items.map(i => i.id), ["configure", "resize", "lock", "other-screen", "remove", "add-widget", "widget-actions", "overlay-only"]);
+        compare(doc.menu.items[1].enabled, false); // locked in place: no Resize
+        compare(doc.menu.items[2].action.args.on, "false");
+        compare(doc.menu.items[6].items.map(i => i.label), ["Refresh", "Save & close"]);
+        compare(doc.menu.items[6].items[1].enabled, false);
+        compare(doc.menu.items[4].action.args.widget, "7");
+    }
 }

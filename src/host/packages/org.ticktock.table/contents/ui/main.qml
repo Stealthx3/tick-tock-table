@@ -38,6 +38,8 @@ ContainmentItem {
     property Item overlay: null
     /// True while the overlay has lifted this Table's widgets (rule 5.2).
     property bool lifted: false
+    /// The widget container showing its resize handles, if any.
+    property Item resizing: null
     /// The Table pie window (TablePieWindow.qml), loaded on first use.
     readonly property var pieWindow: pieLoader.item
     /// Test and debugging aid: the last Table pie opened, as "x,y:id,id,...".
@@ -83,11 +85,50 @@ ContainmentItem {
     }
 
     function openTablePie(x, y, held, mode) {
+        root.pieWidget = null;
+        root.openPie("Table", Table.TablePieMenu.document(root.tableState()), x, y, mode);
+    }
+
+    /// The widget pie (rule 2.39) on the widget in `container`, on the Table
+    /// or lifted into the overlay. PLACEHOLDER: always a full pie at the
+    /// pointer; the hollow ring around a small widget (atlas p. 74) needs a
+    /// pie form the engine does not have yet.
+    function openWidgetPie(container, x, y, held, mode) {
+        root.pieWidget = container;
+        root.openPie("widget", Table.TablePieMenu.widgetDocument(root.widgetState(container)), x, y, mode);
+    }
+
+    function widgetState(container) {
+        const applet = container.applet.plasmoid;
+        const actions = [];
+        const own = applet.contextualActions;
+        for (let i = 0; i < own.length; ++i) {
+            const a = own[i];
+            if (a && a.visible && !a.separator) {
+                actions.push({ label: a.text, icon: a.icon.name, enabled: a.enabled, index: i });
+            }
+        }
+        root.pieWidgetActions = actions;
+        const id = String(applet.id);
+        return {
+            id: id,
+            name: applet.title,
+            widgetsLocked: Plasmoid.immutable,
+            locked: root.lockedWidgets.indexOf(id) >= 0,
+            overlayOnly: root.overlayOnlyWidgets.indexOf(id) >= 0,
+            hasSettings: applet.hasConfigurationInterface,
+            // PLACEHOLDER: moving a widget to another screen's Table has no
+            // route from QML yet (docs/status.md); dimmed.
+            otherScreenAvailable: false,
+            actions: actions,
+        };
+    }
+
+    function openPie(kind, json, x, y, mode) {
         if (!pieLoader.item) {
-            console.warn("tick-tock-table: the Table pie cannot open:", pieLoader.errorString);
+            console.warn("tick-tock-table: the pie cannot open:", pieLoader.errorString);
             return;
         }
-        const json = Table.TablePieMenu.document(root.tableState());
         const win = pieLoader.item;
         win.width = root.width;
         win.height = root.height;
@@ -101,7 +142,7 @@ ContainmentItem {
         // yet; the pie stays open on release and a click chooses.
         // docs/status.md, open points.
         if (!win.controller.summonJson(json, x, y, mode, false, false)) {
-            console.warn("tick-tock-table: the Table pie was refused:", win.controller.lastError);
+            console.warn("tick-tock-table: the", kind, "pie was refused:", win.controller.lastError);
             return;
         }
         win.visible = true;
@@ -110,7 +151,7 @@ ContainmentItem {
         const slices = levels.length > 0 ? levels[levels.length - 1].slices : [];
         const items = JSON.parse(json).menu.items;
         root.lastPie = Math.round(x) + "," + Math.round(y) + ":" + slices.map(s => items[s.index].id + "@" + Math.round(s.center)).join(",");
-        console.info("tick-tock-table: Table pie open at", root.lastPie);
+        console.info("tick-tock-table:", kind, "pie open at", root.lastPie, "hub", JSON.parse(json).menu.label);
     }
 
     function runAction(path, type, args) {
@@ -146,6 +187,14 @@ ContainmentItem {
                 KCM.KCMLauncher.openSystemSettings("kcm_kscreen");
             }
             break;
+        case "widget.configure":
+        case "widget.resize":
+        case "widget.lock":
+        case "widget.remove":
+        case "widget.action":
+        case "widget.overlay-only":
+            root.widgetAction(type, args);
+            break;
         case "table.new":
             if (args.kind === "note") {
                 root.addWidget("org.kde.plasma.notes");
@@ -154,6 +203,58 @@ ContainmentItem {
         default:
             console.warn("tick-tock-table: no host action for", type);
         }
+    }
+
+    /// The widget the open pie is on, and its own actions as offered.
+    property Item pieWidget: null
+    property var pieWidgetActions: []
+
+    function widgetAction(type, args) {
+        const container = root.pieWidget;
+        if (!container || String(container.applet.plasmoid.id) !== args.widget) {
+            console.warn("tick-tock-table: the widget is gone:", args.widget);
+            return;
+        }
+        const applet = container.applet.plasmoid;
+        switch (type) {
+        case "widget.configure":
+            applet.internalAction("configure").trigger();
+            break;
+        case "widget.resize":
+            // Plasma's own corner handles; a press anywhere else ends it.
+            container.editMode = true;
+            break;
+        case "widget.lock":
+            root.setListed("lockedWidgets", args.widget, args.on === "true");
+            break;
+        case "widget.overlay-only":
+            root.setListed("overlayOnlyWidgets", args.widget, args.on === "true");
+            break;
+        case "widget.remove":
+            applet.internalAction("remove").trigger();
+            break;
+        case "widget.action": {
+            const offered = root.pieWidgetActions[Number(args.action)];
+            const own = applet.contextualActions;
+            if (offered && own[offered.index]) {
+                own[offered.index].trigger();
+            }
+            break;
+        }
+        }
+    }
+
+    // Per-widget flips, kept in the Table's own settings (config/main.xml).
+    readonly property var lockedWidgets: Plasmoid.configuration.lockedWidgets || []
+    readonly property var overlayOnlyWidgets: Plasmoid.configuration.overlayOnlyWidgets || []
+    function setListed(key, id, on) {
+        const list = (Plasmoid.configuration[key] || []).filter(x => x !== id);
+        if (on) {
+            list.push(id);
+        }
+        Plasmoid.configuration[key] = list;
+        Plasmoid.configuration.writeConfig();
+        console.info("tick-tock-table: widget", id, key, on);
     }
 
     function wallpaperAction(what) {
@@ -347,8 +448,17 @@ ContainmentItem {
                 defaultItemHeight: cellHeight * 6
 
                 appletContainerComponent: ContainmentLayoutManager.BasicAppletContainer {
-                    editModeCondition: Plasmoid.immutable ? ContainmentLayoutManager.ItemContainer.Locked : ContainmentLayoutManager.ItemContainer.AfterPressAndHold
+                    id: container
+                    readonly property string widgetId: applet ? String(applet.plasmoid.id) : ""
+                    // The widget pie is the way in (rule 2.39): no edit mode
+                    // on a press and hold; Resize turns the handles on.
+                    editModeCondition: Plasmoid.immutable || root.lockedWidgets.indexOf(widgetId) >= 0
+                                       ? ContainmentLayoutManager.ItemContainer.Locked : ContainmentLayoutManager.ItemContainer.Manual
+                    configOverlaySource: "ResizeOverlay.qml"
+                    // Overlay only (rule 2.39): shown only while lifted.
+                    visible: root.lifted || root.overlayOnlyWidgets.indexOf(widgetId) < 0
                     onAppletChanged: applet.visible = true
+                    onEditModeChanged: root.resizing = editMode ? container : (root.resizing === container ? null : root.resizing)
                 }
                 placeHolder: ContainmentLayoutManager.PlaceHolder {}
 
@@ -358,7 +468,8 @@ ContainmentItem {
                     id: inputLoader
                     z: -1
                     anchors.fill: parent
-                    enabled: !root.lifted
+                    // While lifted, only the widgets' input comes here (their
+                    // pie); empty space belongs to the overlay's closer below.
                     // Loaded by path, so a missing org.ticktock.input module
                     // leaves the Table working without its pie.
                     source: pieLoader.status === Loader.Ready ? "PieInputSurface.qml" : ""
@@ -367,13 +478,18 @@ ContainmentItem {
                         item.containmentMask = bareWallpaper;
                     }
                 }
-                // Input over a widget is the widget's own: it skips the pie
-                // surface and reaches the widget, then Plasma's context menu.
-                // PLACEHOLDER until the widget pie (rule 2.39).
+                // Which input this surface takes: none while a widget shows
+                // its resize handles (a press elsewhere ends that, in
+                // AppletsLayout); while lifted, only input over widgets;
+                // otherwise all of it. A widget that takes a press itself
+                // keeps it; one that does not passes it here, to its pie.
                 QtObject {
                     id: bareWallpaper
                     function contains(point: point): bool {
-                        return !root.widgetAt(point.x, point.y);
+                        if (root.resizing) {
+                            return false;
+                        }
+                        return root.lifted ? root.widgetAt(point.x, point.y) !== null : true;
                     }
                 }
                 Connections {
@@ -381,7 +497,12 @@ ContainmentItem {
                     function onSummonRequested(kind, x, y, held, mode) {
                         if (kind === "context") {
                             const p = inputLoader.item.mapToItem(root, x, y);
-                            root.openTablePie(p.x, p.y, held, mode);
+                            const widget = root.widgetAt(x, y);
+                            if (widget) {
+                                root.openWidgetPie(widget, p.x, p.y, held, mode);
+                            } else {
+                                root.openTablePie(p.x, p.y, held, mode);
+                            }
                         }
                     }
                 }
@@ -389,7 +510,7 @@ ContainmentItem {
                 // While lifted into the overlay, a click on empty space puts
                 // everything back (rule 5.2).
                 MouseArea {
-                    z: -1
+                    z: -2 // below the input surface, which takes input over widgets
                     anchors.fill: parent
                     enabled: root.lifted
                     visible: root.lifted
@@ -418,7 +539,7 @@ ContainmentItem {
             Qt.callLater(root.runAction, path, type, args);
         }
         function onClosed(reason) {
-            console.info("tick-tock-table: Table pie closed, reason", reason);
+            console.info("tick-tock-table: pie closed, reason", reason);
         }
     }
 

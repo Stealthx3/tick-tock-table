@@ -205,6 +205,65 @@ Slice tablePie(const TableState &state)
     return root;
 }
 
+Slice widgetPie(const WidgetState &state)
+{
+    Slice root;
+    root.id = "widget";
+    root.label = state.name.empty() ? "Widget" : state.name;
+
+    const bool movable = !state.widgetsLocked;
+    const std::map<std::string, std::string> w{{"widget", state.id}};
+    auto with = [&w](std::map<std::string, std::string> more) {
+        more.insert(w.begin(), w.end());
+        return more;
+    };
+
+    // Lock in place and Overlay only are flip slices (atlas p. 74). The menu
+    // model (format 1) has no toggle state, so each says its state in the
+    // hub's metadata line and its action asks for the other state.
+    // PLACEHOLDER until the model carries toggles (docs/status.md,
+    // interface needs).
+    Slice lock = leaf("lock", "Lock in place", actions::LockWidget, with({{"on", state.locked ? "false" : "true"}}), movable);
+    lock.description = state.locked ? "On" : "Off";
+    Slice overlayOnly = leaf("overlay-only", "Overlay only", actions::OverlayOnly, with({{"on", state.overlayOnly ? "false" : "true"}}), movable);
+    overlayOnly.description = state.overlayOnly ? "On" : "Off";
+
+    // Widget actions: the widget's own actions, in its order. With none, the
+    // slice stays in place, dimmed (rules 2.28, 2.30).
+    Slice own;
+    if (state.actions.empty()) {
+        own = leaf("widget-actions", "Widget actions", actions::WidgetAction, w, false);
+    } else {
+        std::vector<Slice> items;
+        for (std::size_t i = 0; i < state.actions.size(); ++i) {
+            const auto &a = state.actions[i];
+            Slice s = leaf("action:" + std::to_string(i), a.label, actions::WidgetAction, with({{"action", std::to_string(i)}}), a.enabled);
+            s.icon = a.icon;
+            items.push_back(std::move(s));
+        }
+        own = submenu("widget-actions", "Widget actions", std::move(items));
+    }
+
+    root.items = {
+        leaf("configure", "Configure…", actions::ConfigureWidget, w, state.hasSettings),
+        leaf("resize", "Resize", actions::ResizeWidget, w, movable && !state.locked),
+        std::move(lock),
+        leaf("other-screen", "Other screen", actions::WidgetToOtherScreen, w, movable && state.otherScreenAvailable),
+        // PLACEHOLDER: Remove is "pulled past the rim" (atlas p. 74), the
+        // controls' gesture (tick-tock-controls); until then a plain choice.
+        leaf("remove", "Remove", actions::RemoveWidget, w, movable),
+        leaf("add-widget", "Add widget", actions::AddWidget, {}, movable),
+        std::move(own),
+        std::move(overlayOnly),
+    };
+    // PLACEHOLDER icons (Breeze), as for the Table pie.
+    const char *icons[] = {"configure", "transform-scale", "object-locked", "video-display", "edit-delete", "list-add", "view-more-symbolic", "view-grid"};
+    for (std::size_t i = 0; i < root.items.size(); ++i) {
+        root.items[i].icon = icons[i];
+    }
+    return root;
+}
+
 std::string toMenuDocument(const Slice &root)
 {
     std::string out = "{\"format\":\"org.ticktock.menu\",\"version\":1,\"menu\":";
@@ -216,6 +275,11 @@ std::string toMenuDocument(const Slice &root)
 std::string tablePieDocument(const TableState &state)
 {
     return toMenuDocument(tablePie(state));
+}
+
+std::string widgetPieDocument(const WidgetState &state)
+{
+    return toMenuDocument(widgetPie(state));
 }
 
 } // namespace ticktock::table

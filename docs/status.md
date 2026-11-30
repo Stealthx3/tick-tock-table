@@ -12,9 +12,26 @@
 
 Still to check on the Linux machine (checklist below): Meta+Space with IBus and with Fcitx 5 selected as the virtual keyboard in System Settings, and with `grp:win_space_toggle` set, to see whether KWin's global shortcut or the input method wins.
 
-## Milestone M4 (the Table's share): built, in review
+## The widget pie (rule 2.39): built, in review
 
-Branch `m4-table`. Exit check, *in the nested session the Tick-Tock shell package loads with the empty Table, the Table pie opens on right-click, and a Plasma widget installed from the KDE Store runs on the Table; an end-to-end test covers the first two*: **passed in the lab** on Plasma 6.8.3 (Arch) and 6.6.7 (Ubuntu 26.04), as `tick-tock-table.e2e.table` inside tick-tock-shell's integration build, with one gap: the widget in the test is a third-party test widget installed with `kpackagetool6`, the same install path the KDE Store's KNewStuff uses, not a download from the store (checklist below).
+Branch `m5-widget-pie`. A right-click (or any input's context trigger) on a widget opens the widget pie there, on the Table and inside the overlay. Its eight slices, clockwise from the top, are Configure…, Resize, Lock in place, Other screen, Remove, Add widget, Widget actions and Overlay only, and the hub names the widget. It replaces Plasma's context menu and edit mode on widgets: a widget that takes a press itself keeps it, and any other input goes to its pie.
+
+| Slice | Now |
+|---|---|
+| Configure… | The widget's own settings (dimmed when it has none). |
+| Resize | Plasma's corner handles (`ResizeOverlay.qml`); a press elsewhere ends it. Dimmed while the widget is locked. |
+| Lock in place | Flip slice: a locked widget cannot be resized or moved. Kept in the Table's settings (`lockedWidgets`). |
+| Other screen | Dimmed. PLACEHOLDER: there is no route from QML to another screen's Table yet. |
+| Remove | Removes the widget. PLACEHOLDER: a plain choice until the controls' "pull past the rim" exists. |
+| Add widget | The widget picker. |
+| Widget actions | The widget's own actions (Plasma's contextual actions) as a submenu; dimmed when it has none. |
+| Overlay only | Flip slice: the widget leaves the Table and shows only in the overlay (`overlayOnlyWidgets`). |
+
+The end-to-end test now also checks the widget pie on the test widget (slice directions and hub), that Lock in place and Overlay only flip on and are saved, that the overlay-only widget leaves the Table, and that the widget pie opens inside the overlay. It passes in the lab on Plasma 6.8.3 and 6.6.7 (full integration ctest 25/25 and 24/24). Resize, Configure…, Remove and Widget actions are not in the end-to-end test.
+
+## Milestone M4 (the Table's share): done, merged
+
+Merged as Stealthx3/tick-tock-table#2 and Stealthx3/tick-tock-shell#4. Exit check, *in the nested session the Tick-Tock shell package loads with the empty Table, the Table pie opens on right-click, and a Plasma widget installed from the KDE Store runs on the Table; an end-to-end test covers the first two*: **passed in the lab** on Plasma 6.8.3 (Arch) and 6.6.7 (Ubuntu 26.04), as `tick-tock-table.e2e.table` inside tick-tock-shell's integration build, with one gap: the widget in the test is a third-party test widget installed with `kpackagetool6`, the same install path the KDE Store's KNewStuff uses, not a download from the store (checklist below).
 
 What the end-to-end test checks, in a headless nested `kwin_wayland --virtual` with real plasmashell:
 
@@ -45,8 +62,8 @@ What each Table pie slice does now:
 
 ## Next
 
-- Merge this branch; tick-tock-shell merges the `layout.js`/`defaults` pull request and moves the Table's pin.
-- The rest of the Table's release 1 scope: the clock-dial wallpaper (rule 5.4), the Table card (5.6), the widget pie (2.39), the desktop ring with previews (5.8), Screens through libkscreen (5.9), the overlay's four-finger pinch and "held: every screen" (5.7).
+- Review and merge `m5-widget-pie`.
+- The rest of the Table's release 1 scope: Screens through libkscreen and Other screen (5.9), the desktop ring with previews and per-desktop wallpaper (5.8), the Table card (5.6), the clock-dial wallpaper (5.4), the overlay's four-finger pinch and "held: every screen" (5.7).
 
 ## Milestone M0 (Groundwork): done
 
@@ -65,9 +82,13 @@ Questions the design documents do not answer, and technical findings; each has a
 7. **Meta+Space across screens.** kglobalaccel lets one owner hold a key, so `layout.js` puts the shortcut on the first screen's overlay; it opens there, not on the screen in use (rule 5.9). Holding it for every screen (rule 5.7) needs press and release, which an applet shortcut does not give. Likely a KWin script, as the input layer does for Meta; to settle with tick-tock-input.
 8. **Which output the pie and the overlay open on.** Both surfaces leave the output to the compositor; correct with one screen, unchecked with several (checklist).
 9. **Look**: the overlay's dim is a plain 45% black with no blur (KWin's blur effect is the plan, case study p. 59); the pie is the engine's placeholder renderer.
-10. **Plasma's edit mode** is off on bare wallpaper (a press and hold opens the Table pie, as case study p. 58 intends); widgets still move after a press and hold on themselves, and a right-click on a widget still shows Plasma's context menu, until the widget pie.
+10. **Plasma's edit mode** is off: a press and hold on bare wallpaper opens the Table pie (as case study p. 58 intends) and on a widget its widget pie. Widgets are resized and moved through the widget pie's Resize, which turns on Plasma's own edit state for that one widget (handles to resize; Plasma also lets a widget be dragged in that state, which the end-to-end test does not cover). No document says how a widget is moved under the pie; a Move slice does not exist (placeholder).
 11. **Dependencies on Plasma internals** (API churn, plan section 9): the Table uses plasma-workspace's private `containmentlayoutmanager` QML module (as Plasma's own desktop does) and calls plasmashell's `evaluateScript` slot from QML to add widgets (Note, and the overlay on a screen added later). The shell package no longer needs the folder-view containment, but still needs plasma-desktop for the rest of its copied QML (tick-tock-shell open point 7).
 12. **Keyboard focus in the overlay**: the overlay takes the keyboard exclusively so Esc works at once; a widget's own popup windows then cannot take keys while the overlay is up.
+13. **Flip slices and the menu model.** The model (format 1) has no toggle state, though the case study's model lists "toggle and its state" (p. 44). Lock in place and Overlay only write their state ("On"/"Off") into the hub's metadata line, and their action asks for the other state (placeholder). See interface needs.
+14. **The widget pie's hollow ring** for a widget small enough for the open center (atlas p. 74) is a pie form the engine lacks; the widget pie is always a full pie at the pointer (placeholder).
+15. **A widget that takes right-clicks itself** keeps them and has no widget pie from the mouse. Rule 1.11 suggests the pie should win; doing that means filtering the widget's input, which no document settles.
+16. **The shell's `defaults` comment** still says the context menu stays for widgets. The `RightButton` entry is now unused on the Table (the widget pie takes that input). It is left as is until the next shell pull request.
 - Placeholder names chosen at M0 by the integration session, not by a design document: CMake package `TickTockTable`, targets `TickTock::TableCore`/`TickTock::TableHost`, QML URI `org.ticktock.table`, and now the plugin ids `org.ticktock.table` and `org.ticktock.table.overlay`. To confirm or rename before other projects depend on them.
 - Toolchain minimums (CMake 3.24, Qt 6.8, KDE Frameworks 6.13) are the lowest that Debian 13 brings; whether release 1 needs lower or higher ones follows from the 6.6 LTS question (plan section 10).
 - Upstream packaging bug: `PlasmaConfig.cmake` (libplasma, seen on Plasma 6.6.7 in Ubuntu 26.04) links `KF6::ConfigCore` without finding KF6Config, so `find_package(Plasma)` fails alone. Worked around in `CMakeLists.txt` by finding `KF6 Config` first. To report upstream (KDE foundations p. 11).
@@ -84,4 +105,5 @@ Questions the design documents do not answer, and technical findings; each has a
 
 - **None of the shared formats changes.** The Table pie uses the menu model as it is (format 1); its action types (`table.*`) are this project's own.
 - **tick-tock-shell** (pull request opened): the shell package's `layout.js` and `defaults` from `src/host/shell/`. The shell's build must have tick-tock-table's packages staged next to its own (they are, in `<build>/share`), and an installed shell needs tick-tock-table installed.
+- **tick-tock-pie-engine (menu model)**: a toggle field (a flip slice's state) for the widget pie's Lock in place and Overlay only (open point 13). Not requested yet; it would be a format change reviewed by tick-tock-shell, and tick-tock-controls' flip slices may need the same field.
 - **tick-tock-pie-engine / tick-tock-input** (no change requested yet): open point 1 (one-stroke choice when the pie's surface maps under a held button). The engine's `levels` slice maps carry no `id`; the Table maps slices to items by `index`, which is enough.

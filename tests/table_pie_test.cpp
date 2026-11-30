@@ -176,11 +176,60 @@ static void testDocument()
 #endif
 }
 
+static void testWidgetPie()
+{
+    WidgetState st;
+    st.id = "42";
+    st.name = "Weather";
+    st.actions = {{"Refresh", "view-refresh", true}, {"Details", "", false}};
+    const Slice pie = widgetPie(st);
+    // Rule 2.39 / atlas p. 74: clockwise from the top; Remove at 6 o'clock.
+    CHECK((labels(pie) == std::vector<std::string>{"Configure…", "Resize", "Lock in place", "Other screen", "Remove", "Add widget", "Widget actions", "Overlay only"}));
+    CHECK(pie.items.size() == 8 && pie.items[4].id == "remove");
+    CHECK(pie.label == "Weather");
+    CHECK(child(pie, "remove")->actionArgs.at("widget") == "42");
+    CHECK(child(pie, "lock")->actionArgs.at("on") == "true");
+    CHECK(child(pie, "lock")->description == "Off");
+    CHECK(child(pie, "overlay-only")->actionArgs.at("on") == "true");
+    CHECK(!child(pie, "other-screen")->enabled);
+    const Slice *own = child(pie, "widget-actions");
+    CHECK(own && own->items.size() == 2 && own->items[0].label == "Refresh" && own->items[0].actionArgs.at("action") == "0");
+    CHECK(own && !own->items[1].enabled);
+
+    // Locked in place: Resize dims, Lock flips back; nothing moves.
+    st.locked = true;
+    st.overlayOnly = true;
+    st.actions.clear();
+    const Slice locked = widgetPie(st);
+    CHECK((ids(locked) == ids(pie)));
+    CHECK(!child(locked, "resize")->enabled);
+    CHECK(child(locked, "lock")->actionArgs.at("on") == "false" && child(locked, "lock")->description == "On");
+    CHECK(child(locked, "overlay-only")->actionArgs.at("on") == "false");
+    CHECK(!child(locked, "widget-actions")->enabled && child(locked, "widget-actions")->items.empty());
+
+    // A locked Table: only Configure… and Widget actions can run.
+    WidgetState frozen;
+    frozen.widgetsLocked = true;
+    const Slice f = widgetPie(frozen);
+    CHECK(f.label == "Widget");
+    CHECK(child(f, "configure")->enabled && !child(f, "remove")->enabled && !child(f, "add-widget")->enabled && !child(f, "lock")->enabled);
+
+#ifdef TICKTOCK_WITH_PIEENGINE
+    namespace pe = ticktock::pieengine;
+    const pe::MenuReadResult read = pe::readMenu(widgetPieDocument(st));
+    for (const auto &e : read.errors) {
+        std::fprintf(stderr, "engine refused the widget pie: %s\n", e.c_str());
+    }
+    CHECK(read.menu.has_value() && read.warnings.empty());
+#endif
+}
+
 int main()
 {
     testOrder();
     testDimmingKeepsSlots();
     testDocument();
+    testWidgetPie();
     if (failures) {
         std::fprintf(stderr, "%d check(s) failed\n", failures);
         return 1;
