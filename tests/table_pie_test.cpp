@@ -194,7 +194,19 @@ static void testWidgetPie()
     CHECK(!child(pie, "remove")->flip);
     CHECK(!child(pie, "other-screen")->enabled);
     const Slice *own = child(pie, "widget-actions");
-    CHECK(own && own->items.size() == 2 && own->items[0].label == "Refresh" && own->items[0].actionArgs.at("action") == "0");
+    CHECK(own && own->items.size() == 2 && own->items[0].label == "Refresh" && own->items[0].actionArgs.at("action") == "Refresh");
+    CHECK(own && own->items[0].id == "action:refresh" && own->items[1].id == "action:details");
+    // Stable keys: the action's name where it has one, else its label;
+    // repeats are numbered, so a key never depends on the list's order.
+    {
+        WidgetState named;
+        named.actions = {{"Open Calendar", "", true, "open_calendar"}, {"Save", "", true, ""}, {"Save", "", true, ""}};
+        const Slice p = widgetPie(named);
+        const Slice *acts = child(p, "widget-actions");
+        CHECK(acts && acts->items[0].id == "action:open-calendar" && acts->items[0].actionArgs.at("action") == "open_calendar");
+        CHECK(acts && acts->items[1].actionArgs.at("action") == "Save" && acts->items[2].actionArgs.at("action") == "Save#2");
+        CHECK(acts && acts->items[1].id != acts->items[2].id);
+    }
     CHECK(own && !own->items[1].enabled);
 
     // Locked in place: Resize dims, Lock flips back; nothing moves.

@@ -118,8 +118,12 @@ ContainmentItem {
         for (let i = 0; i < own.length; ++i) {
             const a = own[i];
             if (a && a.visible && !a.separator) {
-                actions.push({ label: a.text, icon: a.icon.name, enabled: a.enabled, index: i });
+                actions.push({ label: a.text, icon: a.icon.name, enabled: a.enabled, name: a.objectName, index: i });
             }
+        }
+        const keys = Table.TablePieMenu.ownActionKeys(actions);
+        for (let k = 0; k < actions.length; ++k) {
+            actions[k].key = keys[k];
         }
         root.pieWidgetActions = actions;
         const id = String(applet.id);
@@ -282,7 +286,8 @@ ContainmentItem {
                          Host.TableScreens.moveToScreen(applet, args.screen) ? "moved" : "not moved");
             break;
         case "widget.action": {
-            const offered = root.pieWidgetActions[Number(args.action)];
+            // By its stable key, not its place in the list.
+            const offered = root.pieWidgetActions.find(o => o.key === args.action);
             const own = applet.contextualActions;
             if (offered && own[offered.index]) {
                 own[offered.index].trigger();
@@ -745,6 +750,25 @@ ContainmentItem {
                     visible: root.lifted || root.overlayOnlyWidgets.indexOf(widgetId) < 0
                     onAppletChanged: applet.visible = true
                     onEditModeChanged: root.resizing = editMode ? container : (root.resizing === container ? null : root.resizing)
+
+                    // The pie wins (maintainer decision, open point 15): a
+                    // right-click on any widget opens its widget pie, even on
+                    // a widget that takes right-clicks itself. Only the right
+                    // button: left clicks, the wheel, touch and pen still
+                    // reach the widget. Off while the resize handles are up.
+                    MouseArea {
+                        anchors.fill: parent
+                        z: 1000
+                        acceptedButtons: Qt.RightButton
+                        enabled: !container.editMode
+                        onPressed: mouse => {
+                            const p = mapToItem(root, mouse.x, mouse.y);
+                            // NodeChain (0): the mouse row's mode in the input
+                            // matrix (desktop-release1.json). PLACEHOLDER until
+                            // the input layer reports it for this path.
+                            root.openWidgetPie(container, p.x, p.y, false, 0);
+                        }
+                    }
                 }
                 placeHolder: ContainmentLayoutManager.PlaceHolder {}
 

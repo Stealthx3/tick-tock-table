@@ -112,13 +112,29 @@ flick() {
 # stroke yet: see the Table's main.qml and docs/status.md); a flick and a
 # click choose. One fake-input connection per gesture.
 
+# A left click still reaches the widget, which takes it itself.
+"$TT_FAKE" move "$wx" "$wy" sleep 300 click left sleep 500
+echo "widget_took_left=$(grep -c 'took a left press' "$log")" >>"$r"
+
+# The widget's own action, from the widget pie's Widget actions (9 o'clock):
+# the submenu lists it by its stable key, and choosing it runs it.
+"$TT_FAKE" move "$wx" "$wy" sleep 400 click right sleep 600 $(flick "$wx" "$wy" 270) sleep 200 click left sleep 900
+sub=$(grep 'submenu Widget actions open at' "$log" | tail -n 1 | sed 's/.*open at //')
+at=${sub%%:*}; sx=${at%,*}; sy=${at#*,}
+echo "own_actions=${sub#*:}" | sed 's/@[0-9]*//g' >>"$r"
+angle=$(echo "${sub#*:}" | tr ',' '\n' | sed -n 's/^action:ping@//p')
+"$TT_FAKE" move "$sx" "$sy" sleep 200 $(flick "$sx" "$sy" "${angle:-0}") sleep 200 click left sleep 900
+echo "pinged=$(grep -c 'tick-tock-test-widget: pinged' "$log")" >>"$r"
+
 # The widget pie (rule 2.39): a right-click on the widget opens it there,
 # naming the widget; Lock in place (3 o'clock) is a switch: a click flips it
 # on and the pie stays open (rule 2.26) until Esc.
+closed_before=$(grep -c 'pie closed, reason' "$log")
 "$TT_FAKE" move "$wx" "$wy" sleep 400 click right sleep 600 $(flick "$wx" "$wy" 90) sleep 200 click left sleep 900
 echo "widget_pie=$(grep 'widget pie open at' "$log" | tail -n 1 | sed 's/.*open at //')" >>"$r"
+echo "widget_took_right=$(grep -c 'took a right press' "$log")" >>"$r"
 echo "locked=$(grep -c 'widget [0-9]* lockedWidgets true' "$log")" >>"$r"
-echo "open_after_flip=$(grep -c 'pie closed, reason' "$log")" >>"$r"
+echo "open_after_flip=$(( $(grep -c 'pie closed, reason' "$log") - closed_before ))" >>"$r"
 "$TT_FAKE" key 1 sleep 500
 # Overlay only (10:30) flips on: the widget leaves the Table...
 "$TT_FAKE" move "$wx" "$wy" sleep 400 click right sleep 600 $(flick "$wx" "$wy" 315) sleep 200 click left sleep 900 key 1 sleep 500
@@ -171,6 +187,10 @@ check '^layout=.*panels=0 desktops=[1-9]' "the shell package did not load with n
 check '^table=.*type=org.ticktock.table widgets=1 overlays=1' "the desktop is not an empty Table holding its overlay"
 check '^shortcut= ?Meta\+Space' "layout.js did not give the overlay Meta+Space"
 check '^widget_running=[1-9]' "the third-party widget did not run on the Table"
+check '^widget_took_left=1$' "a left click did not reach the widget"
+check '^own_actions=action:ping$' "the widget pie's Widget actions did not list the widget's own action by its key"
+check '^pinged=1$' "choosing the widget's own action did not run it"
+check '^widget_took_right=0$' "the widget kept a right-click for itself (the pie must win)"
 check '^widget_pie=[0-9]+,[0-9]+:configure@(0|360),resize@45,lock@90,other-screen@135,remove@180,add-widget@225,widget-actions@270,overlay-only@315 hub Tick-Tock Test Widget$' "a right-click on the widget did not open its widget pie"
 check '^locked=1$' "Lock in place did not flip on"
 check '^open_after_flip=0$' "the widget pie closed when Lock in place was clicked"
