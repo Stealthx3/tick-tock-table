@@ -44,7 +44,7 @@ inline constexpr const char *ResizeWidget = "widget.resize";
 inline constexpr const char *LockWidget = "widget.lock"; ///< A flip slice: the host reads the new state from the pie's toggle.
 inline constexpr const char *WidgetToOtherScreen = "widget.other-screen"; ///< args.screen: the other screen's name.
 inline constexpr const char *RemoveWidget = "widget.remove";
-inline constexpr const char *WidgetAction = "widget.action"; ///< args.action: the widget's own action, by index.
+inline constexpr const char *WidgetAction = "widget.action"; ///< args.action: the widget's own action, by its key (WidgetOwnAction::key).
 inline constexpr const char *OverlayOnly = "widget.overlay-only"; ///< A flip slice, like LockWidget.
 }
 
@@ -91,6 +91,9 @@ struct WidgetOwnAction {
     std::string label; ///< Without the keyboard accelerator marker.
     std::string icon;
     bool enabled = true;
+    /// What names the action across opens and restarts: the QAction's
+    /// objectName where the widget sets one, else empty (the label stands in).
+    std::string name;
 };
 
 /// What the host knows about the widget the pie opens on.
@@ -106,6 +109,10 @@ struct WidgetState {
     std::vector<std::string> otherScreens;
     std::vector<WidgetOwnAction> actions;
 };
+
+/// The stable key of a widget's own action: its name, else its label;
+/// a second action with the same key gets "#2", a third "#3", and so on.
+std::vector<std::string> ownActionKeys(const std::vector<WidgetOwnAction> &actions);
 
 /// The widget pie (rule 2.39, atlas p. 74): eight slices, clockwise from the
 /// top: Configure…, Resize, Lock in place, Other screen, Remove, Add widget,

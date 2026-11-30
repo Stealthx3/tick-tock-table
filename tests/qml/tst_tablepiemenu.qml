@@ -55,5 +55,13 @@ TestCase {
         compare(doc.menu.items[6].items.map(i => i.label), ["Refresh", "Save & close"]);
         compare(doc.menu.items[6].items[1].enabled, false);
         compare(doc.menu.items[4].action.args.widget, "7");
+        // Own actions keyed by name or label, so their ids do not move.
+        compare(doc.menu.items[6].items[0].id, "action:refresh");
+        compare(doc.menu.items[6].items[0].action.args.action, "Refresh");
+    }
+
+    function test_ownActionKeys() {
+        compare(TablePieMenu.ownActionKeys([{ label: "&Open", name: "open_calendar" }, { label: "Save" }, { label: "S&ave" }]),
+                ["open_calendar", "Save", "Save#2"]);
     }
 }

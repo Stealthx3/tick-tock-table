@@ -12,9 +12,17 @@
 
 Still to check on the Linux machine (checklist below): Meta+Space with IBus and with Fcitx 5 selected as the virtual keyboard in System Settings, and with `grp:win_space_toggle` set, to see whether KWin's global shortcut or the input method wins.
 
-## New ▸ Folder and New ▸ File: create, then rename in place: in review
+## The pie wins on every widget; a widget's own actions keyed stably (open point 15): in review
 
-Branch `m5-create-rename`. As the maintainer decided (open point 22, `docs/decisions.md`): New ▸ Folder and New ▸ File make "New Folder" / "New File.txt" in the Table card at once, then open the card's own inline rename on the new item, as a file manager does. The Table finds the item in the card's folder view (Plasma's folder widget: its FolderView's model and `rename()`, the ones its F2 uses) once the folder lists it. Typing replaces the name, not a file's extension, and Enter keeps it. The card end-to-end test names a new folder "ab" and a new file "cd" (kept as "cd.txt"). Passes in the lab on Plasma 6.8.3 and 6.6.7.
+Branch `m5-widget-rightclick`. As the maintainer decided (`docs/decisions.md`), with the placement settled by the integration session (option i):
+
+- **A right-click on any widget opens its widget pie**, even on a widget that takes right-clicks itself. A right-button-only catcher sits on top of each widget's container; left clicks, the wheel, touch and pen still reach the widget. It is off while the widget's resize handles are up. PLACEHOLDER: it opens the pie in the mouse row's mode (node-chain) from the matrix, set in the Table, until the input layer reports it for this path.
+- **The widget's own actions** (the applet's `contextualActions`, as Plasma's widget menu lists them) stay in the widget pie's Widget actions submenu (slot 7); the eight fixed slices keep their places (rules 2.28, 2.30). Their ids are now stable per applet: `action:<key>`, the key being the QAction's objectName, else its text without the accelerator marker, numbered when repeated (`ownActionKeys` in the core, `TablePieMenu.ownActionKeys` in QML). A chosen action is found by its key, not its place.
+- **Tests**: the test widget now takes left and right presses itself and has one action of its own ("Ping"). The Table's end-to-end test checks that a left click reaches the widget, that a right-click never does but opens its widget pie, and that Widget actions lists `action:ping` and runs it. Core and QML tests cover the keys. Passes in the lab on Plasma 6.8.3 and 6.6.7.
+- A pie built from any element's own context menu (DBusMenu, Qt menus) is tick-tock-context-pies' (Interface needs).
+
+## New ▸ Folder and New ▸ File: create, then rename in place: done, merged (#14)
+ As the maintainer decided (open point 22, `docs/decisions.md`): New ▸ Folder and New ▸ File make "New Folder" / "New File.txt" in the Table card at once, then open the card's own inline rename on the new item, as a file manager does. The Table finds the item in the card's folder view (Plasma's folder widget: its FolderView's model and `rename()`, the ones its F2 uses) once the folder lists it. Typing replaces the name, not a file's extension, and Enter keeps it. The card end-to-end test names a new folder "ab" and a new file "cd" (kept as "cd.txt"). Passes in the lab on Plasma 6.8.3 and 6.6.7.
 
 - Found on the way: keys typed on the bare Table go to plasmashell's type-to-search, which starts KRunner; in the nested session KWin then went down. The test only types once the rename has opened.
 - Relies on the folder widget's internals: its root's `folderViewLayer`, the FolderView's `model`, `view` and `rename()`, and `FolderModel`'s `UrlRole` (Qt.UserRole + 6), the same in Plasma 6.6 and 6.8 (open point 11, Plasma internals).
@@ -127,8 +135,8 @@ What each Table pie slice does now:
 
 ## Next
 
-- Review and merge `m5-create-rename`.
-- Then, in this order (integration session, 2026-11-30): open point 15 (the pie wins on every widget; the widget's own actions as slices); Remove's pull past the rim (format 2's `pull` control with tick-tock-controls' ControlHost); the overlay's blur request (built on branch `m5-overlay-blur`, PR to come).
+- Review and merge `m5-widget-rightclick`.
+- Then: the overlay's blur request (built on branch `m5-overlay-blur`, PR to come); Remove's pull past the rim (format 2's `pull` control with tick-tock-controls' ControlHost).
 - Everything else left in the Table's release 1 scope is blocked; see Blocked.
 
 ## Blocked (what is left, and on what)
@@ -165,7 +173,7 @@ Questions the design documents do not answer, and technical findings; each has a
 12. **Keyboard focus in the overlay**: the overlay takes the keyboard exclusively so Esc works at once; a widget's own popup windows then cannot take keys while the overlay is up.
 13. **Flip slices and the menu model** (answered). Menu format 2 (tick-tock-pie-engine#5) has `checked` and the `flip` control type. Lock in place and Overlay only are switches now: a click flips one and the pie stays open, a stroke that ends on it flips it and closes (rule 2.26). While the pie stays open, Resize does not dim after Lock in place flips on; it dims the next time the pie opens.
 14. **The widget pie's hollow ring** for a widget small enough for the open center (atlas p. 74) is a pie form the engine lacks; the widget pie is always a full pie at the pointer (placeholder).
-15. **A widget that takes right-clicks itself** (decided, `docs/decisions.md`): the pie wins, and the widget's own actions become widget pie slices after the fixed ones. Next to build.
+15. **A widget that takes right-clicks itself** (decided, `docs/decisions.md`; built in `m5-widget-rightclick`): the pie wins on the right button; the widget's own actions stay in Widget actions, keyed stably.
 16. **The shell's `defaults` comment** (fixed): it now says the Table takes a right-click on a widget for the widget pie; the `RightButton` entry stays as Plasma's fallback. Sent to tick-tock-shell by pull request.
 17. **The screen's name** in the Other screen submenu is the connector name (such as "DP-1"); the hub says "Screen N". Neither is a designed name (placeholder).
 18. **Mirror** turns every connected output on, placed where the pie's screen is, showing that screen; KWin scales the picture to each output. Extend from a mirror puts the primary on the left and the rest to its right, in their last order; Only this leaves the other outputs off with their positions kept. Interpretations of rule 5.9's three words.

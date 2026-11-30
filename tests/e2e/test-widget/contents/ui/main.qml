@@ -2,16 +2,29 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
 // End-to-end test fixture: a plain third-party Plasma widget with no
-// Tick-Tock code in it. It reports that it runs, and keeps ticking.
+// Tick-Tock code in it. It reports that it runs, and keeps ticking. Like
+// many widgets, it takes left and right presses itself and reports them, so
+// the tests can show that left clicks still reach it and that a right-click
+// opens its widget pie instead (open point 15, the pie wins).
 
 import QtQuick
 import org.kde.plasma.plasmoid
+import org.kde.plasma.core as PlasmaCore
 
 PlasmoidItem {
     id: root
     property int ticks: 0
 
     preferredRepresentation: fullRepresentation
+
+    // One action of its own, as widgets offer in Plasma's widget menu.
+    Plasmoid.contextualActions: [
+        PlasmaCore.Action {
+            text: "&Ping"
+            icon.name: "view-refresh"
+            onTriggered: console.warn("tick-tock-test-widget: pinged")
+        }
+    ]
     fullRepresentation: Rectangle {
         implicitWidth: 160
         implicitHeight: 80
@@ -20,6 +33,11 @@ PlasmoidItem {
             anchors.centerIn: parent
             color: "white"
             text: "Test widget " + root.ticks
+        }
+        MouseArea {
+            anchors.fill: parent
+            acceptedButtons: Qt.LeftButton | Qt.RightButton
+            onPressed: mouse => console.warn("tick-tock-test-widget: took a", mouse.button === Qt.RightButton ? "right" : "left", "press")
         }
     }
 

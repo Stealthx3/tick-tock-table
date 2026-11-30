@@ -37,6 +37,35 @@ QString TablePieMenu::document(const QVariantMap &state) const
 }
 
 
+namespace
+{
+std::vector<ticktock::table::WidgetOwnAction> ownActions(const QVariantList &actions)
+{
+    using namespace Qt::StringLiterals;
+    std::vector<ticktock::table::WidgetOwnAction> out;
+    for (const QVariant &a : actions) {
+        const QVariantMap m = a.toMap();
+        QString label = m.value(u"label"_s).toString();
+        // Qt's accelerator marker: "&&" is a literal "&", a single "&" marks a key.
+        label.replace(u"&&"_s, u"\x01"_s).remove(u'&').replace(u"\x01"_s, u"&"_s);
+        out.push_back({label.toStdString(),
+                       m.value(u"icon"_s).toString().toStdString(),
+                       m.value(u"enabled"_s, true).toBool(),
+                       m.value(u"name"_s).toString().toStdString()});
+    }
+    return out;
+}
+}
+
+QStringList TablePieMenu::ownActionKeys(const QVariantList &actions) const
+{
+    QStringList keys;
+    for (const std::string &k : ticktock::table::ownActionKeys(ownActions(actions))) {
+        keys << QString::fromStdString(k);
+    }
+    return keys;
+}
+
 QString TablePieMenu::widgetDocument(const QVariantMap &state) const
 {
     using namespace Qt::StringLiterals;
@@ -51,14 +80,7 @@ QString TablePieMenu::widgetDocument(const QVariantMap &state) const
     for (const QString &name : otherScreens) {
         st.otherScreens.push_back(name.toStdString());
     }
-    const QVariantList actions = state.value(u"actions"_s).toList();
-    for (const QVariant &a : actions) {
-        const QVariantMap m = a.toMap();
-        QString label = m.value(u"label"_s).toString();
-        // Qt's accelerator marker: "&&" is a literal "&", a single "&" marks a key.
-        label.replace(u"&&"_s, u"\x01"_s).remove(u'&').replace(u"\x01"_s, u"&"_s);
-        st.actions.push_back({label.toStdString(), m.value(u"icon"_s).toString().toStdString(), m.value(u"enabled"_s, true).toBool()});
-    }
+    st.actions = ownActions(state.value(u"actions"_s).toList());
     return QString::fromStdString(ticktock::table::widgetPieDocument(st));
 }
 

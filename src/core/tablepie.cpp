@@ -3,6 +3,7 @@
 
 #include "tablepie.h"
 
+#include <cctype>
 #include <cstdio>
 #include <utility>
 
@@ -214,6 +215,43 @@ Slice tablePie(const TableState &state)
     return root;
 }
 
+std::vector<std::string> ownActionKeys(const std::vector<WidgetOwnAction> &actions)
+{
+    std::vector<std::string> keys;
+    std::map<std::string, int> seen;
+    for (const auto &a : actions) {
+        std::string key = a.name.empty() ? a.label : a.name;
+        const int n = ++seen[key];
+        if (n > 1) {
+            key += "#" + std::to_string(n);
+        }
+        keys.push_back(std::move(key));
+    }
+    return keys;
+}
+
+namespace
+{
+/// A key as an item id: lower case letters, digits and dashes.
+std::string slug(const std::string &key)
+{
+    std::string out;
+    for (const unsigned char c : key) {
+        if (std::isalnum(c)) {
+            out += char(std::tolower(c));
+        } else if (c >= 0x80) {
+            out += char(c); // UTF-8 passes through
+        } else if (!out.empty() && out.back() != '-') {
+            out += '-';
+        }
+    }
+    while (!out.empty() && out.back() == '-') {
+        out.pop_back();
+    }
+    return out.empty() ? "action" : out;
+}
+} // namespace
+
 Slice widgetPie(const WidgetState &state)
 {
     Slice root;
@@ -246,9 +284,12 @@ Slice widgetPie(const WidgetState &state)
         own = leaf("widget-actions", "Widget actions", actions::WidgetAction, w, false);
     } else {
         std::vector<Slice> items;
+        // Ids stable per applet (maintainer decision, open point 15): from
+        // the action's name or label, not its place in the list.
+        const std::vector<std::string> keys = ownActionKeys(state.actions);
         for (std::size_t i = 0; i < state.actions.size(); ++i) {
             const auto &a = state.actions[i];
-            Slice s = leaf("action:" + std::to_string(i), a.label, actions::WidgetAction, with({{"action", std::to_string(i)}}), a.enabled);
+            Slice s = leaf("action:" + slug(keys[i]), a.label, actions::WidgetAction, with({{"action", keys[i]}}), a.enabled);
             s.icon = a.icon;
             items.push_back(std::move(s));
         }

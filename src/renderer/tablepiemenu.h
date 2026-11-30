@@ -9,6 +9,8 @@
 
 #include <QObject>
 #include <QString>
+#include <QStringList>
+#include <QVariantList>
 #include <QVariantMap>
 #include <qqmlregistration.h>
 
@@ -32,6 +34,11 @@ public:
     /// The widget pie (rule 2.39). Keys of `state` (all optional): id, name
     /// (strings), widgetsLocked, locked, overlayOnly, hasSettings,
     /// otherScreens (list of screen names) and actions (list of {label, icon,
-    /// enabled}; an "&" accelerator marker in a label is removed here).
+    /// enabled, name}; name is the QAction's objectName, which keys the
+    /// action; an "&" accelerator marker in a label is removed here).
     Q_INVOKABLE QString widgetDocument(const QVariantMap &state) const;
+
+    /// The stable keys of a widget's own actions (the `actions` list of
+    /// widgetDocument): what args.action of a chosen one names.
+    Q_INVOKABLE QStringList ownActionKeys(const QVariantList &actions) const;
 };
