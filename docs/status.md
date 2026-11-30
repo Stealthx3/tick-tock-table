@@ -12,7 +12,14 @@
 
 Still to check on the Linux machine (checklist below): Meta+Space with IBus and with Fcitx 5 selected as the virtual keyboard in System Settings, and with `grp:win_space_toggle` set, to see whether KWin's global shortcut or the input method wins.
 
-## Paste in e2e.card waits on the clipboard and the job, not on time: in review
+## The widget pie opens on every widget again (open point 15): in review
+
+Branch `m5-widget-actions-fix`. On the Dell (Plasma 6.7.5) every right-click on a widget logged `the widget pie was refused: widget/widget-actions/action:action: no label`. A contextual action with no text (Plasma 6's separators are `isSeparator`, which the Table did not check; icon-only actions have no text either) became a slice with an empty label, and the engine refuses a whole menu for one bad item. Now:
+- the Table and the core leave out separators and actions with no text; with none left, Widget actions stays in place, dimmed;
+- every Table and widget pie menu goes through the core's `sanitizeMenu` before the engine sees it: an item with a blank label is dropped, a taken sibling id renamed (two actions "Ping" and "ping" both slugged to `action:ping`), a submenu left empty dimmed in place; each change is logged as `tick-tock-table: pie menu: …`;
+- tests: `core.table-pie` (blank actions, sanitize, the engine's reader), and `e2e.table`'s test widget now has a separator and an action with no text before Ping (`refused=0`).
+
+## Paste in e2e.card waits on the clipboard and the job, not on time: done, merged (#19)
 
 Branch `m5-paste-wait`. The shell's integration CI (Arch, Plasma current) failed `e2e.card` at Paste; the drop had worked. The test now chooses Paste only once the clipboard, read as plasmashell reads it (KSystemClipboard over KWin's data control; `table-drag-source --has-clipboard`), holds the copied URL, and reads the folder only after the paste job's result (`card job finished` / `card job failed: …` in plasmashell's log, now logged for every card job), up to 15 s. The result file records `clipboard=` and `paste_job=`, so a failure says which step went wrong. In the lab one run in eight failed with the job's error empty; the copier then set the clipboard twice (on each focus gain), replacing the offer while the Table read it. It now sets it once, and the Table logs what it pastes and the job's KIO error code. Since then: Arch 5 of 5, Ubuntu 3 of 3.
 
