@@ -43,7 +43,7 @@ inline constexpr const char *ConfigureWidget = "widget.configure";
 inline constexpr const char *ResizeWidget = "widget.resize";
 inline constexpr const char *LockWidget = "widget.lock"; ///< A flip slice: the host reads the new state from the pie's toggle.
 inline constexpr const char *WidgetToOtherScreen = "widget.other-screen"; ///< args.screen: the other screen's name.
-inline constexpr const char *RemoveWidget = "widget.remove";
+inline constexpr const char *RemoveWidget = "widget.remove"; ///< A pull slice: runs only when pulled past the rim (rule 2.14).
 inline constexpr const char *WidgetAction = "widget.action"; ///< args.action: the widget's own action, by its key (WidgetOwnAction::key).
 inline constexpr const char *OverlayOnly = "widget.overlay-only"; ///< A flip slice, like LockWidget.
 }
@@ -81,6 +81,7 @@ struct Slice {
     bool enabled = true;
     bool flip = false; ///< A flip slice: a switch (menu format 2, control type "flip").
     bool checked = false; ///< A flip slice's switch is on.
+    bool pull = false; ///< A pull slice: pulled past the rim to run (menu format 2, control type "pull", rule 2.14).
     std::string actionType;
     std::map<std::string, std::string> actionArgs;
     std::vector<Slice> items;

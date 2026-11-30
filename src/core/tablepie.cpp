@@ -86,6 +86,9 @@ void appendItem(std::string &out, const Slice &s)
         out += s.checked ? ",\"checked\":true" : ",\"checked\":false";
         out += ",\"control\":{\"type\":\"flip\"}";
     }
+    if (s.pull) {
+        out += ",\"control\":{\"type\":\"pull\"}";
+    }
     if (s.items.empty() && !s.actionType.empty()) {
         out += ",\"action\":{\"type\":";
         appendEscaped(out, s.actionType);
@@ -315,14 +318,17 @@ Slice widgetPie(const WidgetState &state)
         otherScreen = leaf("other-screen", "Other screen", actions::WidgetToOtherScreen, args, movable && !state.otherScreens.empty());
     }
 
+    // Remove is pulled past the rim (atlas p. 74, rule 2.14): a pull slice,
+    // which tick-tock-controls' ControlHost follows; a click only aims it.
+    Slice remove = leaf("remove", "Remove", actions::RemoveWidget, w, movable);
+    remove.pull = true;
+
     root.items = {
         leaf("configure", "Configure…", actions::ConfigureWidget, w, state.hasSettings),
         leaf("resize", "Resize", actions::ResizeWidget, w, movable && !state.locked),
         std::move(lock),
         std::move(otherScreen),
-        // PLACEHOLDER: Remove is "pulled past the rim" (atlas p. 74), the
-        // controls' gesture (tick-tock-controls); until then a plain choice.
-        leaf("remove", "Remove", actions::RemoveWidget, w, movable),
+        std::move(remove),
         leaf("add-widget", "Add widget", actions::AddWidget, {}, movable),
         std::move(own),
         std::move(overlayOnly),

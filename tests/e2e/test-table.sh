@@ -179,7 +179,22 @@ echo "overlay_shown_again=$(grep -c 'widget overlay shown' "$log")" >>"$r"
 "$TT_FAKE" move 1100 120 sleep 300 click left sleep 800
 echo "overlay_hidden_click=$(grep -c 'widget overlay hidden' "$log")" >>"$r"
 echo "widget_after=$(script 'print(desktops()[0].widgets("org.ticktock.test.storewidget").length)')" >>"$r"
+
 echo "config=$(script 'var d = desktops()[0]; d.currentConfigGroup = ["General"]; print("locked=" + d.readConfig("lockedWidgets") + " overlayOnly=" + d.readConfig("overlayOnlyWidgets"))')" >>"$r"
+
+# The widget back on the Table: Overlay only off again (the Table's settings).
+script 'var d = desktops()[0]; d.currentConfigGroup = ["General"]; d.writeConfig("overlayOnlyWidgets", []); d.reloadConfig()' >/dev/null
+sleep 1
+# Remove is pulled past the rim (rule 2.14): a click on it only aims it and
+# the widget stays; pressed on the slice and pulled straight out past the
+# rim to the notch (pie radius 150 px plus 72 px), let go there, it runs.
+"$TT_FAKE" move "$wx" "$wy" sleep 400 click right sleep 600 move "$wx" $((wy + 100)) sleep 200 click left sleep 700 key 1 sleep 600
+echo "remove_click=$(script 'print(desktops()[0].widgets("org.ticktock.test.storewidget").length)') $(grep 'pie open at' "$log" | tail -n 1 | sed 's/.*tick-tock-table: \([a-zA-Z]*\) pie open.*/\1/')" >>"$r"
+"$TT_FAKE" move "$wx" "$wy" sleep 400 click right sleep 600 move "$wx" $((wy + 100)) sleep 200 down left sleep 150 \
+    move "$wx" $((wy + 140)) sleep 60 move "$wx" $((wy + 180)) sleep 60 move "$wx" $((wy + 220)) sleep 60 move "$wx" $((wy + 245)) sleep 400 \
+    up left sleep 1500
+echo "remove_pull=$(script 'print(desktops()[0].widgets("org.ticktock.test.storewidget").length)')" >>"$r"
+echo "remove_chosen=$(grep -c 'chose remove widget.remove' "$log")" >>"$r"
 
 kill $pid 2>/dev/null
 wait $pid 2>/dev/null
@@ -221,6 +236,9 @@ check '^overlay_hidden_esc=1$' "Esc did not close the overlay"
 check '^overlay_shown_again=2$' "the overlay did not open a second time"
 check '^overlay_hidden_click=2$' "a click on empty space did not close the overlay"
 check '^widget_after= ?1' "the widget did not survive the overlay"
+check '^remove_click= ?1 widget$' "a click on Remove removed the widget, or no widget pie opened (it must be pulled past the rim)"
+check '^remove_pull= ?0' "pulling Remove past the rim did not remove the widget"
+check '^remove_chosen=1$' "Remove did not run exactly once"
 if [ "$ok" = 1 ]; then
     echo "ok: the empty Table loaded, the Table pie opened on right-click and chose Widgets, the overlay lifted a third-party widget"
     exit 0

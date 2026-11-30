@@ -836,7 +836,7 @@ ContainmentItem {
         source: "TablePieWindow.qml"
         onStatusChanged: {
             if (status === Loader.Error) {
-                console.warn("tick-tock-table: the Table pie needs the QML modules org.ticktock.pieengine and org.ticktock.input");
+                console.warn("tick-tock-table: the Table pie needs the QML modules org.ticktock.pieengine, org.ticktock.input and org.ticktock.controls");
             }
         }
     }

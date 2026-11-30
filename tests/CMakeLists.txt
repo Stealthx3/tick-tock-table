@@ -52,7 +52,8 @@ endif()
 find_program(KWIN_WAYLAND_EXECUTABLE kwin_wayland)
 find_program(PLASMASHELL_EXECUTABLE plasmashell)
 if(TICKTOCK_BUILD_HOST AND KWIN_WAYLAND_EXECUTABLE AND PLASMASHELL_EXECUTABLE
-   AND TARGET TickTockPieEngineQml AND TARGET TickTockInputQml AND TARGET ticktock-fake-input)
+   AND TARGET TickTockPieEngineQml AND TARGET TickTockInputQml AND TARGET TickTockControlsQml
+   AND TARGET ticktock-fake-input)
     # tick-tock-shell stages its shell package in <build>/share at build time.
     set(_shell_package "${CMAKE_BINARY_DIR}/share/plasma/shells/org.ticktock.desktop")
     add_test(NAME tick-tock-table.e2e.table

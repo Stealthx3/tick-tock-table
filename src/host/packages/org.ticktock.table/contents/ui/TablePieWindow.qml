@@ -11,6 +11,7 @@ import QtQuick
 import org.kde.layershell as LayerShell
 import org.ticktock.pieengine
 import org.ticktock.input
+import org.ticktock.controls
 
 Window {
     id: win
@@ -57,9 +58,19 @@ Window {
         screen: Qt.rect(0, 0, win.width, win.height)
         onClosed: win.visible = false
     }
+    // tick-tock-controls' host between the input and the pie: it runs the
+    // widget pie's Remove, pulled past the rim (rule 2.14), and draws it.
+    ControlHost {
+        id: controls
+        pie: pie
+    }
     PieView {
         anchors.fill: parent
         controller: pie
+    }
+    ControlLayer {
+        anchors.fill: parent
+        host: controls
     }
     DesktopPreviews {
         id: previews
@@ -77,7 +88,7 @@ Window {
     }
     PieInputArea {
         anchors.fill: parent
-        controller: pie
+        controller: controls
         focus: true
     }
 }
