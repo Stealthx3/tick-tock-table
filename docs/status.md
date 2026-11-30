@@ -12,7 +12,11 @@
 
 Still to check on the Linux machine (checklist below): Meta+Space with IBus and with Fcitx 5 selected as the virtual keyboard in System Settings, and with `grp:win_space_toggle` set, to see whether KWin's global shortcut or the input method wins.
 
-## Artbook edition 5.13's answers (rules 5.5, 5.6, 5.8, 2.39, overlay look): in review
+## Paste in e2e.card waits on the clipboard and the job, not on time: in review
+
+Branch `m5-paste-wait`. The shell's integration CI (Arch, Plasma current) failed `e2e.card` at Paste; the drop had worked. The test now chooses Paste only once the clipboard, read as plasmashell reads it (KSystemClipboard over KWin's data control; `table-drag-source --has-clipboard`), holds the copied URL, and reads the folder only after the paste job's result (`card job finished` / `card job failed: …` in plasmashell's log, now logged for every card job), up to 15 s. The result file records `clipboard=` and `paste_job=`, so a failure says which step went wrong.
+
+## Artbook edition 5.13's answers (rules 5.5, 5.6, 5.8, 2.39, overlay look): done, merged (#18)
 
 Branch `m5-ed513`. All values approved as final by the maintainer (tick-tock-shell `docs/design/ed5.12-for-code.md`, `ed5.13-for-code.md`):
 

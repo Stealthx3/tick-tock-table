@@ -162,12 +162,25 @@ type_name 1 "key 46 sleep 80 key 32 sleep 300 key 28 sleep 1200"
 echo "renaming=$(grep -c 'renaming in the Table card' "$log")" >>"$r"
 echo "created=$(ls "$h/Desktop" | tr '\n' ' ')" >>"$r"
 
-# Paste: a file on the clipboard lands in the card's folder.
+# Paste: a file on the clipboard lands in the card's folder. No fixed waits:
+# Paste is chosen only once the clipboard, read as plasmashell reads it,
+# holds the URL, and the result is read once the paste job has finished.
 "$TT_WIDGET" --copy "file://$h/files/third.txt" >"$h/copy.log" 2>&1 &
 copier=$!
-for i in $(seq 1 25); do grep -q 'on the clipboard' "$h/copy.log" && break; sleep 0.2; done
-sleep 0.5
+for i in $(seq 1 50); do grep -q 'on the clipboard' "$h/copy.log" && break; sleep 0.2; done
+if timeout 20 "$TT_WIDGET" --has-clipboard "file://$h/files/third.txt" >>"$h/copy.log" 2>&1; then
+    echo "clipboard=1" >>"$r"
+else
+    echo "clipboard=0" >>"$r"
+fi
+jobs_before=$(grep -c 'card job f' "$log")
 choose 300 450 paste
+for i in $(seq 1 75); do # up to 15 s for the job's result
+    [ "$(grep -c 'card job f' "$log")" -gt "$jobs_before" ] && break
+    grep -q 'nothing to paste' "$log" && break
+    sleep 0.2
+done
+echo "paste_job=$(grep 'card job f' "$log" | tail -n +$((jobs_before + 1)) | head -n 1 | sed 's/.*tick-tock-table: //')" >>"$r"
 echo "pasted=$(ls "$h/Desktop" | tr '\n' ' ')" >>"$r"
 kill $copier 2>/dev/null
 
@@ -204,6 +217,8 @@ check '^source_kept=hello.txt second.txt third.txt $' "Copy Here did not leave t
 check '^landed_two=hello.txt second.txt $' "the second file did not land in ~/Desktop"
 check '^renaming=2$' "New folder and New file did not open the card's inline rename"
 check '^created=ab cd.txt hello.txt second.txt $' "New folder and New file were not created and named in place in ~/Desktop"
+check '^clipboard=1$' "the clipboard did not offer the copied file to plasmashell"
+check '^paste_job=card job finished$' "the paste job did not finish without error"
 check '^pasted=ab cd.txt hello.txt second.txt third.txt $' "Paste did not land the copied file in ~/Desktop"
 check '^cards= ?1$' "there is not exactly one Table card"
 check '^card_url= ?desktop:/' "the card does not show the desktop folder"

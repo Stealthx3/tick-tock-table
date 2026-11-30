@@ -237,7 +237,9 @@ ContainmentItem {
             break;
         case "table.paste":
             root.ensureTableCard();
-            if (!Host.TableCard.paste(root.Window.window)) {
+            if (Host.TableCard.paste(root.Window.window)) {
+                console.info("tick-tock-table: pasting into the Table card");
+            } else {
                 console.warn("tick-tock-table: nothing to paste");
             }
             break;
@@ -575,9 +577,12 @@ ContainmentItem {
                 root.renameInCard(String(url));
             }
         }
+        // Test and debugging aid: each card job's result (drop, paste, new).
         function onFinished(ok, error) {
-            if (!ok) {
-                console.warn("tick-tock-table: the drop did not land:", error);
+            if (ok) {
+                console.info("tick-tock-table: card job finished");
+            } else {
+                console.warn("tick-tock-table: card job failed:", error);
             }
         }
     }
