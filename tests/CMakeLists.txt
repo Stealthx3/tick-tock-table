@@ -22,6 +22,11 @@ if(TARGET TickTock::PieEngineCore)
 endif()
 add_test(NAME tick-tock-table.core.table-pie COMMAND table_pie_test)
 
+# Mirror, Extend and Only this (rule 5.9), and Other screen in the widget pie.
+add_executable(table_screens_test screens_test.cpp)
+target_link_libraries(table_screens_test PRIVATE TickTock::TableCore)
+add_test(NAME tick-tock-table.core.screens COMMAND table_screens_test)
+
 # The renderer's QML type gives the same document as the core.
 if(TICKTOCK_BUILD_RENDERER)
     find_package(Qt6 ${QT_MIN_VERSION} REQUIRED COMPONENTS QuickTest)
@@ -55,6 +60,21 @@ if(TICKTOCK_BUILD_HOST AND KWIN_WAYLAND_EXECUTABLE AND PLASMASHELL_EXECUTABLE
             $<TARGET_FILE:ticktock-fake-input>
             "$<TARGET_PROPERTY:TickTockInputQml,SOURCE_DIR>/../../data/desktop-release1.json")
     set_tests_properties(tick-tock-table.e2e.table PROPERTIES LABELS e2e TIMEOUT 240)
+    # Screens (rule 5.9) and Other screen, with two virtual outputs: needs libkscreen.
+    if(TICKTOCK_TABLE_WITH_KSCREEN)
+        add_test(NAME tick-tock-table.e2e.screens
+            COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/e2e/test-screens.sh"
+                "${CMAKE_BINARY_DIR}/bin"
+                "${TICKTOCK_TABLE_STAGE_DIR}"
+                "${_shell_package}"
+                "${TICKTOCK_TABLE_SHELL_FILES_DIR}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/e2e/test-widget"
+                $<TARGET_FILE:ticktock-fake-input>
+                "$<TARGET_PROPERTY:TickTockInputQml,SOURCE_DIR>/../../data/desktop-release1.json")
+        set_tests_properties(tick-tock-table.e2e.screens PROPERTIES LABELS e2e TIMEOUT 240 SKIP_RETURN_CODE 77)
+    else()
+        message(STATUS "tick-tock-table: no libkscreen; the screens end-to-end test is skipped")
+    endif()
 else()
     message(STATUS "tick-tock-table: the end-to-end test needs the host layer, kwin_wayland, plasmashell, "
                    "org.ticktock.pieengine, org.ticktock.input and ticktock-fake-input in one build (tick-tock-shell); skipped")

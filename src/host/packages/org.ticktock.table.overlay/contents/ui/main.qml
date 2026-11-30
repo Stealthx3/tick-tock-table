@@ -36,9 +36,13 @@ ContainmentItem {
         }
         overlayWindow.width = root.table.width;
         overlayWindow.height = root.table.height;
-        // PLACEHOLDER: the compositor puts the surface on its chosen output;
-        // opening on the screen under the pointer (rule 5.9) needs checking
-        // with several screens (docs/status.md, Linux machine checklist).
+        // On its Table's screen (rule 5.9). PLACEHOLDER: Meta+Space is the
+        // first screen's overlay's shortcut, so from the keyboard it rises on
+        // that screen, not the one under the pointer (docs/status.md).
+        const screen = root.table.qscreen();
+        if (screen) {
+            overlayWindow.screen = screen;
+        }
         root.table.liftInto(liftArea);
         overlayWindow.visible = true;
         overlayWindow.requestActivate();

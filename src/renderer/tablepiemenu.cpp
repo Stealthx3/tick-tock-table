@@ -5,6 +5,7 @@
 
 #include <tablepie.h>
 
+#include <QStringList>
 #include <QVariantList>
 
 QString TablePieMenu::document(const QVariantMap &state) const
@@ -31,6 +32,7 @@ QString TablePieMenu::document(const QVariantMap &state) const
     st.canCreateDesktop = flag("canCreateDesktop");
     st.slideshow = flag("slideshow");
     st.dialAvailable = flag("dialAvailable");
+    st.screenMode = state.value(u"screenMode"_s).toString().toStdString();
     return QString::fromStdString(ticktock::table::tablePieDocument(st));
 }
 
@@ -45,7 +47,10 @@ QString TablePieMenu::widgetDocument(const QVariantMap &state) const
     st.locked = state.value(u"locked"_s).toBool();
     st.overlayOnly = state.value(u"overlayOnly"_s).toBool();
     st.hasSettings = state.value(u"hasSettings"_s, true).toBool();
-    st.otherScreenAvailable = state.value(u"otherScreenAvailable"_s).toBool();
+    const QStringList otherScreens = state.value(u"otherScreens"_s).toStringList();
+    for (const QString &name : otherScreens) {
+        st.otherScreens.push_back(name.toStdString());
+    }
     const QVariantList actions = state.value(u"actions"_s).toList();
     for (const QVariant &a : actions) {
         const QVariantMap m = a.toMap();

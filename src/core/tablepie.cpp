@@ -158,6 +158,11 @@ Slice tablePie(const TableState &state)
                                 leaf("arrange", "Arrange", actions::Screens, {{"mode", "arrange"}}, state.canArrangeScreens),
                                 leaf("only-this", "Only this", actions::Screens, {{"mode", "only-this"}}, state.canChangeScreens),
                             });
+    for (auto &item : screens.items) {
+        if (!state.screenMode.empty() && item.actionArgs.at("mode") == state.screenMode) {
+            item.description = "Current"; // PLACEHOLDER wording, as for the current desktop.
+        }
+    }
 
     // Every virtual desktop plus New (rules 5.5, 5.8). Past eight the engine
     // shows a list until the A to Z reel exists (rule 2.21, the engine's job).
@@ -250,11 +255,30 @@ Slice widgetPie(const WidgetState &state)
         own = submenu("widget-actions", "Widget actions", std::move(items));
     }
 
+    // Other screen (atlas p. 74: "Moves it to another screen"). INTERPRETATION:
+    // with one other screen the slice moves it there; with more it opens them
+    // by name. With none it stays in place, dimmed.
+    Slice otherScreen;
+    if (state.otherScreens.size() > 1) {
+        std::vector<Slice> items;
+        for (const auto &name : state.otherScreens) {
+            items.push_back(leaf("screen:" + name, name, actions::WidgetToOtherScreen, with({{"screen", name}}), movable));
+        }
+        otherScreen = submenu("other-screen", "Other screen", std::move(items));
+        otherScreen.enabled = movable;
+    } else {
+        auto args = w;
+        if (!state.otherScreens.empty()) {
+            args["screen"] = state.otherScreens.front();
+        }
+        otherScreen = leaf("other-screen", "Other screen", actions::WidgetToOtherScreen, args, movable && !state.otherScreens.empty());
+    }
+
     root.items = {
         leaf("configure", "Configure…", actions::ConfigureWidget, w, state.hasSettings),
         leaf("resize", "Resize", actions::ResizeWidget, w, movable && !state.locked),
         std::move(lock),
-        leaf("other-screen", "Other screen", actions::WidgetToOtherScreen, w, movable && state.otherScreenAvailable),
+        std::move(otherScreen),
         // PLACEHOLDER: Remove is "pulled past the rim" (atlas p. 74), the
         // controls' gesture (tick-tock-controls); until then a plain choice.
         leaf("remove", "Remove", actions::RemoveWidget, w, movable),

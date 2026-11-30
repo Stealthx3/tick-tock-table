@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: Tick-Tock contributors
 # SPDX-License-Identifier: GPL-2.0-or-later
 
-add_library(tick_tock_table_core STATIC version.cpp tablepie.cpp tablepie.h)
+add_library(tick_tock_table_core STATIC version.cpp tablepie.cpp tablepie.h screens.cpp screens.h)
 add_library(TickTock::TableCore ALIAS tick_tock_table_core)
 set_target_properties(tick_tock_table_core PROPERTIES
     EXPORT_NAME TableCore
@@ -18,6 +18,7 @@ install(TARGETS tick_tock_table_core EXPORT TickTockTableTargets ${KDE_INSTALL_T
 install(FILES
     ticktock_table.h
     tablepie.h
+    screens.h
     "${CMAKE_CURRENT_BINARY_DIR}/ticktock_table_version.h"
     DESTINATION "${KDE_INSTALL_INCLUDEDIR}/TickTock/Table"
 )
