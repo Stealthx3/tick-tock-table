@@ -81,6 +81,10 @@ void appendItem(std::string &out, const Slice &s)
     if (!s.enabled) {
         out += ",\"enabled\":false";
     }
+    if (s.flip) {
+        out += s.checked ? ",\"checked\":true" : ",\"checked\":false";
+        out += ",\"control\":{\"type\":\"flip\"}";
+    }
     if (s.items.empty() && !s.actionType.empty()) {
         out += ",\"action\":{\"type\":";
         appendEscaped(out, s.actionType);
@@ -218,15 +222,17 @@ Slice widgetPie(const WidgetState &state)
         return more;
     };
 
-    // Lock in place and Overlay only are flip slices (atlas p. 74). The menu
-    // model (format 1) has no toggle state, so each says its state in the
-    // hub's metadata line and its action asks for the other state.
-    // PLACEHOLDER until the model carries toggles (docs/status.md,
-    // interface needs).
-    Slice lock = leaf("lock", "Lock in place", actions::LockWidget, with({{"on", state.locked ? "false" : "true"}}), movable);
-    lock.description = state.locked ? "On" : "Off";
-    Slice overlayOnly = leaf("overlay-only", "Overlay only", actions::OverlayOnly, with({{"on", state.overlayOnly ? "false" : "true"}}), movable);
-    overlayOnly.description = state.overlayOnly ? "On" : "Off";
+    // Lock in place and Overlay only are flip slices (atlas p. 74; shell
+    // settings list, "Per widget"): switches that show their state. The pie
+    // reports each flip with the new state; the action names the widget.
+    auto flip = [&](std::string id, std::string label, const char *type, bool on) {
+        Slice s = leaf(std::move(id), std::move(label), type, w, movable);
+        s.flip = true;
+        s.checked = on;
+        return s;
+    };
+    Slice lock = flip("lock", "Lock in place", actions::LockWidget, state.locked);
+    Slice overlayOnly = flip("overlay-only", "Overlay only", actions::OverlayOnly, state.overlayOnly);
 
     // Widget actions: the widget's own actions, in its order. With none, the
     // slice stays in place, dimmed (rules 2.28, 2.30).
@@ -266,7 +272,7 @@ Slice widgetPie(const WidgetState &state)
 
 std::string toMenuDocument(const Slice &root)
 {
-    std::string out = "{\"format\":\"org.ticktock.menu\",\"version\":1,\"menu\":";
+    std::string out = "{\"format\":\"org.ticktock.menu\",\"version\":2,\"menu\":";
     appendItem(out, root);
     out += '}';
     return out;

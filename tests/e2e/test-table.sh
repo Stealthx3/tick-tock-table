@@ -113,12 +113,15 @@ flick() {
 # click choose. One fake-input connection per gesture.
 
 # The widget pie (rule 2.39): a right-click on the widget opens it there,
-# naming the widget; Lock in place (3 o'clock) flips on.
+# naming the widget; Lock in place (3 o'clock) is a switch: a click flips it
+# on and the pie stays open (rule 2.26) until Esc.
 "$TT_FAKE" move "$wx" "$wy" sleep 400 click right sleep 600 $(flick "$wx" "$wy" 90) sleep 200 click left sleep 900
 echo "widget_pie=$(grep 'widget pie open at' "$log" | tail -n 1 | sed 's/.*open at //')" >>"$r"
 echo "locked=$(grep -c 'widget [0-9]* lockedWidgets true' "$log")" >>"$r"
+echo "open_after_flip=$(grep -c 'pie closed, reason' "$log")" >>"$r"
+"$TT_FAKE" key 1 sleep 500
 # Overlay only (10:30) flips on: the widget leaves the Table...
-"$TT_FAKE" move "$wx" "$wy" sleep 400 click right sleep 600 $(flick "$wx" "$wy" 315) sleep 200 click left sleep 900
+"$TT_FAKE" move "$wx" "$wy" sleep 400 click right sleep 600 $(flick "$wx" "$wy" 315) sleep 200 click left sleep 900 key 1 sleep 500
 echo "overlay_only=$(grep -c 'widget [0-9]* overlayOnlyWidgets true' "$log")" >>"$r"
 # ...so a right-click where it was opens the Table pie; Esc closes it.
 "$TT_FAKE" move "$wx" "$wy" sleep 400 click right sleep 600 key 1 sleep 500
@@ -170,6 +173,7 @@ check '^shortcut= ?Meta\+Space' "layout.js did not give the overlay Meta+Space"
 check '^widget_running=[1-9]' "the third-party widget did not run on the Table"
 check '^widget_pie=[0-9]+,[0-9]+:configure@(0|360),resize@45,lock@90,other-screen@135,remove@180,add-widget@225,widget-actions@270,overlay-only@315 hub Tick-Tock Test Widget$' "a right-click on the widget did not open its widget pie"
 check '^locked=1$' "Lock in place did not flip on"
+check '^open_after_flip=0$' "the widget pie closed when Lock in place was clicked"
 check '^overlay_only=1$' "Overlay only did not flip on"
 check '^pie_where_widget_was=add-widget$' "an overlay-only widget stayed on the Table"
 check '^widget_pie_in_overlay=1$' "the widget pie did not open in the overlay"

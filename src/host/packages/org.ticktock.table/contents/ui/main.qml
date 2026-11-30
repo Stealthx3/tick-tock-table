@@ -189,10 +189,8 @@ ContainmentItem {
             break;
         case "widget.configure":
         case "widget.resize":
-        case "widget.lock":
         case "widget.remove":
         case "widget.action":
-        case "widget.overlay-only":
             root.widgetAction(type, args);
             break;
         case "table.new":
@@ -223,12 +221,6 @@ ContainmentItem {
         case "widget.resize":
             // Plasma's own corner handles; a press anywhere else ends it.
             container.editMode = true;
-            break;
-        case "widget.lock":
-            root.setListed("lockedWidgets", args.widget, args.on === "true");
-            break;
-        case "widget.overlay-only":
-            root.setListed("overlayOnlyWidgets", args.widget, args.on === "true");
             break;
         case "widget.remove":
             applet.internalAction("remove").trigger();
@@ -537,6 +529,20 @@ ContainmentItem {
             // After the pie's surface is gone, so a surface the action opens
             // (the overlay) gets the keyboard focus.
             Qt.callLater(root.runAction, path, type, args);
+        }
+        // Lock in place and Overlay only are switches (menu format 2): the pie
+        // reports the new state and, on a click, stays open (rule 2.26).
+        function onToggled(path, checked, binding, type, args) {
+            switch (type) {
+            case "widget.lock":
+                root.setListed("lockedWidgets", args.widget, checked);
+                break;
+            case "widget.overlay-only":
+                root.setListed("overlayOnlyWidgets", args.widget, checked);
+                break;
+            default:
+                console.warn("tick-tock-table: no host switch for", type);
+            }
         }
         function onClosed(reason) {
             console.info("tick-tock-table: pie closed, reason", reason);

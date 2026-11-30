@@ -3,7 +3,7 @@
 //
 // The Table pie (artbook rule 5.5, atlas p. 73): the context pie of the empty
 // Table, as a menu in the menu model of tick-tock-pie-engine
-// (docs/menu-model.md there, format version 1). C++ standard library only.
+// (docs/menu-model.md there, format version 2). C++ standard library only.
 //
 // Eight slices, clockwise from the top: Add widget, Widgets, Paste, New,
 // Screens, Desktops, Settings and Wallpaper. Paste keeps its anchored slot on
@@ -41,11 +41,11 @@ inline constexpr const char *Wallpaper = "table.wallpaper"; ///< args.do: next, 
 // The widget pie (rule 2.39). args.widget: the widget's id on its Table.
 inline constexpr const char *ConfigureWidget = "widget.configure";
 inline constexpr const char *ResizeWidget = "widget.resize";
-inline constexpr const char *LockWidget = "widget.lock"; ///< args.on: "true" or "false", the state to set.
+inline constexpr const char *LockWidget = "widget.lock"; ///< A flip slice: the host reads the new state from the pie's toggle.
 inline constexpr const char *WidgetToOtherScreen = "widget.other-screen";
 inline constexpr const char *RemoveWidget = "widget.remove";
 inline constexpr const char *WidgetAction = "widget.action"; ///< args.action: the widget's own action, by index.
-inline constexpr const char *OverlayOnly = "widget.overlay-only"; ///< args.on: "true" or "false", the state to set.
+inline constexpr const char *OverlayOnly = "widget.overlay-only"; ///< A flip slice, like LockWidget.
 }
 
 struct VirtualDesktop {
@@ -78,6 +78,8 @@ struct Slice {
     std::string icon;
     std::string description;
     bool enabled = true;
+    bool flip = false; ///< A flip slice: a switch (menu format 2, control type "flip").
+    bool checked = false; ///< A flip slice's switch is on.
     std::string actionType;
     std::map<std::string, std::string> actionArgs;
     std::vector<Slice> items;
@@ -110,7 +112,7 @@ Slice widgetPie(const WidgetState &state);
 /// The Table pie for this state. The root is the hub.
 Slice tablePie(const TableState &state);
 
-/// The same menu as a menu document (org.ticktock.menu, version 1), UTF-8 JSON.
+/// The same menu as a menu document (org.ticktock.menu, version 2), UTF-8 JSON.
 std::string toMenuDocument(const Slice &root);
 
 /// Shorthand: toMenuDocument(tablePie(state)).

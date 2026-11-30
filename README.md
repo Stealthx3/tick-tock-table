@@ -21,7 +21,7 @@ Visibility: public on GitHub (decided 29 Nov 2026) until the project owner says 
 
 | Layer | Where | What |
 |---|---|---|
-| Core | `src/core/tablepie.h` | The widget pie (rule 2.39), and the Table pie (rule 5.5) as a menu in tick-tock-pie-engine's menu model (format 1): eight slices, the Wallpaper, Screens, New and Desktops submenus, the hub naming the virtual desktop and the screen, and dimming that keeps every slot. |
+| Core | `src/core/tablepie.h` | The widget pie (rule 2.39), and the Table pie (rule 5.5) as a menu in tick-tock-pie-engine's menu model (format 2): eight slices, the Wallpaper, Screens, New and Desktops submenus, the hub naming the virtual desktop and the screen, and dimming that keeps every slot. |
 | Renderer | `src/renderer` (QML `org.ticktock.table`) | `TablePieMenu.document(state)`: the menu document for `PieController.summonJson`. |
 | Host | `src/host/packages/org.ticktock.table` | The Table: the desktop containment of every screen, pure QML on Plasma's AppletsLayout, so any Plasma widget runs unchanged. Bare wallpaper and widgets that do not take the input themselves are a `PieInputArea` (tick-tock-input), so each input's context trigger opens the Table pie, or the widget pie on a widget; the pie is drawn on a layer-shell overlay surface by the engine's `PieView`. |
 | Host | `src/host/packages/org.ticktock.table.overlay` | The widget overlay: a second containment held by each Table, shown on a layer-shell surface over dimmed windows; it lifts the Table's widgets to the front. Summoned by the Widgets slice and Meta+Space. |
