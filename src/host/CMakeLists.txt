@@ -20,12 +20,12 @@ install(FILES ticktock_table_host.h DESTINATION "${KDE_INSTALL_INCLUDEDIR}/TickT
 # The Table card's drops on KIO.
 find_package(Qt6 ${QT_MIN_VERSION} REQUIRED COMPONENTS Qml Gui)
 find_package(KF6Screen 6 QUIET)
-find_package(KF6 ${KF_MIN_VERSION} REQUIRED COMPONENTS KIO GuiAddons)
+find_package(KF6 ${KF_MIN_VERSION} REQUIRED COMPONENTS KIO GuiAddons Package)
 ecm_add_qml_module(TickTockTableHostQml URI "org.ticktock.table.host" VERSION 0.1 GENERATE_PLUGIN_SOURCE)
 target_include_directories(TickTockTableHostQml PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/qml")
 target_sources(TickTockTableHostQml PRIVATE qml/screenlayout.cpp qml/screenlayout.h qml/tablescreens.cpp qml/tablescreens.h
-    qml/tablecard.cpp qml/tablecard.h)
-target_link_libraries(TickTockTableHostQml PRIVATE Qt6::Qml Qt6::Gui Plasma::Plasma KF6::KIOWidgets KF6::GuiAddons TickTock::TableCore)
+    qml/tablecard.cpp qml/tablecard.h qml/tablepackages.cpp qml/tablepackages.h)
+target_link_libraries(TickTockTableHostQml PRIVATE Qt6::Qml Qt6::Gui Plasma::Plasma KF6::KIOWidgets KF6::GuiAddons KF6::Package TickTock::TableCore)
 if(KF6Screen_FOUND)
     target_link_libraries(TickTockTableHostQml PRIVATE KF6::Screen)
     target_compile_definitions(TickTockTableHostQml PRIVATE TICKTOCK_WITH_KSCREEN)
@@ -44,6 +44,8 @@ set(TICKTOCK_TABLE_PACKAGES org.ticktock.table org.ticktock.table.overlay)
 foreach(_pkg IN LISTS TICKTOCK_TABLE_PACKAGES)
     kpackage_install_package(packages/${_pkg} ${_pkg} plasmoids plasma)
 endforeach()
+# The clock-dial wallpaper (rule 5.4), a wallpaper package.
+kpackage_install_package(packages/org.ticktock.table.dial org.ticktock.table.dial wallpapers plasma)
 
 # A copy in the build tree (<build>/share/plasma/plasmoids), so the nested
 # session and the tests find the packages without installing them:
@@ -57,6 +59,10 @@ foreach(_pkg IN LISTS TICKTOCK_TABLE_PACKAGES)
         COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/packages/${_pkg}"
             "${TICKTOCK_TABLE_STAGE_DIR}/plasma/plasmoids/${_pkg}")
 endforeach()
+list(APPEND _stage_commands
+    COMMAND ${CMAKE_COMMAND} -E rm -rf "${TICKTOCK_TABLE_STAGE_DIR}/plasma/wallpapers/org.ticktock.table.dial"
+    COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/packages/org.ticktock.table.dial"
+        "${TICKTOCK_TABLE_STAGE_DIR}/plasma/wallpapers/org.ticktock.table.dial")
 add_custom_target(ticktock_table_stage_packages ALL ${_stage_commands}
     COMMENT "Staging the Table packages in ${TICKTOCK_TABLE_STAGE_DIR}")
 

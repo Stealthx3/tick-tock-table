@@ -89,8 +89,7 @@ ContainmentItem {
             canArrangeScreens: true,
             canCreateDesktop: true,
             slideshow: Plasmoid.wallpaperPlugin === "org.kde.slideshow",
-            // PLACEHOLDER: the clock-dial wallpaper (rule 5.4) is not built yet.
-            dialAvailable: false,
+            dialAvailable: root.dialInstalled,
         };
     }
 
@@ -302,8 +301,32 @@ ContainmentItem {
         console.info("tick-tock-table: widget", id, key, on);
     }
 
+    // ---- the clock-dial wallpaper (rule 5.4) ---------------------------------
+
+    readonly property string dialPlugin: "org.ticktock.table.dial"
+    readonly property bool dialInstalled: Host.TablePackages.installed("Plasma/Wallpaper", root.dialPlugin)
+
+    /// The dial is the Table's default wallpaper (shell settings list). Plasma
+    /// starts every new desktop on its image wallpaper, so the Table switches
+    /// to the dial once, the first time it starts there; a wallpaper chosen
+    /// later is left alone.
+    function defaultToDial() {
+        if (Plasmoid.configuration.dialDefaulted) {
+            return;
+        }
+        if (Plasmoid.wallpaperPlugin === "org.kde.image" && root.dialInstalled) {
+            Plasmoid.wallpaperPlugin = root.dialPlugin;
+            console.info("tick-tock-table: the clock-dial wallpaper is the default");
+        }
+        Plasmoid.configuration.dialDefaulted = true;
+        Plasmoid.configuration.writeConfig();
+    }
+
     function wallpaperAction(what) {
         switch (what) {
+        case "dial":
+            Plasmoid.wallpaperPlugin = root.dialPlugin;
+            break;
         case "choose":
             Plasmoid.internalAction("configure").trigger();
             break;
@@ -379,7 +402,13 @@ ContainmentItem {
             root.wallpaperConfig.writeConfig();
             root.applyingWallpaper = false;
         }
-        console.info("tick-tock-table: wallpaper for desktop", root.currentDesktopId, "shows", image);
+        // What the wallpaper now shows, read back from its own settings.
+        // NOTE: after a wallpaper set by script (plasma-apply-wallpaperimage,
+        // as Gwenview's "Set as wallpaper" does), the image wallpaper's saved
+        // Image can lag behind what it shows. The Table puts each desktop's
+        // image back whenever the wallpaper loads, which should cover a
+        // restart (not tested end to end; docs/status.md).
+        console.info("tick-tock-table: wallpaper for desktop", root.currentDesktopId, "shows", String(root.wallpaperConfig.Image));
     }
     onCurrentDesktopIdChanged: root.showDesktopWallpaper()
     onWallpaperPerDesktopChanged: root.recordDesktopWallpaper()
@@ -757,6 +786,7 @@ ContainmentItem {
     }
 
     Component.onCompleted: {
+        root.defaultToDial();
         console.info("tick-tock-table: the Table is ready on", root.screenName);
     }
 }

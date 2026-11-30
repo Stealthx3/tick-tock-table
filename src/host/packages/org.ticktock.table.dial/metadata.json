@@ -1,0 +1,18 @@
+{
+    "KPackageStructure": "Plasma/Wallpaper",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Tick-Tock contributors"
+            }
+        ],
+        "Description": "The Tick-Tock clock-dial wallpaper: a quiet gradient with one oversized dial whose amber hand follows the hour",
+        "Icon": "preferences-desktop-wallpaper",
+        "Id": "org.ticktock.table.dial",
+        "License": "GPL-2.0+",
+        "Name": "Tick-Tock Clock Dial",
+        "Version": "0.1.0",
+        "Website": "https://github.com/Stealthx3/tick-tock-table"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

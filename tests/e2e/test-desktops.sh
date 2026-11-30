@@ -87,8 +87,8 @@ kwin_count() {
     dbus-send --session --print-reply=literal --dest=org.kde.KWin /VirtualDesktopManager org.freedesktop.DBus.Properties.Get \
         string:org.kde.KWin.VirtualDesktopManager string:count 2>/dev/null | awk '{ print $NF }'
 }
-image() { # the Table's wallpaper image, as the wallpaper's settings hold it
-    script 'var d = desktops()[0]; d.currentConfigGroup = ["Wallpaper", "org.kde.image", "General"]; print(d.readConfig("Image"))'
+shows() { # the image the wallpaper shows, as the Table logs it on a desktop switch
+    grep 'wallpaper for desktop .* shows' "$log" | tail -n 1 | sed 's/.*\///'
 }
 set_image() { # as plasma-apply-wallpaperimage sets one
     script "var d = desktops()[0]; d.wallpaperPlugin = 'org.kde.image'; d.currentConfigGroup = ['Wallpaper', 'org.kde.image', 'General']; d.writeConfig('Image', '$1')" >/dev/null
@@ -141,9 +141,9 @@ echo "recorded=$(grep 'wallpaper of desktop' "$log" | sed 's/.*is .*\///' | tr '
 
 # Back to the first desktop: its image comes back; then the second's.
 ring 1
-echo "image_desktop1=$(image | sed 's/.*\///')" >>"$r"
+echo "image_desktop1=$(shows)" >>"$r"
 ring 2
-echo "image_desktop2=$(image | sed 's/.*\///')" >>"$r"
+echo "image_desktop2=$(shows)" >>"$r"
 echo "config=$(script 'var d = desktops()[0]; d.currentConfigGroup = ["General"]; print(d.readConfig("desktopWallpapers"))' | tr -c 'a-z0-9 ' ' ' | grep -o 'png' | wc -l)" >>"$r"
 
 kill $pid 2>/dev/null
