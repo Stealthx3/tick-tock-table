@@ -160,13 +160,17 @@ echo "pie_where_widget_was=$(grep 'pie open at' "$log" | tail -n 1 | sed 's/.*pi
 
 # One stroke on bare wallpaper (away from the widget, which Plasma places in
 # the middle; rule 1.10): the right button pressed opens the Table pie at the
-# pointer, dragged out to Widgets (1:30) and let go there, it chooses it;
-# Widgets opens the overlay, which lifts the widget (overlay-only ones too).
+# pointer; dragged out through Widgets (12 o'clock), past the rim and the
+# commit distance (150 + 60 px), the stroke opens the Widgets category where
+# it is (320,340), and on along Manage widgets (120°), let go there, it
+# chooses it. Manage widgets opens the overlay, which lifts the widget
+# (overlay-only ones too).
 held_before=$(grep -c 'Table pie opened held' "$log")
-"$TT_FAKE" move 320 600 sleep 400 down right sleep 600 $(flick 320 600 45) sleep 200 up right sleep 1200
-echo "stroke=$(( $(grep -c 'Table pie opened held' "$log") - held_before )) $(grep -c 'chose widgets table.overlay.toggle' "$log")" >>"$r"
+"$TT_FAKE" move 320 600 sleep 400 down right sleep 600 $(flick 320 600 0) sleep 200 $(flick 320 340 120) sleep 200 up right sleep 1200
+echo "stroke=$(( $(grep -c 'Table pie opened held' "$log") - held_before )) $(grep -c 'chose widgets/manage table.overlay.toggle' "$log")" >>"$r"
 echo "pie=$(grep 'Table pie open at' "$log" | tail -n 1 | sed 's/.*open at //')" >>"$r"
-echo "chosen=$(grep -c 'chose widgets table.overlay.toggle' "$log")" >>"$r"
+echo "category=$(grep 'submenu Widgets open at' "$log" | tail -n 1 | sed 's/.*open at //')" >>"$r"
+echo "chosen=$(grep -c 'chose widgets/manage table.overlay.toggle' "$log")" >>"$r"
 echo "overlay_shown=$(grep 'widget overlay shown' "$log" | tail -n 1 | sed 's/.*shown//')" >>"$r"
 echo "blur=$(grep -c 'overlay blur behind requested' "$log") $(grep 'overlay blur behind requested' "$log" | tail -n 1 | sed 's/.*KWin blur //')" >>"$r"
 # In the overlay the widget has its pie too; Esc closes the pie, then Esc
@@ -177,8 +181,10 @@ echo "widget_pie_in_overlay=$(( $(grep -c 'widget pie open at' "$log") - before 
 "$TT_FAKE" sleep 300 key 1 sleep 800
 echo "overlay_hidden_esc=$(grep -c 'widget overlay hidden' "$log")" >>"$r"
 
-# Again, and this time a click on empty space puts everything back (rule 5.2).
-"$TT_FAKE" move 320 600 sleep 400 click right sleep 600 $(flick 320 600 45) sleep 200 click left sleep 1200
+# Again, as clicks (Widgets, then Manage widgets), and this time a click on
+# empty space puts everything back (rule 5.2).
+"$TT_FAKE" move 320 600 sleep 400 click right sleep 600 $(flick 320 600 0) sleep 200 click left sleep 900 \
+    $(flick 320 340 120) sleep 200 click left sleep 1200
 echo "overlay_shown_again=$(grep -c 'widget overlay shown' "$log")" >>"$r"
 "$TT_FAKE" move 1100 120 sleep 300 click left sleep 800
 echo "overlay_hidden_click=$(grep -c 'widget overlay hidden' "$log")" >>"$r"
@@ -199,6 +205,30 @@ echo "remove_click=$(script 'print(desktops()[0].widgets("org.ticktock.test.stor
     up left sleep 1500
 echo "remove_pull=$(script 'print(desktops()[0].widgets("org.ticktock.test.storewidget").length)')" >>"$r"
 echo "remove_chosen=$(grep -c 'chose remove widget.remove' "$log")" >>"$r"
+
+# The Table pie's Widgets ▸ Remove ▸ lists the Table's widgets (maintainer
+# decision, 2026-11-30); each is pulled past the rim, as on the widget pie.
+# A widget added by script, then removed from the Table pie: Widgets (a
+# click), Remove (a click), then its slice pulled out to the notch.
+script 'desktops()[0].addWidget("org.ticktock.test.storewidget")' >/dev/null
+sleep 2
+echo "added=$(script 'print(desktops()[0].widgets("org.ticktock.test.storewidget").length)')" >>"$r"
+along() { # X Y ANGLE DISTANCE: the point DISTANCE out from (X, Y) along ANGLE
+    awk -v x="$1" -v y="$2" -v a="$3" -v d="$4" 'BEGIN { r = a * 3.14159265 / 180; printf "%d %d", x + d * sin(r), y - d * cos(r) }'
+}
+"$TT_FAKE" move 640 600 sleep 400 click right sleep 600 $(flick 640 600 0) sleep 200 click left sleep 900
+sub=$(grep 'submenu Widgets open at' "$log" | tail -n 1 | sed 's/.*open at //')
+at=${sub%%:*}; sx=${at%,*}; sy=${at#*,}
+a=$(echo "${sub#*:}" | tr ',' '\n' | sed -n 's/^remove@//p')
+"$TT_FAKE" move "$sx" "$sy" sleep 200 $(flick "$sx" "$sy" "${a:-240}") sleep 200 click left sleep 900
+sub=$(grep 'submenu Remove open at' "$log" | tail -n 1 | sed 's/.*open at //')
+echo "remove_menu=$(echo "${sub#*:}" | sed 's/@[0-9]*//g; s/widget:[0-9]*/widget/g')" >>"$r"
+at=${sub%%:*}; sx=${at%,*}; sy=${at#*,}
+a=$(echo "${sub#*:}" | tr ',' '\n' | head -n 1 | sed 's/.*@//')
+"$TT_FAKE" move $(along "$sx" "$sy" "${a:-0}" 100) sleep 200 down left sleep 150 \
+    move $(along "$sx" "$sy" "${a:-0}" 140) sleep 60 move $(along "$sx" "$sy" "${a:-0}" 180) sleep 60 \
+    move $(along "$sx" "$sy" "${a:-0}" 220) sleep 60 move $(along "$sx" "$sy" "${a:-0}" 245) sleep 400 up left sleep 1500
+echo "table_remove=$(script 'print(desktops()[0].widgets("org.ticktock.test.storewidget").length)') $(grep -c 'removing widget' "$log")" >>"$r"
 
 kill $pid 2>/dev/null
 wait $pid 2>/dev/null
@@ -230,12 +260,13 @@ check '^widget_pie=[0-9]+,[0-9]+:configure@(0|360),resize@45,lock@90,other-scree
 check '^locked=1$' "Lock in place did not flip on"
 check '^open_after_flip=0$' "the widget pie closed when Lock in place was clicked"
 check '^overlay_only=1$' "Overlay only did not flip on"
-check '^pie_where_widget_was=add-widget$' "an overlay-only widget stayed on the Table"
+check '^pie_where_widget_was=widgets$' "an overlay-only widget stayed on the Table"
 check '^widget_pie_in_overlay=1$' "the widget pie did not open in the overlay"
 check '^config=.*locked= ?[0-9]+.*overlayOnly= ?[0-9]+' "the flips were not saved in the Table's settings"
-check '^pie=320,600:add-widget@(0|360),widgets@45,paste@90,new@135,screens@180,desktops@225,settings@270,wallpaper@315 hub The Table$' "the Table pie did not open at the pointer with its eight slices in order"
-check '^stroke=1 1$' "one stroke (right press, drag to Widgets, release) did not choose Widgets"
-check '^chosen=1$' "the stroke to Widgets did not choose it"
+check '^pie=320,600:widgets@(0|360),open@45,paste@90,new@135,screens@180,desktops@225,settings@270,wallpaper@315 hub The Table$' "the Table pie did not open at the pointer with its eight slices in order"
+check '^stroke=1 1$' "one stroke (right press, through Widgets to Manage widgets, release) did not choose Manage widgets"
+check '^category=[0-9]+,[0-9]+:add-widget@(0|360),manage@120,remove@240$' "the Widgets category did not open with Add widget… in line, Manage widgets and Remove (nothing facing back)"
+check '^chosen=1$' "the stroke to Manage widgets did not choose it"
 check '^overlay_shown=.*lifting 1 widget' "the overlay did not open with the widget lifted into it"
 check '^blur=[1-9][0-9]* (available|not available)$' "the overlay did not ask KWin to blur the windows behind it"
 check '^overlay_hidden_esc=1$' "Esc did not close the overlay"
@@ -245,6 +276,9 @@ check '^widget_after= ?1' "the widget did not survive the overlay"
 check '^remove_click= ?1 widget$' "a click on Remove removed the widget, or no widget pie opened (it must be pulled past the rim)"
 check '^remove_pull= ?0' "pulling Remove past the rim did not remove the widget"
 check '^remove_chosen=1$' "Remove did not run exactly once"
+check '^added= ?1$' "the second test widget was not added"
+check '^remove_menu=widget$' "Widgets ▸ Remove did not list the Table's one widget"
+check '^table_remove= ?0 1$' "Widgets ▸ Remove did not remove the widget pulled past the rim"
 if [ "$ok" = 1 ]; then
     echo "ok: the empty Table loaded, the Table pie opened on right-click and chose Widgets, the overlay lifted a third-party widget"
     exit 0

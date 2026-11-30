@@ -19,14 +19,23 @@ TestCase {
             currentDesktop: "b",
             overlayAvailable: true,
             canCreateDesktop: true,
+            widgets: [{ id: "12", name: "Clock" }],
         }));
         compare(doc.format, "org.ticktock.menu");
         compare(doc.version, 2);
         compare(doc.menu.label, "The Table");
         compare(doc.menu.description, "Play · Screen 2");
-        compare(doc.menu.items.map(i => i.id), ["add-widget", "widgets", "paste", "new", "screens", "desktops", "settings", "wallpaper"]);
-        compare(doc.menu.items[1].action.type, "table.overlay.toggle");
-        compare(doc.menu.items[1].enabled, undefined); // enabled by default
+        compare(doc.menu.items.map(i => i.id), ["widgets", "open", "paste", "new", "screens", "desktops", "settings", "wallpaper"]);
+        // Widgets: Add widget…, Manage widgets (the overlay), Remove ▸.
+        const widgets = doc.menu.items[0].items;
+        compare(widgets.map(i => i.id), ["add-widget", "manage", "remove"]);
+        compare(widgets[1].action.type, "table.overlay.toggle");
+        compare(widgets[1].enabled, undefined); // enabled by default
+        compare(widgets[2].items.map(i => i.id), ["widget:12"]);
+        compare(widgets[2].items[0].action.type, "table.widget.remove");
+        compare(widgets[2].items[0].action.args.widget, "12");
+        compare(widgets[2].items[0].control.type, "pull");
+        compare(doc.menu.items[1].enabled, false); // the freed slot, a placeholder
         compare(doc.menu.items[2].enabled, false); // nothing to paste: dimmed in place
         const desktops = doc.menu.items[5].items;
         compare(desktops.map(i => i.label), ["Work", "Play", "New"]);
@@ -37,7 +46,7 @@ TestCase {
         const doc = JSON.parse(TablePieMenu.document({}));
         compare(doc.menu.items.length, 8);
         compare(doc.menu.items[5].items.map(i => i.id), ["new-desktop"]);
-        compare(doc.menu.items[1].enabled, false); // no overlay yet
+        compare(doc.menu.items[0].items[1].enabled, false); // no overlay yet
     }
 
     function test_widgetDocument() {

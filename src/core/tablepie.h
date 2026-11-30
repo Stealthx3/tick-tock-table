@@ -5,8 +5,11 @@
 // Table, as a menu in the menu model of tick-tock-pie-engine
 // (docs/menu-model.md there, format version 2). C++ standard library only.
 //
-// Eight slices, clockwise from the top: Add widget, Widgets, Paste, New,
-// Screens, Desktops, Settings and Wallpaper. Paste keeps its anchored slot on
+// Eight slices, clockwise from the top: Widgets, (open), Paste, New, Screens,
+// Desktops, Settings and Wallpaper (rule 5.5, with the maintainer's decision
+// of 2026-11-30: Add widget and Widgets became the Widgets category, which
+// opens Add widget…, Manage widgets and Remove; the freed 1:30 slot is a
+// dimmed placeholder until it is decided). Paste keeps its anchored slot on
 // the right (3 o'clock, rule 2.31). Wallpaper opens Next, Choose…, Dial and
 // Slideshow; Screens opens Mirror, Extend, Arrange and Only this; Desktops
 // opens every virtual desktop plus New (rules 5.5, 5.8, 5.9). The hub names
@@ -29,7 +32,9 @@ namespace ticktock::table
 namespace actions
 {
 inline constexpr const char *AddWidget = "table.add-widget"; ///< Opens the widget picker.
-inline constexpr const char *ToggleOverlay = "table.overlay.toggle"; ///< Opens or closes the widget overlay.
+inline constexpr const char *ToggleOverlay = "table.overlay.toggle"; ///< Opens or closes the widget overlay (Widgets ▸ Manage widgets).
+inline constexpr const char *RemoveTableWidget = "table.widget.remove"; ///< Widgets ▸ Remove ▸ a widget; args.widget: its id. A pull slice (rule 2.14).
+inline constexpr const char *None = "table.none"; ///< A placeholder slot: always dimmed, never runs.
 inline constexpr const char *Paste = "table.paste"; ///< Pastes onto the Table.
 inline constexpr const char *New = "table.new"; ///< args.kind: folder or file.
 inline constexpr const char *Screens = "table.screens"; ///< args.mode: mirror, extend, arrange or only-this.
@@ -54,6 +59,12 @@ struct VirtualDesktop {
 };
 
 /// What the host knows and can do when the pie opens.
+/// A widget on this Table, for Widgets ▸ Remove.
+struct TableWidget {
+    std::string id; ///< The applet's id on this Table.
+    std::string name; ///< Its title.
+};
+
 struct TableState {
     std::string screenName; ///< The screen the pie opens on, by its number: "Screen 1" (rule 5.5, artbook ed. 5.12).
     int screenCount = 1; ///< How many screens there are: the hub names the screen only when there is more than one.
@@ -61,6 +72,7 @@ struct TableState {
     std::string currentDesktop; ///< Id of the current virtual desktop.
 
     bool widgetsLocked = false; ///< Widgets cannot be added or removed.
+    std::vector<TableWidget> widgets; ///< The widgets on this Table, in its order.
     bool overlayAvailable = false; ///< The widget overlay containment exists on this screen.
     bool canPaste = false; ///< Something on the clipboard can land on the Table.
     bool canCreateFiles = false; ///< New folder and New file (they land in the Table card, rule 5.6).

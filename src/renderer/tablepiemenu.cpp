@@ -36,6 +36,11 @@ QString TablePieMenu::document(const QVariantMap &state) const
         return state.value(QString::fromLatin1(key)).toBool();
     };
     st.widgetsLocked = flag("widgetsLocked");
+    const QVariantList widgets = state.value(u"widgets"_s).toList();
+    for (const QVariant &w : widgets) {
+        const QVariantMap m = w.toMap();
+        st.widgets.push_back({m.value(u"id"_s).toString().toStdString(), m.value(u"name"_s).toString().toStdString()});
+    }
     st.overlayAvailable = flag("overlayAvailable");
     st.canPaste = flag("canPaste");
     st.canCreateFiles = flag("canCreateFiles");

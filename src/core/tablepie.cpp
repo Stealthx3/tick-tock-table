@@ -3,6 +3,7 @@
 
 #include "tablepie.h"
 
+#include <algorithm>
 #include <cctype>
 #include <cstdio>
 #include <utility>
@@ -192,9 +193,36 @@ Slice tablePie(const TableState &state)
                                   leaf("slideshow", "Slideshow", actions::Wallpaper, {{"do", "slideshow"}}),
                               });
 
+    // Widgets, a category (maintainer decision, 2026-11-30): Add widget…,
+    // the default, sits in line with the category (0°), so a straight stroke
+    // through Widgets reaches it; Manage widgets (the overlay) and Remove ▸
+    // at 120° and 240°, so nothing sits in the slot facing back (180°).
+    // PLACEHOLDER layout until the artbook draws it.
+    std::vector<Slice> removeItems;
+    for (const auto &w : state.widgets) {
+        Slice s = leaf("widget:" + w.id, w.name.empty() ? "Widget" : w.name, actions::RemoveTableWidget, {{"widget", w.id}}, unlocked);
+        s.pull = true; // removed only when pulled past the rim, as on the widget pie (rule 2.14)
+        removeItems.push_back(std::move(s));
+    }
+    Slice remove = removeItems.empty() ? leaf("remove", "Remove", actions::RemoveTableWidget, {}, false) : submenu("remove", "Remove", std::move(removeItems));
+    Slice widgets = submenu("widgets",
+                            "Widgets",
+                            {
+                                leaf("add-widget", "Add widget…", actions::AddWidget, {}, unlocked),
+                                leaf("manage", "Manage widgets", actions::ToggleOverlay, {}, state.overlayAvailable),
+                                std::move(remove),
+                            });
+    // Dimmed as a whole when nothing inside can run (rules 2.28, 2.30).
+    widgets.enabled = std::any_of(widgets.items.begin(), widgets.items.end(), [](const Slice &i) {
+        return i.enabled;
+    });
+
     root.items = {
-        leaf("add-widget", "Add widget", actions::AddWidget, {}, unlocked),
-        leaf("widgets", "Widgets", actions::ToggleOverlay, {}, state.overlayAvailable),
+        std::move(widgets),
+        // The slot Widgets (the overlay) had, freed by the Widgets category
+        // (maintainer decision, 2026-11-30). PLACEHOLDER until the maintainer
+        // or the artbook fills it (docs/status.md, open points).
+        leaf("open", "(open)", actions::None, {}, false),
         leaf("paste", "Paste", actions::Paste, {}, state.canPaste && unlocked),
         std::move(newMenu),
         std::move(screens),
@@ -206,8 +234,8 @@ Slice tablePie(const TableState &state)
     // PLACEHOLDER icons (freedesktop names from Breeze): the default icon set
     // is tick-tock-themes' (artbook section 1.2). Submenu items use their
     // labels (rule 1.14) until it exists.
-    const char *icons[] = {"list-add",
-                           "view-grid",
+    const char *icons[] = {"view-grid",
+                           "",
                            "edit-paste",
                            "document-new",
                            "video-display",
