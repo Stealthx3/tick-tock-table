@@ -12,9 +12,20 @@
 
 Still to check on the Linux machine (checklist below): Meta+Space with IBus and with Fcitx 5 selected as the virtual keyboard in System Settings, and with `grp:win_space_toggle` set, to see whether KWin's global shortcut or the input method wins.
 
-## Paste, New folder and New file (rules 5.5, 5.6): in review
+## The clock-dial wallpaper (rule 5.4): in review
 
-Branch `m5-card-paste-new`. The Table pie's Paste and New's Folder and File land in the Table card's folder (~/Desktop), adding the card at the pie first if it is not there yet.
+Branch `m5-clock-dial`. The Table's default wallpaper keeps time: a quiet gradient with one oversized clock dial whose faint amber hand follows the hour; the tint warms by day and cools at night.
+
+- **Core** (`src/core/clockdial.h`): the hour hand's angle on a twelve-hour dial and the day tint (coolest at 1:00, warmest at 13:00, along a smooth curve), unit tested (`tick-tock-table.core.clockdial`). Renderer: the QML singleton `ClockDial` (`handAngle`, `tint`), tested in `renderer.qml`.
+- **The wallpaper** (`src/host/packages/org.ticktock.table.dial`, a Plasma wallpaper package): the gradient, a dial wider than the screen is tall with twelve marks, and the hand; it redraws on the minute, aligned to the wall clock. Any image, slideshow or other wallpaper plugin can replace it (rule 5.4).
+- **The default** (shell settings list: Wallpaper, default Dial): Plasma starts every new desktop on its image wallpaper, so the Table switches itself to the dial once, the first time it starts there (`dialDefaulted`). A wallpaper chosen later is kept, a restart included. No shell change needed. The Wallpaper ring's Dial slice switches to the dial and is dimmed when the package is not installed.
+- **End to end** (`tick-tock-table.e2e.dial`): the first start is on the dial, set once; the hand's angle matches the time it logs; after another wallpaper, Wallpaper ▸ Dial brings the dial back; a wallpaper chosen later stays after plasmashell starts again. Passes in the lab on Plasma 6.8.3 and 6.6.7 (full integration ctest 62/62 and 60/60).
+- **PLACEHOLDER look**: sizes, ring, marks and colours wait for tick-tock-themes and a measured plate (p. 107). The look was not checked by eye in this session (the tests read the dial's own log, not the screen).
+- **Found on the way** (per-desktop wallpaper, rule 5.8): after a wallpaper is set by script (as `plasma-apply-wallpaperimage` does), the image wallpaper's saved `Image` can lag behind what it shows, because its settings object holds a stale value and skips a write it thinks is unchanged. What it shows is right, and the Table puts each desktop's image back whenever the wallpaper loads, which should cover a restart (not tested end to end). The desktops test now checks the image the wallpaper shows.
+
+## Paste, New folder and New file (rules 5.5, 5.6): done, merged (#10)
+
+The Table pie's Paste and New's Folder and File land in the Table card's folder (~/Desktop), adding the card at the pie first if it is not there yet.
 
 - **Paste** is offered when the system clipboard holds something KIO can paste (read through KGuiAddons' `KSystemClipboard`, which plasmashell can see without keyboard focus), and pastes as Plasma's folder view does: files are copied, or moved when they were cut; other data becomes a new file whose name KIO asks for. Dimmed otherwise, and on a locked Table.
 - **New ▸ Folder** and **New ▸ File** make an empty "New Folder" or "New File.txt" (with a number when the name is taken), with no name dialog: the file is renamed in the card (interpretation; placeholder names, open point 22).
@@ -94,12 +105,12 @@ What each Table pie slice does now:
 | Screens | Mirror, Extend and Only this through libkscreen (#5); Arrange opens the display settings. |
 | Desktops | Every virtual desktop (switches through KWin's D-Bus) plus New (creates one). |
 | Settings | The containment's settings dialog. |
-| Wallpaper | Next (slideshow only), Choose… (the settings dialog), Slideshow; Dial dimmed until the clock-dial wallpaper exists (rule 5.4). |
+| Wallpaper | Next (slideshow only), Choose… (the settings dialog), Dial (the clock-dial wallpaper, rule 5.4), Slideshow. |
 
 ## Next
 
-- Review and merge `m5-card-paste-new`.
-- The rest of the Table's release 1 scope: the clock-dial wallpaper (5.4), the overlay's four-finger pinch and "held: every screen" (5.7).
+- Review and merge `m5-clock-dial`.
+- The rest of the Table's release 1 scope: the overlay's four-finger pinch and "held: every screen" (5.7).
 
 ## Milestone M0 (Groundwork): done
 

@@ -20,6 +20,11 @@
     <entry name="wallpaperPerDesktop" type="Bool">
       <default>false</default>
     </entry>
+    <!-- The clock-dial wallpaper (rule 5.4) is the default: set once, the
+         first time the Table starts on Plasma's default image wallpaper. -->
+    <entry name="dialDefaulted" type="Bool">
+      <default>false</default>
+    </entry>
     <!-- The Table card (rule 5.6): the id of the folder view widget that
          shows ~/Desktop, or -1 before the first file is dropped. -->
     <entry name="tableCard" type="Int">

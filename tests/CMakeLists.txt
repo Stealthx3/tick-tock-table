@@ -22,6 +22,11 @@ if(TARGET TickTock::PieEngineCore)
 endif()
 add_test(NAME tick-tock-table.core.table-pie COMMAND table_pie_test)
 
+# The clock-dial wallpaper's hand and tint (rule 5.4).
+add_executable(table_clockdial_test clockdial_test.cpp)
+target_link_libraries(table_clockdial_test PRIVATE TickTock::TableCore)
+add_test(NAME tick-tock-table.core.clockdial COMMAND table_clockdial_test)
+
 # Mirror, Extend and Only this (rule 5.9), and Other screen in the widget pie.
 add_executable(table_screens_test screens_test.cpp)
 target_link_libraries(table_screens_test PRIVATE TickTock::TableCore)
@@ -74,6 +79,18 @@ if(TICKTOCK_BUILD_HOST AND KWIN_WAYLAND_EXECUTABLE AND PLASMASHELL_EXECUTABLE
             $<TARGET_FILE:ticktock-fake-input>
             "$<TARGET_PROPERTY:TickTockInputQml,SOURCE_DIR>/../../data/desktop-release1.json")
     set_tests_properties(tick-tock-table.e2e.card PROPERTIES LABELS e2e TIMEOUT 240)
+
+    # The clock-dial wallpaper (rule 5.4).
+    add_test(NAME tick-tock-table.e2e.dial
+        COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/e2e/test-dial.sh"
+            "${CMAKE_BINARY_DIR}/bin"
+            "${TICKTOCK_TABLE_STAGE_DIR}"
+            "${_shell_package}"
+            "${TICKTOCK_TABLE_SHELL_FILES_DIR}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/e2e/test-widget"
+            $<TARGET_FILE:ticktock-fake-input>
+            "$<TARGET_PROPERTY:TickTockInputQml,SOURCE_DIR>/../../data/desktop-release1.json")
+    set_tests_properties(tick-tock-table.e2e.dial PROPERTIES LABELS e2e TIMEOUT 240)
 
     # The ring of desktops and a wallpaper per desktop (rule 5.8).
     add_test(NAME tick-tock-table.e2e.desktops
