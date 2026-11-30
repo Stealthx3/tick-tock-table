@@ -150,6 +150,7 @@ echo "pie_where_widget_was=$(grep 'pie open at' "$log" | tail -n 1 | sed 's/.*pi
 echo "pie=$(grep 'Table pie open at' "$log" | tail -n 1 | sed 's/.*open at //')" >>"$r"
 echo "chosen=$(grep -c 'chose widgets table.overlay.toggle' "$log")" >>"$r"
 echo "overlay_shown=$(grep 'widget overlay shown' "$log" | tail -n 1 | sed 's/.*shown//')" >>"$r"
+echo "blur=$(grep -c 'overlay blur behind requested' "$log") $(grep 'overlay blur behind requested' "$log" | tail -n 1 | sed 's/.*KWin blur //')" >>"$r"
 # In the overlay the widget has its pie too; Esc closes the pie, then Esc
 # puts everything back.
 before=$(grep -c 'widget pie open at' "$log")
@@ -201,6 +202,7 @@ check '^config=.*locked= ?[0-9]+.*overlayOnly= ?[0-9]+' "the flips were not save
 check '^pie=320,600:add-widget@(0|360),widgets@45,paste@90,new@135,screens@180,desktops@225,settings@270,wallpaper@315 hub The Table$' "the Table pie did not open at the pointer with its eight slices in order"
 check '^chosen=1$' "the flick and click on Widgets did not choose it"
 check '^overlay_shown=.*lifting 1 widget' "the overlay did not open with the widget lifted into it"
+check '^blur=[1-9][0-9]* (available|not available)$' "the overlay did not ask KWin to blur the windows behind it"
 check '^overlay_hidden_esc=1$' "Esc did not close the overlay"
 check '^overlay_shown_again=2$' "the overlay did not open a second time"
 check '^overlay_hidden_click=2$' "a click on empty space did not close the overlay"
