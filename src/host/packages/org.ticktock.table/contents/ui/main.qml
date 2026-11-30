@@ -116,7 +116,9 @@ ContainmentItem {
         const own = applet.contextualActions;
         for (let i = 0; i < own.length; ++i) {
             const a = own[i];
-            if (a && a.visible && !a.separator) {
+            // Separators and actions with no text are not shown (the core
+            // drops them too; open point 15).
+            if (a && a.visible && !a.separator && !a.isSeparator && String(a.text || "").replace(/&/g, "").trim() !== "") {
                 actions.push({ label: a.text, icon: a.icon.name, enabled: a.enabled, name: a.objectName, index: i });
             }
         }

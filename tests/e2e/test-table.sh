@@ -139,6 +139,7 @@ echo "own_actions=${sub#*:}" | sed 's/@[0-9]*//g' >>"$r"
 angle=$(echo "${sub#*:}" | tr ',' '\n' | sed -n 's/^action:ping@//p')
 "$TT_FAKE" move "$sx" "$sy" sleep 200 $(flick "$sx" "$sy" "${angle:-0}") sleep 200 click left sleep 900
 echo "pinged=$(grep -c 'tick-tock-test-widget: pinged' "$log")" >>"$r"
+echo "refused=$(grep -c 'pie was refused' "$log")" >>"$r"
 
 # The widget pie (rule 2.39): a right-click on the widget opens it there,
 # naming the widget; Lock in place (3 o'clock) is a switch: a click flips it
@@ -223,6 +224,7 @@ check '^widget_running=[1-9]' "the third-party widget did not run on the Table"
 check '^widget_took_left=1$' "a left click did not reach the widget"
 check '^own_actions=action:ping$' "the widget pie's Widget actions did not list the widget's own action by its key"
 check '^pinged=1$' "choosing the widget's own action did not run it"
+check '^refused=0$' "a pie was refused (the widget's separator or action with no text must be left out)"
 check '^widget_took_right=0$' "the widget kept a right-click for itself (the pie must win)"
 check '^widget_pie=[0-9]+,[0-9]+:configure@(0|360),resize@45,lock@90,other-screen@135,remove@180,add-widget@225,widget-actions@270,overlay-only@315 hub Tick-Tock Test Widget$' "a right-click on the widget did not open its widget pie"
 check '^locked=1$' "Lock in place did not flip on"

@@ -220,11 +220,25 @@ Slice tablePie(const TableState &state)
     return root;
 }
 
+bool ownActionShown(const WidgetOwnAction &action)
+{
+    for (const unsigned char c : action.label) {
+        if (!std::isspace(c)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 std::vector<std::string> ownActionKeys(const std::vector<WidgetOwnAction> &actions)
 {
     std::vector<std::string> keys;
     std::map<std::string, int> seen;
     for (const auto &a : actions) {
+        if (!ownActionShown(a)) {
+            keys.emplace_back();
+            continue;
+        }
         std::string key = a.name.empty() ? a.label : a.name;
         const int n = ++seen[key];
         if (n > 1) {
@@ -284,21 +298,25 @@ Slice widgetPie(const WidgetState &state)
 
     // Widget actions: the widget's own actions, in its order. With none, the
     // slice stays in place, dimmed (rules 2.28, 2.30).
+    // Separators and actions with no label are not shown.
     Slice own;
-    if (state.actions.empty()) {
+    std::vector<Slice> ownItems;
+    // Ids stable per applet (maintainer decision, open point 15): from the
+    // action's name or label, not its place in the list.
+    const std::vector<std::string> keys = ownActionKeys(state.actions);
+    for (std::size_t i = 0; i < state.actions.size(); ++i) {
+        const auto &a = state.actions[i];
+        if (!ownActionShown(a)) {
+            continue;
+        }
+        Slice s = leaf("action:" + slug(keys[i]), a.label, actions::WidgetAction, with({{"action", keys[i]}}), a.enabled);
+        s.icon = a.icon;
+        ownItems.push_back(std::move(s));
+    }
+    if (ownItems.empty()) {
         own = leaf("widget-actions", "Widget actions", actions::WidgetAction, w, false);
     } else {
-        std::vector<Slice> items;
-        // Ids stable per applet (maintainer decision, open point 15): from
-        // the action's name or label, not its place in the list.
-        const std::vector<std::string> keys = ownActionKeys(state.actions);
-        for (std::size_t i = 0; i < state.actions.size(); ++i) {
-            const auto &a = state.actions[i];
-            Slice s = leaf("action:" + slug(keys[i]), a.label, actions::WidgetAction, with({{"action", keys[i]}}), a.enabled);
-            s.icon = a.icon;
-            items.push_back(std::move(s));
-        }
-        own = submenu("widget-actions", "Widget actions", std::move(items));
+        own = submenu("widget-actions", "Widget actions", std::move(ownItems));
     }
 
     // Other screen (atlas p. 74: "Moves it to another screen"). INTERPRETATION:
@@ -351,14 +369,79 @@ std::string toMenuDocument(const Slice &root)
     return out;
 }
 
-std::string tablePieDocument(const TableState &state)
+namespace
 {
-    return toMenuDocument(tablePie(state));
+bool blank(const std::string &text)
+{
+    for (const unsigned char c : text) {
+        if (!std::isspace(c)) {
+            return false;
+        }
+    }
+    return true;
 }
 
-std::string widgetPieDocument(const WidgetState &state)
+void sanitizeItems(Slice &parent, const std::string &path, std::vector<std::string> &changes)
 {
-    return toMenuDocument(widgetPie(state));
+    std::vector<Slice> kept;
+    std::map<std::string, int> ids;
+    for (Slice &item : parent.items) {
+        const std::string where = path + "/" + item.id;
+        if (blank(item.label)) {
+            changes.push_back("dropped " + where + ": no label");
+            continue;
+        }
+        if (const int n = ++ids[item.id]; n > 1) {
+            std::string id;
+            int k = n;
+            do {
+                id = item.id + "-" + std::to_string(k++);
+            } while (ids.count(id));
+            ids[id] = 1;
+            changes.push_back("renamed " + where + " to " + id + ": the id was taken");
+            item.id = id;
+        }
+        if (!item.items.empty()) {
+            sanitizeItems(item, path + "/" + item.id, changes);
+            if (item.items.empty()) {
+                // Kept in its place, dimmed (rules 2.28, 2.30).
+                item.enabled = false;
+                if (item.actionType.empty()) {
+                    item.actionType = "table.none";
+                }
+                changes.push_back("dimmed " + path + "/" + item.id + ": no items left");
+            }
+        }
+        kept.push_back(std::move(item));
+    }
+    parent.items = std::move(kept);
+}
+
+std::string sanitizedDocument(Slice root, std::vector<std::string> *changes)
+{
+    std::vector<std::string> made = sanitizeMenu(root);
+    if (changes) {
+        *changes = std::move(made);
+    }
+    return toMenuDocument(root);
+}
+} // namespace
+
+std::vector<std::string> sanitizeMenu(Slice &root)
+{
+    std::vector<std::string> changes;
+    sanitizeItems(root, root.id, changes);
+    return changes;
+}
+
+std::string tablePieDocument(const TableState &state, std::vector<std::string> *changes)
+{
+    return sanitizedDocument(tablePie(state), changes);
+}
+
+std::string widgetPieDocument(const WidgetState &state, std::vector<std::string> *changes)
+{
+    return sanitizedDocument(widgetPie(state), changes);
 }
 
 } // namespace ticktock::table

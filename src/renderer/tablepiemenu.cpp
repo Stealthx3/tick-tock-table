@@ -5,8 +5,20 @@
 
 #include <tablepie.h>
 
+#include <QDebug>
 #include <QStringList>
 #include <QVariantList>
+
+namespace
+{
+/// What the core changed so the engine takes the menu (sanitizeMenu).
+void logChanges(const std::vector<std::string> &changes)
+{
+    for (const std::string &c : changes) {
+        qWarning().noquote() << "tick-tock-table: pie menu:" << QString::fromStdString(c);
+    }
+}
+}
 
 QString TablePieMenu::document(const QVariantMap &state) const
 {
@@ -33,7 +45,10 @@ QString TablePieMenu::document(const QVariantMap &state) const
     st.slideshow = flag("slideshow");
     st.dialAvailable = flag("dialAvailable");
     st.screenMode = state.value(u"screenMode"_s).toString().toStdString();
-    return QString::fromStdString(ticktock::table::tablePieDocument(st));
+    std::vector<std::string> changes;
+    const std::string json = ticktock::table::tablePieDocument(st, &changes);
+    logChanges(changes);
+    return QString::fromStdString(json);
 }
 
 
@@ -81,7 +96,10 @@ QString TablePieMenu::widgetDocument(const QVariantMap &state) const
         st.otherScreens.push_back(name.toStdString());
     }
     st.actions = ownActions(state.value(u"actions"_s).toList());
-    return QString::fromStdString(ticktock::table::widgetPieDocument(st));
+    std::vector<std::string> changes;
+    const std::string json = ticktock::table::widgetPieDocument(st, &changes);
+    logChanges(changes);
+    return QString::fromStdString(json);
 }
 
 #include "moc_tablepiemenu.cpp"

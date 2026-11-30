@@ -17,8 +17,17 @@ PlasmoidItem {
 
     preferredRepresentation: fullRepresentation
 
-    // One action of its own, as widgets offer in Plasma's widget menu.
+    // One action of its own, as widgets offer in Plasma's widget menu, after
+    // a separator and an action with no text, which the widget pie leaves
+    // out (neither may refuse the pie).
     Plasmoid.contextualActions: [
+        PlasmaCore.Action {
+            isSeparator: true
+        },
+        PlasmaCore.Action {
+            icon.name: "edit-delete"
+            onTriggered: console.warn("tick-tock-test-widget: the action with no text ran")
+        },
         PlasmaCore.Action {
             text: "&Ping"
             icon.name: "view-refresh"

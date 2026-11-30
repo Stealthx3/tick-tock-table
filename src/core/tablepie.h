@@ -113,7 +113,19 @@ struct WidgetState {
 
 /// The stable key of a widget's own action: its name, else its label;
 /// a second action with the same key gets "#2", a third "#3", and so on.
+/// An action the pie does not show (ownActionShown) gets an empty key, so
+/// the keys stay in step with the list.
 std::vector<std::string> ownActionKeys(const std::vector<WidgetOwnAction> &actions);
+
+/// Whether the widget pie shows this own action: only with a label that is
+/// not blank (a separator, or an icon-only action, has none).
+bool ownActionShown(const WidgetOwnAction &action);
+
+/// Makes a menu one the pie engine takes, so one bad item never refuses the
+/// whole pie: drops every item below the root with a blank label, makes
+/// sibling ids unique (a "-2", "-3" suffix), and dims a submenu left with no
+/// items. Returns a line for each change, for the host's log.
+std::vector<std::string> sanitizeMenu(Slice &root);
 
 /// The widget pie (rule 2.39, atlas p. 74): eight slices, clockwise from the
 /// top: Configure…, Resize, Lock in place, Other screen, Remove, Add widget,
@@ -126,10 +138,12 @@ Slice tablePie(const TableState &state);
 /// The same menu as a menu document (org.ticktock.menu, version 2), UTF-8 JSON.
 std::string toMenuDocument(const Slice &root);
 
-/// Shorthand: toMenuDocument(tablePie(state)).
-std::string tablePieDocument(const TableState &state);
+/// toMenuDocument(tablePie(state)), sanitized (sanitizeMenu); what was
+/// changed goes to `changes` when given.
+std::string tablePieDocument(const TableState &state, std::vector<std::string> *changes = nullptr);
 
-/// Shorthand: toMenuDocument(widgetPie(state)).
-std::string widgetPieDocument(const WidgetState &state);
+/// toMenuDocument(widgetPie(state)), sanitized (sanitizeMenu); what was
+/// changed goes to `changes` when given.
+std::string widgetPieDocument(const WidgetState &state, std::vector<std::string> *changes = nullptr);
 
 } // namespace ticktock::table
