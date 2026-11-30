@@ -157,6 +157,10 @@ ContainmentItem {
         // the nested session). So a right-drag cannot choose in one stroke
         // yet; the pie stays open on release and a click chooses.
         // docs/status.md, open points.
+        const ids = virtualDesktops.desktopIds;
+        win.desktops = ids.map((id, i) => ({ id: String(id), name: virtualDesktops.desktopNames[i] || ("Desktop " + (i + 1)) }));
+        win.currentDesktop = root.currentDesktopId;
+        win.screenGeometry = Qt.rect(root.Screen.virtualX, root.Screen.virtualY, root.width, root.height);
         root.loggedDepth = 1; // the first level is logged below, as the pie
         if (!win.controller.summonJson(json, x, y, mode, false, false)) {
             console.warn("tick-tock-table: the", kind, "pie was refused:", win.controller.lastError);
@@ -301,6 +305,73 @@ ContainmentItem {
         }
         }
     }
+
+    // ---- a wallpaper per virtual desktop (rule 5.8) ---------------------------
+
+    // Wallpaper scope "per virtual desktop" (shell settings list, rules 5.8 and
+    // 5.9): the image wallpaper follows the current desktop. The Table keeps
+    // each desktop's image and puts it back when that desktop comes up; an
+    // image chosen while a desktop is current (Choose…, or any other way) is
+    // that desktop's from then on. A desktop with none keeps the image it
+    // found. PLACEHOLDER: only the image wallpaper (org.kde.image) follows;
+    // a slideshow or another plugin is the same on every desktop.
+    readonly property bool wallpaperPerDesktop: Plasmoid.configuration.wallpaperPerDesktop === true
+    readonly property string currentDesktopId: String(virtualDesktops.currentDesktop)
+    readonly property var wallpaperConfig: root.wallpaper && Plasmoid.wallpaperPlugin === "org.kde.image" ? root.wallpaper.configuration : null
+    property bool applyingWallpaper: false
+
+    function desktopWallpapers() {
+        const map = {};
+        for (const line of (Plasmoid.configuration.desktopWallpapers || [])) {
+            const space = line.indexOf(" ");
+            if (space > 0) {
+                map[line.slice(0, space)] = line.slice(space + 1);
+            }
+        }
+        return map;
+    }
+    function saveDesktopWallpapers(map) {
+        const known = virtualDesktops.desktopIds.map(String);
+        Plasmoid.configuration.desktopWallpapers = Object.keys(map).filter(id => known.indexOf(id) >= 0).map(id => id + " " + map[id]);
+        Plasmoid.configuration.writeConfig();
+    }
+    function recordDesktopWallpaper() {
+        if (!root.wallpaperPerDesktop || !root.wallpaperConfig || root.applyingWallpaper) {
+            return;
+        }
+        const image = root.wallpaperImage;
+        const map = root.desktopWallpapers();
+        if (image === "" || map[root.currentDesktopId] === image) {
+            return;
+        }
+        map[root.currentDesktopId] = image;
+        root.saveDesktopWallpapers(map);
+        console.info("tick-tock-table: wallpaper of desktop", root.currentDesktopId, "is", image);
+    }
+    function showDesktopWallpaper() {
+        if (!root.wallpaperPerDesktop || !root.wallpaperConfig) {
+            return;
+        }
+        const image = root.desktopWallpapers()[root.currentDesktopId];
+        if (!image) {
+            root.recordDesktopWallpaper(); // a new desktop keeps what it found
+            return;
+        }
+        if (String(root.wallpaperConfig.Image) !== image) {
+            root.applyingWallpaper = true;
+            root.wallpaperConfig.Image = image;
+            root.wallpaperConfig.writeConfig();
+            root.applyingWallpaper = false;
+        }
+        console.info("tick-tock-table: wallpaper for desktop", root.currentDesktopId, "shows", image);
+    }
+    onCurrentDesktopIdChanged: root.showDesktopWallpaper()
+    onWallpaperPerDesktopChanged: root.recordDesktopWallpaper()
+    onWallpaperConfigChanged: root.showDesktopWallpaper()
+    // A binding, not valueChanged: that signal misses changes made outside
+    // QML (the settings dialog, a script).
+    readonly property string wallpaperImage: root.wallpaperConfig ? String(root.wallpaperConfig.Image || "") : ""
+    onWallpaperImageChanged: root.recordDesktopWallpaper()
 
     function callKWin(path, iface, member, args, signature) {
         DBus.SessionBus.asyncCall({
