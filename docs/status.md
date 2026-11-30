@@ -12,7 +12,11 @@
 
 Still to check on the Linux machine (checklist below): Meta+Space with IBus and with Fcitx 5 selected as the virtual keyboard in System Settings, and with `grp:win_space_toggle` set, to see whether KWin's global shortcut or the input method wins.
 
-## Paste in e2e.card waits on the clipboard and the job, not on time: in review
+## Pies in the active theme (Ember): in review
+
+Branch `m5-ember`. The Table's pie window draws its `PieView` with `look: ActiveTheme.look` from tick-tock-themes (`import org.ticktock.themes`, themes#7): Ember by default, so slice highlights are no longer the system's blue. The host QML module lists `org.ticktock.themes` in its DEPENDENCIES. The Table draws nothing with a `SystemPalette`, so there is no `ThemePalette` to swap in. The e2e tests need the themes module at run time; it is not a configure-time condition, since in the shell's pins it may come after this project (until tick-tock-shell#29).
+
+## Paste in e2e.card waits on the clipboard and the job, not on time: done, merged (#19)
 
 Branch `m5-paste-wait`. The shell's integration CI (Arch, Plasma current) failed `e2e.card` at Paste; the drop had worked. The test now chooses Paste only once the clipboard, read as plasmashell reads it (KSystemClipboard over KWin's data control; `table-drag-source --has-clipboard`), holds the copied URL, and reads the folder only after the paste job's result (`card job finished` / `card job failed: …` in plasmashell's log, now logged for every card job), up to 15 s. The result file records `clipboard=` and `paste_job=`, so a failure says which step went wrong. In the lab one run in eight failed with the job's error empty; the copier then set the clipboard twice (on each focus gain), replacing the offer while the Table read it. It now sets it once, and the Table logs what it pastes and the job's KIO error code. Since then: Arch 5 of 5, Ubuntu 3 of 3.
 

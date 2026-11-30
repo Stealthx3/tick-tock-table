@@ -3,15 +3,16 @@
 //
 // The surface the Table pie is drawn on: a full-screen layer-shell surface on
 // the overlay layer, transparent outside the pie, with exclusive keyboard
-// focus so an open pie holds every input (rule 1.11). The pie itself is
-// org.ticktock.pieengine's placeholder renderer; its look belongs to
-// tick-tock-themes.
+// focus so an open pie holds every input (rule 1.11). The pie engine draws
+// it in the active theme's look (tick-tock-themes' ActiveTheme; Ember by
+// default).
 
 import QtQuick
 import org.kde.layershell as LayerShell
 import org.ticktock.pieengine
 import org.ticktock.input
 import org.ticktock.controls
+import org.ticktock.themes
 
 Window {
     id: win
@@ -67,6 +68,7 @@ Window {
     PieView {
         anchors.fill: parent
         controller: pie
+        look: ActiveTheme.look
     }
     ControlLayer {
         anchors.fill: parent
