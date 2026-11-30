@@ -1,0 +1,92 @@
+// SPDX-FileCopyrightText: Tick-Tock contributors
+// SPDX-License-Identifier: GPL-2.0-or-later
+//
+// Summoning the widget overlay (artbook rules 5.2, 5.7, 5.9): a tap opens it
+// on the screen in use and a second tap closes it; held, it opens on every
+// screen at once. One object for the whole plasmashell process, which every
+// screen's overlay registers with.
+//
+// Triggers:
+// - Meta+Space, the overlay applet's global shortcut: kglobalaccel tells the
+//   press and the release (its D-Bus signals globalShortcutPressed and
+//   globalShortcutReleased for plasmashell's component, the same ones the
+//   KGlobalAccel library listens to); where it gives no release, the
+//   applet's activation counts as a tap. A hold
+//   counts only once kglobalaccel has reported a release, so a press whose
+//   release never comes (an invoked shortcut) is never taken for a hold.
+// - D-Bus, on plasmashell's connection (org.kde.plasmashell), path
+//   /org/ticktock/Table/Overlay, interface org.ticktock.Table.Overlay:
+//   Summon(output) is a tap, Press(output) and Release() a press that may be
+//   held. An empty output means the screen in use. For other triggers, such
+//   as a touchpad pinch from a KWin script.
+
+#pragma once
+
+#include <QElapsedTimer>
+#include <QList>
+#include <QObject>
+#include <QPointer>
+#include <QTimer>
+#include <qqmlregistration.h>
+
+class QQmlEngine;
+class QJSEngine;
+
+class OverlayRouter : public QObject
+{
+    Q_OBJECT
+    QML_ELEMENT
+    QML_SINGLETON
+    Q_CLASSINFO("D-Bus Interface", "org.ticktock.Table.Overlay")
+
+public:
+    static OverlayRouter *instance();
+    static OverlayRouter *create(QQmlEngine *, QJSEngine *);
+
+    /// How long a press must last to count as held (PLACEHOLDER: no document
+    /// gives the time; rule 5.7 says only "held").
+    static constexpr int HoldMs = 400;
+
+    /// An overlay (the overlay containment's root item, with open(), close(),
+    /// `shown` and `screenName`), and the id of its applet, whose global
+    /// shortcut summons it.
+    Q_INVOKABLE void add(QObject *overlay, int appletId);
+    Q_INVOKABLE void remove(QObject *overlay);
+
+    /// The applet's own activation (Plasmoid.onActivated): a tap, unless the
+    /// press was already seen through kglobalaccel.
+    Q_INVOKABLE void activated(int appletId);
+
+public Q_SLOTS:
+    Q_SCRIPTABLE void Summon(const QString &output);
+    Q_SCRIPTABLE void Press(const QString &output);
+    Q_SCRIPTABLE void Release();
+
+private Q_SLOTS:
+    void shortcutPressed(const QString &component, const QString &shortcut, qlonglong timestamp);
+    void shortcutReleased(const QString &component, const QString &shortcut, qlonglong timestamp);
+
+private:
+    explicit OverlayRouter(QObject *parent = nullptr);
+    bool isOurs(const QString &shortcut) const;
+    bool anyShown() const;
+    void open(QObject *overlay, const QString &why);
+    /// `releaseWillCome`: the trigger reports its release, so a hold can be
+    /// told from a tap. Otherwise the press is a tap.
+    void press(const QString &output, bool releaseWillCome);
+    void release();
+    QString screenInUse() const;
+    QObject *overlayOn(const QString &output) const;
+
+    struct Entry {
+        QPointer<QObject> overlay;
+        int appletId = 0;
+    };
+    QList<Entry> m_overlays;
+    QTimer m_hold;
+    QElapsedTimer m_since; ///< Since the last press.
+    bool m_held = false;
+    bool m_lastOpened = false; ///< The last press opened an overlay (not closed them).
+    bool m_lastFromActivation = false; ///< The last press came from the applet's activation.
+    bool m_releaseSeen = false; ///< kglobalaccel has reported a release: its presses can be held.
+};

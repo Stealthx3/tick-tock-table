@@ -1,0 +1,166 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: Tick-Tock contributors
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# Summoning the widget overlay (artbook rules 5.2, 5.7, 5.9) end to end, in a
+# headless nested KWin with two virtual outputs:
+#   1. a tap opens the overlay on the screen named, or on the screen in use
+#      (KWin's active output, under the pointer); a second tap closes it;
+#   2. held, it opens on every screen at once;
+#   3. Meta+Space's own path (the overlay applet's global shortcut, invoked
+#      through kglobalaccel) taps the same way.
+# Held Meta+Space as a real chord needs key down and up in the fake-input
+# driver (asked of tick-tock-input); the four-finger pinch has no fake input
+# at all (Linux machine checklist).
+#
+# Usage: as test-table.sh.
+set -u
+QMLPATH="$1"; STAGE="$2"; SHELLPKG="$3"; SHELLFILES="$4"; WIDGET="$5"; FAKE="$6"; MATRIX="$7"
+SHELL_ID=org.ticktock.desktop
+
+if [ -n "${TICKTOCK_TEST_KEEP:-}" ]; then
+    home="$TICKTOCK_TEST_KEEP"; rm -rf "$home"; mkdir -p "$home"
+else
+    home=$(mktemp -d); trap 'rm -rf "$home"' EXIT
+fi
+mkdir -p "$home/config" "$home/data" "$home/cache" "$home/state" "$home/runtime" "$home/share/plasma/shells"
+chmod 700 "$home/runtime"
+
+# The shell package under test: tick-tock-shell's, with this project's
+# layout.js and defaults over it (identical once the shell's pull request is in).
+pkg="$home/share/plasma/shells/$SHELL_ID"
+if [ -f "$SHELLPKG/metadata.json" ]; then
+    cp -r "$SHELLPKG" "$pkg"
+    echo "shell package: $SHELLPKG, with the Table's layout.js and defaults"
+else
+    mkdir -p "$pkg/contents"
+    cat >"$pkg/metadata.json" <<'JSON'
+{
+    "KPackageStructure": "Plasma/Shell",
+    "KPlugin": { "Id": "org.ticktock.desktop", "Name": "Tick-Tock (test)", "License": "GPL-2.0+" },
+    "X-Plasma-APIVersion": "2",
+    "X-Plasma-FallbackPackage": "org.kde.plasma.desktop"
+}
+JSON
+    echo "shell package: minimal stand-in falling back to org.kde.plasma.desktop"
+fi
+cp "$SHELLFILES/layout.js" "$SHELLFILES/defaults" "$pkg/contents/"
+
+cat >"$home/session.sh" <<'SESSION'
+#!/bin/sh
+export QT_QPA_PLATFORM=wayland
+dbus-update-activation-environment WAYLAND_DISPLAY QT_QPA_PLATFORM XDG_RUNTIME_DIR XDG_CONFIG_HOME XDG_DATA_HOME XDG_DATA_DIRS \
+    XDG_CACHE_HOME XDG_STATE_HOME LIBGL_ALWAYS_SOFTWARE 2>/dev/null
+h="$TT_HOME"; r="$h/result"; log="$h/plasmashell.log"
+script() {
+    dbus-send --session --print-reply=literal --dest=org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "string:$1" 2>&1 | tr -s ' \n' ' '
+}
+waitlog() { # pattern seconds
+    for i in $(seq 1 $(($2 * 5))); do grep -q "$1" "$log" 2>/dev/null && return 0; sleep 0.2; done; return 1
+}
+
+
+QML_IMPORT_PATH="$TT_QMLPATH" TICKTOCK_INPUT_MATRIX="$TT_MATRIX" QT_FORCE_STDERR_LOGGING=1 QT_LOGGING_RULES="js.debug=true;qml.debug=true;org.ticktock.input.debug=true" \
+    plasmashell --no-respawn -p org.ticktock.desktop >"$log" 2>&1 &
+pid=$!
+answer=""
+for i in $(seq 1 90); do
+    answer=$(script 'print("panels=" + panels().length + " desktops=" + desktops().length)')
+    case "$answer" in *desktops=[2-9]*) break ;; esac
+    kill -0 $pid 2>/dev/null || break
+    sleep 1
+done
+echo "layout=$answer" >>"$r"
+waitlog "widget overlay ready" 20
+waitlog "tick-tock-table: screens " 20
+sleep 1
+echo "tables=$(script 'print(desktops().map(function (d) { return d.type + "@" + d.screen; }).sort().join(","))')" >>"$r"
+echo "screens_start=$(grep 'tick-tock-table: screens ' "$log" | head -n 1 | sed 's/.*screens //')" >>"$r"
+
+overlay() { # METHOD [OUTPUT]: the Table's overlay entry on plasmashell's D-Bus
+    if [ -n "${2+x}" ]; then
+        dbus-send --session --print-reply --dest=org.kde.plasmashell /org/ticktock/Table/Overlay "org.ticktock.Table.Overlay.$1" "string:$2" >/dev/null 2>&1
+    else
+        dbus-send --session --print-reply --dest=org.kde.plasmashell /org/ticktock/Table/Overlay "org.ticktock.Table.Overlay.$1" >/dev/null 2>&1
+    fi
+    sleep 1
+}
+shown() { grep -c 'widget overlay shown' "$log"; }
+hidden() { grep -c 'widget overlay hidden' "$log"; }
+last() { grep 'overlay summoned on' "$log" | tail -n 1 | sed 's/.*summoned on //'; }
+
+# A tap on a named screen opens that screen's overlay; a second tap closes it.
+overlay Summon Virtual-1
+echo "tap_named=$(last) shown=$(shown)" >>"$r"
+overlay Summon ""
+echo "second_tap=hidden=$(hidden)" >>"$r"
+
+# The screen in use: KWin's active output, which follows the pointer.
+"$TT_FAKE" move 1900 400 sleep 300
+overlay Summon ""
+echo "tap_in_use_right=$(last)" >>"$r"
+overlay Summon ""
+"$TT_FAKE" move 300 400 sleep 300
+overlay Summon ""
+echo "tap_in_use_left=$(last)" >>"$r"
+overlay Summon ""
+
+# Held: the overlay rises on every screen at once; a tap closes them all.
+before=$(shown)
+dbus-send --session --print-reply --dest=org.kde.plasmashell /org/ticktock/Table/Overlay org.ticktock.Table.Overlay.Press string: >/dev/null 2>&1
+sleep 0.9
+dbus-send --session --print-reply --dest=org.kde.plasmashell /org/ticktock/Table/Overlay org.ticktock.Table.Overlay.Release >/dev/null 2>&1
+sleep 0.5
+echo "held=$(( $(shown) - before )) $(grep -c 'held: every screen' "$log")" >>"$r"
+before=$(hidden)
+overlay Summon ""
+echo "held_closed=$(( $(hidden) - before ))" >>"$r"
+
+# Meta+Space's own path: the applet's global shortcut, invoked through
+# kglobalaccel as KWin does on the key (no release comes this way).
+id=$(script 'print(desktops()[0].widgets("org.ticktock.table.overlay")[0].id)' | tr -d ' ')
+invoke() {
+    dbus-send --session --print-reply --dest=org.kde.kglobalaccel /component/plasmashell \
+        org.kde.kglobalaccel.Component.invokeShortcut "string:activate widget $id" >/dev/null 2>&1
+    sleep 1
+}
+"$TT_FAKE" move 1900 400 sleep 300
+before=$(shown)
+invoke
+echo "shortcut_tap=$(last) opened=$(( $(shown) - before ))" >>"$r"
+before=$(hidden)
+invoke
+echo "shortcut_second_tap=$(( $(hidden) - before ))" >>"$r"
+
+kill $pid 2>/dev/null
+wait $pid 2>/dev/null
+exit 0
+SESSION
+chmod +x "$home/session.sh"
+
+TT_HOME="$home" TT_QMLPATH="$QMLPATH" TT_MATRIX="$MATRIX" TT_FAKE="$FAKE" TT_WIDGET="$WIDGET" \
+XDG_CONFIG_HOME="$home/config" XDG_DATA_HOME="$home/data" XDG_CACHE_HOME="$home/cache" XDG_STATE_HOME="$home/state" \
+XDG_RUNTIME_DIR="$home/runtime" XDG_DATA_DIRS="$home/share:$STAGE:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}" \
+KWIN_WAYLAND_NO_PERMISSION_CHECKS=1 LIBGL_ALWAYS_SOFTWARE=1 \
+    timeout 200 dbus-run-session -- kwin_wayland --virtual --output-count 2 --width 1280 --height 800 --no-lockscreen \
+    --exit-with-session "$home/session.sh" >"$home/kwin.log" 2>&1
+
+echo "--- result"; cat "$home/result" 2>/dev/null
+ok=1
+check() { grep -Eq "$1" "$home/result" 2>/dev/null || { echo "FAIL: $2"; ok=0; }; }
+check '^tap_named=Virtual-1 \(tap\) shown=1$' "a tap on a named screen did not open that screen's overlay"
+check '^second_tap=hidden=1$' "a second tap did not close the overlay"
+check '^tap_in_use_right=Virtual-1 \(tap\)$' "a tap did not open the overlay on the screen under the pointer (right)"
+check '^tap_in_use_left=Virtual-0 \(tap\)$' "a tap did not open the overlay on the screen under the pointer (left)"
+check '^held=2 1$' "a held summon did not open the overlay on both screens"
+check '^held_closed=2$' "a tap did not close the overlay on every screen"
+check '^shortcut_tap=Virtual-1 \(tap\) opened=1$' "the overlay's global shortcut did not open it on the screen in use"
+check '^shortcut_second_tap=1$' "a second press of the shortcut did not close the overlay"
+if [ "$ok" = 1 ]; then
+    echo "ok: a tap opens the overlay on the screen in use and a second closes it; held, it opens on every screen"
+    exit 0
+fi
+echo "--- plasmashell (tick-tock lines and errors)"
+grep -E "tick-tock|qml|QML|error|Error|warn" "$home/plasmashell.log" 2>/dev/null | grep -v "^$" | tail -n 40
+echo "--- kwin"; grep -v '^dbus-daemon' "$home/kwin.log" | tail -n 10
+exit 1

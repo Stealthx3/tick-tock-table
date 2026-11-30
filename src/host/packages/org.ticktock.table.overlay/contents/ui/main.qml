@@ -10,9 +10,10 @@
 //
 // Summons: the Table pie's Widgets slice (the Table calls toggle()) and
 // Meta+Space, which layout.js sets as this containment's global shortcut
-// (Plasma's own "activate widget" shortcut, through kglobalaccel). The
-// four-finger pinch and "held: every screen" are not built yet (see
-// docs/status.md).
+// (Plasma's own "activate widget" shortcut, through kglobalaccel), routed
+// by org.ticktock.table.host's OverlayRouter: a tap on the screen in use,
+// held on every screen. Other triggers (the four-finger pinch) reach the
+// router over D-Bus (see overlayrouter.h and docs/status.md).
 //
 // Milestone M4 prototype. PLACEHOLDER look: a plain dim, no blur (KWin's blur
 // effect is the planned backdrop); the look belongs to tick-tock-themes.
@@ -23,12 +24,25 @@ import QtQuick.Window
 import org.kde.plasma.plasmoid
 import org.kde.layershell as LayerShell
 
+import org.ticktock.table.host as Host
+
 ContainmentItem {
     id: root
 
     /// The Table that holds this overlay; set by the Table.
     property Item table: null
     readonly property bool shown: overlayWindow.visible
+    /// The screen of its Table, by name: where a summon on that screen opens it.
+    readonly property string screenName: root.table ? root.table.Screen.name : ""
+
+    // Every screen's overlay registers with the one router, which knows the
+    // screen in use and the held summon (rules 5.2, 5.7, 5.9).
+    onTableChanged: {
+        if (root.table) {
+            Host.OverlayRouter.add(root, Plasmoid.id);
+        }
+    }
+    Component.onDestruction: Host.OverlayRouter.remove(root)
 
     function open() {
         if (overlayWindow.visible || !root.table) {
@@ -36,9 +50,7 @@ ContainmentItem {
         }
         overlayWindow.width = root.table.width;
         overlayWindow.height = root.table.height;
-        // On its Table's screen (rule 5.9). PLACEHOLDER: Meta+Space is the
-        // first screen's overlay's shortcut, so from the keyboard it rises on
-        // that screen, not the one under the pointer (docs/status.md).
+        // On its Table's screen (rule 5.9).
         const screen = root.table.qscreen();
         if (screen) {
             overlayWindow.screen = screen;
@@ -70,11 +82,13 @@ ContainmentItem {
     }
 
     // Meta+Space, through the applet's global shortcut (rule 5.7: a tap brings
-    // it up and a second tap closes it).
+    // it up on the screen in use and a second tap closes it; held, it opens on
+    // every screen). The router sees the press and the release through
+    // kglobalaccel; this activation is its fallback.
     Connections {
         target: Plasmoid
         function onActivated() {
-            root.toggle();
+            Host.OverlayRouter.activated(Plasmoid.id);
         }
     }
 
