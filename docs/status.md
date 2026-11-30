@@ -12,6 +12,15 @@
 
 Still to check on the Linux machine (checklist below): Meta+Space with IBus and with Fcitx 5 selected as the virtual keyboard in System Settings, and with `grp:win_space_toggle` set, to see whether KWin's global shortcut or the input method wins.
 
+## The ring of desktops and a wallpaper per desktop (rule 5.8): in review
+
+Branch `m5-desktop-ring`.
+
+- **The ring**: the Table pie's Desktops slice already opened every virtual desktop plus New (rule 5.5); a desktop slice switches to it and New adds one through KWin's D-Bus interface, now covered end to end.
+- **The strip of previews** (`DesktopPreviews.qml`): below the ring (above it when there is no room), one miniature per desktop in the ring's order, with that desktop's windows on this screen as outlines, the way Plasma's pager draws them (TaskManager's `TasksModel`). The desktop the pie aims at is outlined. PLACEHOLDER look, size and place: the atlas does not draw the strip.
+- **A wallpaper per desktop**: the shell settings list's "Wallpaper scope" (per screen and per virtual desktop, default one wallpaper) is the Table setting `wallpaperPerDesktop`, on a new Table page in the Table's settings (PLACEHOLDER page). With it on, the image wallpaper follows the current desktop. The Table keeps each desktop's image (`desktopWallpapers`) and puts it back when that desktop comes up. An image chosen while a desktop is current is that desktop's from then on, and a new desktop keeps the image it found. Each screen's Table does this for its own screen (rule 5.9). Widgets stay shared by every desktop, as Plasma's containments are per activity, not per desktop.
+- **End to end** (`tick-tock-table.e2e.desktops`): Desktops opens the ring of the one desktop plus New, with its strip; New adds a desktop; the strip then shows both, with a test window on the first desktop only; a desktop slice switches; with the scope on, each desktop's image is kept and comes back when the desktop does, and both are saved. Passes in the lab on Plasma 6.8.3 and 6.6.7; the test window needs Qt's `qml` tool, which the `ubuntu-plasma` image lacks, so on 6.6.7 the previews are checked without windows.
+
 ## Screens and Other screen (rule 5.9): done, merged (#5)
 
 - **Core** (`src/core/screens.h`): Mirror, Extend and Only this as a new output layout planned from the current one, seen from the screen the pie opened on; which mode the layout is in; whether two or more outputs are connected. Unit tested (`tick-tock-table.core.screens`). The Table pie marks the current mode "Current" (placeholder wording, as for the current desktop). The widget pie's Other screen moves the widget to the one other screen, or opens the other screens by name when there are more (interpretation).
@@ -74,8 +83,8 @@ What each Table pie slice does now:
 
 ## Next
 
-- The desktop ring with previews and a wallpaper per desktop (5.8), next.
-- The rest of the Table's release 1 scope: the desktop ring with previews and per-desktop wallpaper (5.8), the Table card (5.6), the clock-dial wallpaper (5.4), the overlay's four-finger pinch and "held: every screen" (5.7).
+- Review and merge `m5-desktop-ring`.
+- The rest of the Table's release 1 scope: the Table card (5.6), the clock-dial wallpaper (5.4), the overlay's four-finger pinch and "held: every screen" (5.7).
 
 ## Milestone M0 (Groundwork): done
 
@@ -103,6 +112,8 @@ Questions the design documents do not answer, and technical findings; each has a
 16. **The shell's `defaults` comment** (fixed): it now says the Table takes a right-click on a widget for the widget pie; the `RightButton` entry stays as Plasma's fallback. Sent to tick-tock-shell by pull request.
 17. **The screen's name** in the Other screen submenu is the connector name (such as "DP-1"); the hub says "Screen N". Neither is a designed name (placeholder).
 18. **Mirror** turns every connected output on, placed where the pie's screen is, showing that screen; KWin scales the picture to each output. Extend from a mirror puts the primary on the left and the rest to its right, in their last order; Only this leaves the other outputs off with their positions kept. Interpretations of rule 5.9's three words.
+19. **A wallpaper per desktop covers the image wallpaper only.** A slideshow or another wallpaper plugin is the same on every desktop (placeholder). Switching swaps the image through the wallpaper's own settings, so the cross-fade is the image wallpaper's own.
+20. **The strip of previews** draws windows as outlines, with no thumbnails (live thumbnails on Wayland need a screencast stream per window; placeholder). It shows the aimed desktop but takes no input itself; a desktop is chosen from the ring.
 - Placeholder names chosen at M0 by the integration session, not by a design document: CMake package `TickTockTable`, targets `TickTock::TableCore`/`TickTock::TableHost`, QML URI `org.ticktock.table`, and now the plugin ids `org.ticktock.table` and `org.ticktock.table.overlay`. To confirm or rename before other projects depend on them.
 - Toolchain minimums (CMake 3.24, Qt 6.8, KDE Frameworks 6.13) are the lowest that Debian 13 brings; whether release 1 needs lower or higher ones follows from the 6.6 LTS question (plan section 10).
 - Upstream packaging bug: `PlasmaConfig.cmake` (libplasma, seen on Plasma 6.6.7 in Ubuntu 26.04) links `KF6::ConfigCore` without finding KF6Config, so `find_package(Plasma)` fails alone. Worked around in `CMakeLists.txt` by finding `KF6 Config` first. To report upstream (KDE foundations p. 11).
