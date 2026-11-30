@@ -14,7 +14,7 @@ Still to check on the Linux machine (checklist below): Meta+Space with IBus and 
 
 ## Artbook edition 5.13's answers (rules 5.5, 5.6, 5.8, 2.39, overlay look): in review
 
-Branch `m5-ed513`, on top of `m5-remove-pull`. All values approved as final by the maintainer (tick-tock-shell `docs/design/ed5.12-for-code.md`, `ed5.13-for-code.md`):
+Branch `m5-ed513`. All values approved as final by the maintainer (tick-tock-shell `docs/design/ed5.12-for-code.md`, `ed5.13-for-code.md`):
 
 - **The hub** (rule 5.5): "The Table", second line "Desktop 2 · Screen 1"; the desktop by its Plasma name, the screen by its number, each part only when there is more than one (`TableState::screenCount`). Core and QML tests.
 - **New** (rule 5.5): Folder and File only; Note dropped.
@@ -23,9 +23,9 @@ Branch `m5-ed513`, on top of `m5-remove-pull`. All values approved as final by t
 - **The overlay**: the dim rgba(6,8,12,0.62); the blur stays KWin's (open point 9).
 - **The hollow ring** (rule 2.39): the values recorded (open point 14); the engine change is the context pies thread's.
 
-## Remove is pulled past the rim (rules 2.14, 2.39): in review
+## Remove is pulled past the rim (rules 2.14, 2.39): done, merged (#17)
 
-Branch `m5-remove-pull`. The widget pie's Remove is a `pull` slice (menu format 2, `"control":{"type":"pull"}`), and the Table's pie window now has tick-tock-controls' `ControlHost` between the input area and the pie (with its `ControlLayer`, the placeholder look of a slice pulled past the rim), as tick-tock-controls' README sets it up. A click on Remove, Enter or a stroke that ends on it only aims it; pressed on the slice and pulled straight out past the rim to the notch (pie radius plus 72 px at zoom 1) and let go there, it runs; let go early, it springs back. The Table's end-to-end test checks that a click leaves the widget and that the pull removes it, once. The Table's pie now also needs the `org.ticktock.controls` QML module. Passes in the lab on Plasma 6.8.3 and 6.6.7.
+The widget pie's Remove is a `pull` slice (menu format 2, `"control":{"type":"pull"}`), and the Table's pie window now has tick-tock-controls' `ControlHost` between the input area and the pie (with its `ControlLayer`, the placeholder look of a slice pulled past the rim), as tick-tock-controls' README sets it up. A click on Remove, Enter or a stroke that ends on it only aims it; pressed on the slice and pulled straight out past the rim to the notch (pie radius plus 72 px at zoom 1) and let go there, it runs; let go early, it springs back. The Table's end-to-end test checks that a click leaves the widget and that the pull removes it, once. The Table's pie now also needs the `org.ticktock.controls` QML module. Passes in the lab on Plasma 6.8.3 and 6.6.7.
 
 ## The overlay's backdrop blur: done, merged (#16)
 
@@ -156,7 +156,7 @@ What each Table pie slice does now:
 
 ## Next
 
-- Review and merge `m5-remove-pull` (#17), then `m5-ed513`.
+- Review and merge `m5-ed513`.
 - Then a small one: tick-tock-input's `ticktock-fake-input` with keydown and keyup (input#7) in place of the TEMPORARY `tests/e2e/fakeinput.c`, once the shell's input pin has it.
 - Everything else left in the Table's release 1 scope is blocked; see Blocked.
 
