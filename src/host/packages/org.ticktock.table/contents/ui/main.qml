@@ -48,8 +48,7 @@ ContainmentItem {
     /// Test and debugging aid: how many levels of the open pie are logged.
     property int loggedDepth: 0
 
-    // PLACEHOLDER screen name for the hub (rule 5.5 "the hub names the
-    // screen"); no document says how a screen is named.
+    // The screen by its number, for the hub (rule 5.5, artbook ed. 5.12).
     readonly property string screenName: "Screen " + (Plasmoid.screen + 1)
 
     TaskManager.VirtualDesktopInfo {
@@ -75,6 +74,7 @@ ContainmentItem {
         }
         return {
             screenName: root.screenName,
+            screenCount: Qt.application.screens.length,
             desktops: desktops,
             currentDesktop: String(virtualDesktops.currentDesktop),
             widgetsLocked: Plasmoid.immutable,
@@ -82,7 +82,6 @@ ContainmentItem {
             // Paste, New folder and New file land in the Table card (rule 5.6).
             canPaste: Host.TableCard.canPaste(),
             canCreateFiles: true,
-            canCreateNote: root.noteInstalled,
             // Arrange opens the display settings.
             canChangeScreens: screenLayout.canChange,
             screenMode: screenLayout.mode,
@@ -225,23 +224,19 @@ ContainmentItem {
             root.widgetAction(type, args);
             break;
         case "table.new":
-            if (args.kind === "note") {
-                root.addWidget("org.kde.plasma.notes");
+            root.ensureTableCard();
+            // Created at once, then named in place (maintainer decision,
+            // 2026-11-30; rule 5.5): the card's folder view opens its inline
+            // rename on the new item, as a file manager does.
+            root.renameWhenLanded = true;
+            if (args.kind === "folder") {
+                Host.TableCard.createFolder();
             } else {
-                root.ensureTableCard(root.pieAt.x - 200, root.pieAt.y - 150);
-                // Created at once, then named in place (maintainer decision,
-                // 2026-11-30): the card's folder view opens its inline rename
-                // on the new item, as a file manager does.
-                root.renameWhenLanded = true;
-                if (args.kind === "folder") {
-                    Host.TableCard.createFolder();
-                } else {
-                    Host.TableCard.createFile();
-                }
+                Host.TableCard.createFile();
             }
             break;
         case "table.paste":
-            root.ensureTableCard(root.pieAt.x - 200, root.pieAt.y - 150);
+            root.ensureTableCard();
             if (!Host.TableCard.paste(root.Window.window)) {
                 console.warn("tick-tock-table: nothing to paste");
             }
@@ -449,13 +444,19 @@ ContainmentItem {
 
     /// Adds the card at (x, y) unless it is there, as the widget picker adds
     /// a widget, showing the desktop folder.
-    function ensureTableCard(x, y) {
+    // Where the card first appears (rule 5.6, plate "Files live in a Table
+    // card", artbook ed. 5.12): the top right, 620 × 420 px, 120 px from the
+    // right edge and 150 px from the top.
+    readonly property size cardSize: Qt.size(620, 420)
+    readonly property point cardPlace: Qt.point(Math.max(0, root.width - 120 - root.cardSize.width), 150)
+
+    function ensureTableCard() {
         if (root.tableCard()) {
             return;
         }
-        // PLACEHOLDER size, until the plate's card size is known (p. 109).
         const out = Plasmoid.corona.evaluateScript("var t = desktopById(" + Plasmoid.id + "); if (t) { "
-            + "var w = t.addWidget('" + root.cardPlugin + "', " + Math.round(x) + ", " + Math.round(y) + ", 400, 300); "
+            + "var w = t.addWidget('" + root.cardPlugin + "', " + Math.round(root.cardPlace.x) + ", " + Math.round(root.cardPlace.y)
+            + ", " + root.cardSize.width + ", " + root.cardSize.height + "); "
             + "w.currentConfigGroup = ['General']; w.writeConfig('url', 'desktop:/'); print(w.id); }");
         const id = parseInt(String(out).trim());
         if (isNaN(id)) {
@@ -465,6 +466,23 @@ ContainmentItem {
         Plasmoid.configuration.tableCard = id;
         Plasmoid.configuration.writeConfig();
         console.info("tick-tock-table: Table card added, widget", id);
+        cardPlaced.restart();
+    }
+
+    /// Test and debugging aid: where the card's container landed, once laid out.
+    Timer {
+        id: cardPlaced
+        interval: 800
+        onTriggered: {
+            const kids = appletsLayout.children;
+            for (let i = 0; i < kids.length; ++i) {
+                const k = kids[i];
+                if (k.applet && k.applet.plasmoid && k.applet.plasmoid.id === Plasmoid.configuration.tableCard) {
+                    const p = k.mapToItem(root, 0, 0);
+                    console.info("tick-tock-table: Table card at " + Math.round(p.x) + "," + Math.round(p.y) + " " + Math.round(k.width) + "x" + Math.round(k.height));
+                }
+            }
+        }
     }
 
     /// New ▸ Folder and New ▸ File: the next item to land is renamed in place.
@@ -541,7 +559,7 @@ ContainmentItem {
         if (files.length === 0) {
             return false;
         }
-        root.ensureTableCard(event.x - 200, event.y - 150);
+        root.ensureTableCard();
         const at = root.mapToGlobal(event.x, event.y);
         Host.TableCard.land(files, event.possibleActions, event.proposedAction, event.modifiers, at, root.Window.window);
         console.info("tick-tock-table: landing", files.length, "file(s) in the Table card");
@@ -576,8 +594,6 @@ ContainmentItem {
     }
 
     // ---- widgets ------------------------------------------------------------
-
-    property bool noteInstalled: false
 
     /// Adds a widget through plasmashell's scripting API, which is what the
     /// shell package's layout.js uses too.
@@ -663,8 +679,6 @@ ContainmentItem {
         running: true
         onTriggered: {
             root.ensureOverlay();
-            const known = Plasmoid.corona.evaluateScript("print(knownWidgetTypes.indexOf('org.kde.plasma.notes') >= 0)");
-            root.noteInstalled = String(known).trim() === "true";
         }
     }
 

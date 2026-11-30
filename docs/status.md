@@ -12,6 +12,17 @@
 
 Still to check on the Linux machine (checklist below): Meta+Space with IBus and with Fcitx 5 selected as the virtual keyboard in System Settings, and with `grp:win_space_toggle` set, to see whether KWin's global shortcut or the input method wins.
 
+## Artbook edition 5.13's answers (rules 5.5, 5.6, 5.8, 2.39, overlay look): in review
+
+Branch `m5-ed513`, on top of `m5-remove-pull`. All values approved as final by the maintainer (tick-tock-shell `docs/design/ed5.12-for-code.md`, `ed5.13-for-code.md`):
+
+- **The hub** (rule 5.5): "The Table", second line "Desktop 2 · Screen 1"; the desktop by its Plasma name, the screen by its number, each part only when there is more than one (`TableState::screenCount`). Core and QML tests.
+- **New** (rule 5.5): Folder and File only; Note dropped.
+- **The Table card** (rule 5.6): first appears at the top right, 620 × 420 px, 120 px from the right edge and 150 px from the top, whatever adds it (a drop, Paste, New); within Plasma's 16 px layout grid (open point 21). The card test checks the place.
+- **The current desktop** (rule 5.8): an amber outline on its preview; no "Current" label in the ring.
+- **The overlay**: the dim rgba(6,8,12,0.62); the blur stays KWin's (open point 9).
+- **The hollow ring** (rule 2.39): the values recorded (open point 14); the engine change is the context pies thread's.
+
 ## Remove is pulled past the rim (rules 2.14, 2.39): in review
 
 Branch `m5-remove-pull`. The widget pie's Remove is a `pull` slice (menu format 2, `"control":{"type":"pull"}`), and the Table's pie window now has tick-tock-controls' `ControlHost` between the input area and the pie (with its `ControlLayer`, the placeholder look of a slice pulled past the rim), as tick-tock-controls' README sets it up. A click on Remove, Enter or a stroke that ends on it only aims it; pressed on the slice and pulled straight out past the rim to the notch (pie radius plus 72 px at zoom 1) and let go there, it runs; let go early, it springs back. The Table's end-to-end test checks that a click leaves the widget and that the pull removes it, once. The Table's pie now also needs the `org.ticktock.controls` QML module. Passes in the lab on Plasma 6.8.3 and 6.6.7.
@@ -145,8 +156,8 @@ What each Table pie slice does now:
 
 ## Next
 
-- Review and merge `m5-remove-pull`.
-- Then the design answers of artbook edition 5.13 (integration session, 2026-11-30): the hub text, the Table card's place and size, the amber outline for the current desktop, the overlay's dim and blur, and New without Note.
+- Review and merge `m5-remove-pull` (#17), then `m5-ed513`.
+- Then a small one: tick-tock-input's `ticktock-fake-input` with keydown and keyup (input#7) in place of the TEMPORARY `tests/e2e/fakeinput.c`, once the shell's input pin has it.
 - Everything else left in the Table's release 1 scope is blocked; see Blocked.
 
 ## Blocked (what is left, and on what)
@@ -156,9 +167,9 @@ What each Table pie slice does now:
 | The four-finger pinch out (rule 5.7) | tick-tock-input: matrix v3's `overlay` intent and its KWin script calling `Summon("")` |
 | Removing the TEMPORARY `tests/e2e/fakeinput.c` | tick-tock-input: `keydown`/`keyup` in `ticktock-fake-input` |
 | One-stroke choice from a right-drag (open point 1, rule 1.10) | tick-tock-pie-engine / tick-tock-input: a pie surface mapped before the press, or a KWin change |
-| The widget pie's hollow ring for small widgets (open point 14) | tick-tock-pie-engine: the ring form |
-| The look: pie, overlay dim, dial, previews, card size, icons (open points 5, 9, 20, 21) | tick-tock-themes, and measured plates (pp. 107 to 119) |
-| Designed names and wording: hub text, screen names, "Current", New's names (open points 2, 4, 17, 22) | The design documents (raised in open points) |
+| The widget pie's hollow ring for small widgets (open point 14; at most 2 × 2 cells, 200 px) | tick-tock-pie-engine: the ring form (the context pies thread, its task 3) |
+| The look: the pie, the dial, previews' thumbnails, icons, the card's tiles (open points 5, 20, 21) | tick-tock-themes, and measured plates (pp. 107 to 119) |
+| Designed names and wording: screen names in Other screen, New's item names (open points 17, 22) | The design documents (raised in open points) |
 | A widget from the KDE Store; real screens, pen, touch, touchpad; Meta+Space with IBus and Fcitx | The Linux machine checklist (the store download needs the maintainer's OK) |
 
 ## Milestone M0 (Groundwork): done
@@ -170,26 +181,26 @@ Merged (#1): the CMake skeleton with the layer split, an exported, versioned CMa
 Questions the design documents do not answer, and technical findings; each has a marked placeholder (`PLACEHOLDER` or `INTERPRETATION` in the code).
 
 1. **One-stroke choice from a right-drag on the Table does not work yet (technical).** When the pie's full-screen layer-shell surface maps under a held button, KWin moves the pointer focus to it and the button's release reaches neither surface (seen on Plasma 6.8.3, nested). The Table pie therefore opens as if clicked: the release keeps it open and a click chooses. Rule 1.10's one-stroke choice needs either the pie surface mapped before the press (an always-mapped surface with an empty input region) or a KWin change; for tick-tock-pie-engine and tick-tock-input to decide, possibly upstream (KDE foundations p. 11).
-2. **The hub text** (rule 5.5 "names the screen and the virtual desktop"; atlas p. 73 writes "The Table"): label "The Table", metadata "Desktop 2 · Screen 1". Order, separator and the screen's name ("Screen N") are placeholders.
-3. **New's submenu**: Folder, File, Note, read from the atlas line "New folder, file or note" (interpretation); no plate draws it.
-4. **The current desktop** in the Desktops ring carries "Current" as its metadata (placeholder; the plate shows previews instead, which are not built).
+2. **The hub text** (answered, artbook ed. 5.12): "The Table", second line "Desktop 2 · Screen 1" (middle dot); the desktop by its Plasma name, the screen by its number, each part only when there is more than one.
+3. **New's submenu** (answered, rule 5.5 ed. 5.12): Folder and File only; Note is dropped (not kept dimmed), as rule 5.5 names only the two.
+4. **The current desktop** (answered, rule 5.8 ed. 5.12): an amber outline on its preview, no "Current" label. The amber is the dial's (placeholder until tick-tock-themes).
 5. **Icons** of the eight slices are Breeze names (placeholder until tick-tock-themes' icon set); submenu items use their labels.
 6. **Which widgets the overlay shows.** Rule 5.2 lifts "the widgets"; the widget pie's Overlay only slice (rule 2.39) implies widgets that live only in the overlay. The overlay now lifts all of the Table's widgets; overlay-only widgets wait for the widget pie, and the overlay containment holds none yet.
 7. **Meta+Space across screens** (answered, #12): the shortcut stays on the first screen's overlay applet, and the router opens the overlay on the screen in use; held, on every screen. A held real chord is not tested yet (see the summon section).
 8. **Which output the pie and the overlay open on** (answered in code). Each opens on its Table's screen, so the pie opens on the screen that was right-clicked. The overlay from Meta+Space still rises on the first screen (open point 7).
-9. **Look**: the overlay's dim is a plain 45% black over KWin's blur (asked for, `m5-overlay-blur-2`); the pie is the engine's placeholder renderer.
+9. **Look**: the overlay's dim is rgba(6,8,12,0.62) (artbook ed. 5.12, final) over KWin's blur. The book's 24 px blur cannot be asked per window: KWindowEffects turns KWin's blur on or off, and its strength is one KWin setting for all windows (Linux machine checklist). The pie is the engine's renderer.
 10. **Plasma's edit mode** is off: a press and hold on bare wallpaper opens the Table pie (as case study p. 58 intends) and on a widget its widget pie. Widgets are resized and moved through the widget pie's Resize, which turns on Plasma's own edit state for that one widget (handles to resize; Plasma also lets a widget be dragged in that state, which the end-to-end test does not cover). No document says how a widget is moved under the pie; a Move slice does not exist (placeholder).
 11. **Dependencies on Plasma internals** (API churn, plan section 9): the Table uses plasma-workspace's private `containmentlayoutmanager` QML module (as Plasma's own desktop does) and calls plasmashell's `evaluateScript` slot from QML to add widgets (Note, and the overlay on a screen added later). The shell package no longer needs the folder-view containment, but still needs plasma-desktop for the rest of its copied QML (tick-tock-shell open point 7).
 12. **Keyboard focus in the overlay**: the overlay takes the keyboard exclusively so Esc works at once; a widget's own popup windows then cannot take keys while the overlay is up.
 13. **Flip slices and the menu model** (answered). Menu format 2 (tick-tock-pie-engine#5) has `checked` and the `flip` control type. Lock in place and Overlay only are switches now: a click flips one and the pie stays open, a stroke that ends on it flips it and closes (rule 2.26). While the pie stays open, Resize does not dim after Lock in place flips on; it dims the next time the pie opens.
-14. **The widget pie's hollow ring** for a widget small enough for the open center (atlas p. 74) is a pie form the engine lacks; the widget pie is always a full pie at the pointer (placeholder).
+14. **The widget pie's hollow ring** (answered, rule 2.39 ed. 5.13, plate p. 123): a widget of at most 2 × 2 cells, 200 px each way, gets the hollow ring, and the hub's text goes on a plate below it. The engine has no hollow ring yet (the context pies thread owns that change, its task 3, rule 2.32); until then the widget pie is a full pie (Interface needs).
 15. **A widget that takes right-clicks itself** (decided, `docs/decisions.md`; built in `m5-widget-rightclick`): the pie wins on the right button; the widget's own actions stay in Widget actions, keyed stably.
 16. **The shell's `defaults` comment** (fixed): it now says the Table takes a right-click on a widget for the widget pie; the `RightButton` entry stays as Plasma's fallback. Sent to tick-tock-shell by pull request.
 17. **The screen's name** in the Other screen submenu is the connector name (such as "DP-1"); the hub says "Screen N". Neither is a designed name (placeholder).
 18. **Mirror** turns every connected output on, placed where the pie's screen is, showing that screen; KWin scales the picture to each output. Extend from a mirror puts the primary on the left and the rest to its right, in their last order; Only this leaves the other outputs off with their positions kept. Interpretations of rule 5.9's three words.
 19. **A wallpaper per desktop covers the image wallpaper only.** A slideshow or another wallpaper plugin is the same on every desktop (placeholder). Switching swaps the image through the wallpaper's own settings, so the cross-fade is the image wallpaper's own.
 20. **The strip of previews** draws windows as outlines, with no thumbnails (live thumbnails on Wayland need a screencast stream per window; placeholder). It shows the aimed desktop but takes no input itself; a desktop is chosen from the ring.
-21. **The Table card's size and place** (400 by 300 at the drop point) are placeholders until plate p. 109's card is measured; re-adding a removed card on the next drop is an interpretation.
+21. **The Table card's place and size** (answered, rule 5.6 ed. 5.12): it first appears at the top right, 620 × 420 px, 120 px from the right edge and 150 px from the top. The Table's layout snaps widgets to Plasma's 16 px grid, so it lands within one cell (16 px) of that (544,160 at 624 × 416 on 1280 × 800). Its tiles (88 px on a 146 × 160 grid, four across) are not set: the folder view offers icon sizes of 64 or 96 px, not 88, and keeps its own grid (open, for tick-tock-themes or a folder view setting). Re-adding a removed card on the next drop stays an interpretation.
 22. **New ▸ Folder and New ▸ File** (decided, `docs/decisions.md`): created at once, then renamed in place in the card. The names "New Folder" and "New File.txt" stay placeholders.
 - Placeholder names chosen at M0 by the integration session, not by a design document: CMake package `TickTockTable`, targets `TickTock::TableCore`/`TickTock::TableHost`, QML URI `org.ticktock.table`, and now the plugin ids `org.ticktock.table` and `org.ticktock.table.overlay`. To confirm or rename before other projects depend on them.
 - Toolchain minimums (CMake 3.24, Qt 6.8, KDE Frameworks 6.13) are the lowest that Debian 13 brings; whether release 1 needs lower or higher ones follows from the 6.6 LTS question (plan section 10).
@@ -219,4 +230,5 @@ Questions the design documents do not answer, and technical findings; each has a
 - **tick-tock-shell** (pull request opened): the shell package's `layout.js` and `defaults` from `src/host/shell/`. The shell's build must have tick-tock-table's packages staged next to its own (they are, in `<build>/share`), and an installed shell needs tick-tock-table installed.
 - **tick-tock-input** (on its list, tick-tock-shell docs/status.md, Follow-ups): `keydown K` / `keyup K` in `ticktock-fake-input`, after which the Table's TEMPORARY `tests/e2e/fakeinput.c` goes; and the four-finger pinch out in matrix v3, calling the Table's `Summon("")` (see Interfaces).
 - **tick-tock-context-pies** (maintainer decision, `docs/decisions.md`): a dynamic pie built from any element's own context menu (an app's DBusMenu or Qt menu) where no case-specific pie exists. The Table builds only the applet part (a widget's `contextualActions` in its widget pie).
+- **tick-tock-pie-engine (through the context pies thread, its task 3)**: the hollow ring around a small widget (rule 2.39, ed. 5.13: at most 2 × 2 cells, 200 px each way; the hub's text on a plate below the ring). The Table would then ask for it when the widget fits.
 - **tick-tock-pie-engine / tick-tock-input** (no change requested yet): open point 1 (one-stroke choice when the pie's surface maps under a held button). The engine's `levels` slice maps carry no `id`; the Table maps slices to items by `index`, which is enough.

@@ -13,6 +13,7 @@ QString TablePieMenu::document(const QVariantMap &state) const
     using namespace Qt::StringLiterals;
     ticktock::table::TableState st;
     st.screenName = state.value(u"screenName"_s).toString().toStdString();
+    st.screenCount = state.value(u"screenCount"_s, 1).toInt();
     st.currentDesktop = state.value(u"currentDesktop"_s).toString().toStdString();
     const QVariantList desktops = state.value(u"desktops"_s).toList();
     for (const QVariant &d : desktops) {
@@ -26,7 +27,6 @@ QString TablePieMenu::document(const QVariantMap &state) const
     st.overlayAvailable = flag("overlayAvailable");
     st.canPaste = flag("canPaste");
     st.canCreateFiles = flag("canCreateFiles");
-    st.canCreateNote = flag("canCreateNote");
     st.canChangeScreens = flag("canChangeScreens");
     st.canArrangeScreens = flag("canArrangeScreens");
     st.canCreateDesktop = flag("canCreateDesktop");

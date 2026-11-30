@@ -131,27 +131,30 @@ Slice tablePie(const TableState &state)
 
     Slice root;
     root.id = "table";
-    // INTERPRETATION: the atlas diagram (p. 73) writes "The Table" in the hub,
-    // and rule 5.5 says the hub names the screen and the virtual desktop, so
-    // the label is the Table and the metadata line names the desktop and the
-    // screen. The order and the separator are placeholders.
+    // Rule 5.5 (artbook ed. 5.12): "The Table", second line "Desktop 2 ·
+    // Screen 1": the desktop by its Plasma name, the screen by its number,
+    // each part only when there is more than one.
     root.label = "The Table";
-    if (!desktopName.empty() && !state.screenName.empty()) {
-        root.description = desktopName + " · " + state.screenName;
-    } else {
-        root.description = desktopName.empty() ? state.screenName : desktopName;
+    std::vector<std::string> parts;
+    if (state.desktops.size() > 1 && !desktopName.empty()) {
+        parts.push_back(desktopName);
+    }
+    if (state.screenCount > 1 && !state.screenName.empty()) {
+        parts.push_back(state.screenName);
+    }
+    for (std::size_t i = 0; i < parts.size(); ++i) {
+        root.description += (i ? " · " : "") + parts[i];
     }
 
     const bool unlocked = !state.widgetsLocked;
 
-    // New: "New folder, file or note" (atlas p. 73). The submenu and its
-    // order follow that line (interpretation; no plate draws it).
+    // New: Folder and File (rule 5.5, artbook ed. 5.12), created at once in
+    // the Table card with the name ready to edit.
     Slice newMenu = submenu("new",
                             "New",
                             {
                                 leaf("folder", "Folder", actions::New, {{"kind", "folder"}}, state.canCreateFiles),
                                 leaf("file", "File", actions::New, {{"kind", "file"}}, state.canCreateFiles),
-                                leaf("note", "Note", actions::New, {{"kind", "note"}}, state.canCreateNote && unlocked),
                             });
 
     Slice screens = submenu("screens",
@@ -173,9 +176,8 @@ Slice tablePie(const TableState &state)
     std::vector<Slice> desktopItems;
     for (const auto &d : state.desktops) {
         Slice s = leaf("desktop:" + d.id, d.name, actions::ActivateDesktop, {{"desktop", d.id}});
-        if (d.id == state.currentDesktop) {
-            s.description = "Current"; // PLACEHOLDER wording; the plate shows previews, not text.
-        }
+        // The current desktop is marked by an amber outline on its preview,
+        // with no "Current" label (rule 5.8, artbook ed. 5.12).
         desktopItems.push_back(std::move(s));
     }
     desktopItems.push_back(leaf("new-desktop", "New", actions::NewDesktop, {}, state.canCreateDesktop));
