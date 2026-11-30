@@ -17,6 +17,8 @@ KCM.SimpleKCM {
     property var cfg_lockedWidgetsDefault: []
     property var cfg_overlayOnlyWidgets: []
     property var cfg_overlayOnlyWidgetsDefault: []
+    property int cfg_tableCard: -1
+    property int cfg_tableCardDefault: -1
     property var cfg_desktopWallpapers: []
     property var cfg_desktopWallpapersDefault: []
 

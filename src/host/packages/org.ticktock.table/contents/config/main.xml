@@ -20,6 +20,11 @@
     <entry name="wallpaperPerDesktop" type="Bool">
       <default>false</default>
     </entry>
+    <!-- The Table card (rule 5.6): the id of the folder view widget that
+         shows ~/Desktop, or -1 before the first file is dropped. -->
+    <entry name="tableCard" type="Int">
+      <default>-1</default>
+    </entry>
     <!-- The image of each virtual desktop, as "<desktop id> <image URL>". -->
     <entry name="desktopWallpapers" type="StringList">
       <default></default>

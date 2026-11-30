@@ -17,12 +17,15 @@ install(FILES ticktock_table_host.h DESTINATION "${KDE_INSTALL_INCLUDEDIR}/TickT
 # The QML module org.ticktock.table.host: what the Table's QML cannot do from
 # QML alone. Screens (Mirror, Extend, Only this) on libkscreen, which is
 # optional: without it those slices stay dimmed. Other screen on libplasma.
+# The Table card's drops on KIO.
 find_package(Qt6 ${QT_MIN_VERSION} REQUIRED COMPONENTS Qml Gui)
 find_package(KF6Screen 6 QUIET)
+find_package(KF6 ${KF_MIN_VERSION} REQUIRED COMPONENTS KIO GuiAddons)
 ecm_add_qml_module(TickTockTableHostQml URI "org.ticktock.table.host" VERSION 0.1 GENERATE_PLUGIN_SOURCE)
 target_include_directories(TickTockTableHostQml PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/qml")
-target_sources(TickTockTableHostQml PRIVATE qml/screenlayout.cpp qml/screenlayout.h qml/tablescreens.cpp qml/tablescreens.h)
-target_link_libraries(TickTockTableHostQml PRIVATE Qt6::Qml Qt6::Gui Plasma::Plasma TickTock::TableCore)
+target_sources(TickTockTableHostQml PRIVATE qml/screenlayout.cpp qml/screenlayout.h qml/tablescreens.cpp qml/tablescreens.h
+    qml/tablecard.cpp qml/tablecard.h)
+target_link_libraries(TickTockTableHostQml PRIVATE Qt6::Qml Qt6::Gui Plasma::Plasma KF6::KIOWidgets KF6::GuiAddons TickTock::TableCore)
 if(KF6Screen_FOUND)
     target_link_libraries(TickTockTableHostQml PRIVATE KF6::Screen)
     target_compile_definitions(TickTockTableHostQml PRIVATE TICKTOCK_WITH_KSCREEN)
