@@ -112,6 +112,7 @@ bool TableCard::paste(QObject *window)
     for (const QString &format : data->formats()) {
         copy->setData(format, data->data(format));
     }
+    qInfo() << "tick-tock-table: pasting" << copy->urls() << "formats" << copy->formats();
     KIO::PasteJob *job = KIO::paste(copy, folder());
     copy->setParent(job);
     if (auto *w = qobject_cast<QWindow *>(window)) {
@@ -119,7 +120,8 @@ bool TableCard::paste(QObject *window)
     }
     connect(job, &KIO::PasteJob::itemCreated, this, &TableCard::landed);
     connect(job, &KJob::result, this, [this](KJob *j) {
-        Q_EMIT finished(j->error() == 0, j->errorString());
+        // The code too: some (a cancel) come with no text.
+        Q_EMIT finished(j->error() == 0, j->error() ? j->errorString() + QStringLiteral(" (KIO error %1)").arg(j->error()) : QString());
     });
     return true;
 }

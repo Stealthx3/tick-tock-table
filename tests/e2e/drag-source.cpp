@@ -118,8 +118,12 @@ int main(int argc, char **argv)
     if (copy) {
         // The clipboard owner must stay alive while the Table pastes.
         window.resize(300, 200);
+        // Once: a new selection on every focus gain would replace the
+        // clipboard's offer while the Table reads it.
         QObject::connect(&app, &QGuiApplication::focusWindowChanged, &app, [&urls](QWindow *focus) {
-            if (focus) {
+            static bool done = false;
+            if (focus && !done) {
+                done = true;
                 auto *mime = new QMimeData;
                 mime->setUrls(urls);
                 QGuiApplication::clipboard()->setMimeData(mime);
