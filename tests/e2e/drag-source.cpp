@@ -5,7 +5,9 @@
 // (as text/x-moz-url, copy only) when the left button is dragged on it, as a file
 // manager does. Tests only. Usage: table-drag-source <url> [<url>...]
 
+#include <QClipboard>
 #include <QDrag>
+#include <QTimer>
 #include <QGuiApplication>
 #include <QMimeData>
 #include <QMouseEvent>
@@ -71,11 +73,29 @@ private:
 int main(int argc, char **argv)
 {
     QGuiApplication app(argc, argv);
+    QStringList args = app.arguments().mid(1);
+    const bool copy = !args.isEmpty() && args.first() == QStringLiteral("--copy");
+    if (copy) {
+        args.removeFirst();
+    }
     QList<QUrl> urls;
-    for (const QString &arg : app.arguments().mid(1)) {
+    for (const QString &arg : args) {
         urls << QUrl(arg);
     }
     Source window(urls);
+    if (copy) {
+        // The clipboard owner must stay alive while the Table pastes.
+        window.resize(300, 200);
+        QObject::connect(&app, &QGuiApplication::focusWindowChanged, &app, [&urls](QWindow *focus) {
+            if (focus) {
+                auto *mime = new QMimeData;
+                mime->setUrls(urls);
+                QGuiApplication::clipboard()->setMimeData(mime);
+                std::printf("table-drag-source: on the clipboard\n");
+                std::fflush(stdout);
+            }
+        });
+    }
     window.show();
     return app.exec();
 }

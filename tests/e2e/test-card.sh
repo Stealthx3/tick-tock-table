@@ -49,6 +49,7 @@ printf 'XDG_DESKTOP_DIR="%s/Desktop"\n' "$home" >"$home/config/user-dirs.dirs"
 mkdir -p "$home/files"
 echo hello >"$home/files/hello.txt"
 echo second >"$home/files/second.txt"
+echo third >"$home/files/third.txt"
 
 cat >"$home/session.sh" <<'SESSION'
 #!/bin/sh
@@ -106,6 +107,43 @@ echo "source_kept=$(ls "$h/files" | tr '\n' ' ')" >>"$r"
 # second file into the same card.
 drop second.txt 150
 echo "landed_two=$(ls "$h/Desktop" 2>/dev/null | tr '\n' ' ')" >>"$r"
+
+flick() {
+    p=""
+    for d in 30 70 120 180 260; do
+        p="$p move $(awk -v x="$1" -v y="$2" -v a="$3" -v d="$d" 'BEGIN { r = a * 3.14159265 / 180; printf "%d %d", x + d * sin(r), y - d * cos(r) }') sleep 40"
+    done
+    echo "$p"
+}
+# choose X Y SLICE [ITEM]: the Table pie at (X, Y), a flick and a click on
+# SLICE and, in its submenu, on ITEM; directions as the Table logs them.
+choose() {
+    "$TT_FAKE" move "$1" "$2" sleep 300 click right sleep 700
+    line=$(grep 'Table pie open at' "$log" | tail -n 1 | sed 's/.*open at //; s/ hub .*//')
+    angle=$(echo "${line#*:}" | tr ',' '\n' | sed -n "s/^$3@//p")
+    "$TT_FAKE" move "$1" "$2" sleep 100 $(flick "$1" "$2" "$angle") sleep 200 click left sleep 1000
+    if [ -n "${4:-}" ]; then
+        sub=$(grep 'submenu .* open at' "$log" | tail -n 1 | sed 's/.*open at //')
+        at=${sub%%:*}; sx=${at%,*}; sy=${at#*,}
+        a2=$(echo "${sub#*:}" | tr ',' '\n' | sed -n "s/^$4@//p")
+        "$TT_FAKE" move "$sx" "$sy" sleep 200 $(flick "$sx" "$sy" "$a2") sleep 200 click left sleep 1500
+    fi
+}
+
+# New: Folder and File land in the card's folder (rule 5.6).
+choose 1000 450 new folder
+choose 1000 450 new file
+echo "created=$(ls "$h/Desktop" | tr '\n' ' ')" >>"$r"
+
+# Paste: a file on the clipboard lands in the card's folder.
+"$TT_WIDGET" --copy "file://$h/files/third.txt" >"$h/copy.log" 2>&1 &
+copier=$!
+for i in $(seq 1 25); do grep -q 'on the clipboard' "$h/copy.log" && break; sleep 0.2; done
+sleep 0.5
+choose 1000 450 paste
+echo "pasted=$(ls "$h/Desktop" | tr '\n' ' ')" >>"$r"
+kill $copier 2>/dev/null
+
 echo "cards=$(script 'print(desktops()[0].widgets("org.kde.plasma.folder").length)')" >>"$r"
 echo "card_url=$(script 'var w = desktops()[0].widgets("org.kde.plasma.folder")[0]; w.currentConfigGroup = ["General"]; print(w.readConfig("url"))')" >>"$r"
 echo "card_id=$(script 'var d = desktops()[0]; var w = d.widgets("org.kde.plasma.folder")[0]; d.currentConfigGroup = ["General"]; print(d.readConfig("tableCard") == w.id)')" >>"$r"
@@ -130,8 +168,10 @@ check '^cards_start= ?0$' "the Table did not start without a card"
 check '^menu_hello.txt=1$' "the drop on bare wallpaper did not reach the Table card"
 check '^card_added=1$' "the first drop did not add the Table card"
 check '^landed_one=hello.txt $' "the first file did not land in ~/Desktop"
-check '^source_kept=hello.txt second.txt $' "Copy Here did not leave the source file in place"
+check '^source_kept=hello.txt second.txt third.txt $' "Copy Here did not leave the source file in place"
 check '^landed_two=hello.txt second.txt $' "the second file did not land in ~/Desktop"
+check '^created=New File.txt New Folder hello.txt second.txt $' "New folder and New file did not land in ~/Desktop"
+check '^pasted=New File.txt New Folder hello.txt second.txt third.txt $' "Paste did not land the copied file in ~/Desktop"
 check '^cards= ?1$' "there is not exactly one Table card"
 check '^card_url= ?desktop:/' "the card does not show the desktop folder"
 check '^card_id= ?true' "the Table does not know its card"

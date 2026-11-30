@@ -12,9 +12,17 @@
 
 Still to check on the Linux machine (checklist below): Meta+Space with IBus and with Fcitx 5 selected as the virtual keyboard in System Settings, and with `grp:win_space_toggle` set, to see whether KWin's global shortcut or the input method wins.
 
-## The Table card (rule 5.6): in review
+## Paste, New folder and New file (rules 5.5, 5.6): in review
 
-Branch `m5-table-card`. Files live in a Table card, not on the wallpaper: Plasma's folder view widget on ~/Desktop (`desktop:/`), added the first time a file is dropped on bare wallpaper.
+Branch `m5-card-paste-new`. The Table pie's Paste and New's Folder and File land in the Table card's folder (~/Desktop), adding the card at the pie first if it is not there yet.
+
+- **Paste** is offered when the system clipboard holds something KIO can paste (read through KGuiAddons' `KSystemClipboard`, which plasmashell can see without keyboard focus), and pastes as Plasma's folder view does: files are copied, or moved when they were cut; other data becomes a new file whose name KIO asks for. Dimmed otherwise, and on a locked Table.
+- **New ▸ Folder** and **New ▸ File** make an empty "New Folder" or "New File.txt" (with a number when the name is taken), with no name dialog: the file is renamed in the card (interpretation; placeholder names, open point 22).
+- **End to end** (`tick-tock-table.e2e.card` grows): New ▸ Folder and New ▸ File land in ~/Desktop; a file put on the clipboard by a test window is pasted from the Table pie into ~/Desktop. Passes in the lab on Plasma 6.8.3 and 6.6.7 (full integration ctest 60/60 and 58/58).
+- Fixed on the way: pasting straight from the system clipboard's own data crashed plasmashell (the data can go away while KIO reads it); the Table now pastes a copy.
+
+## The Table card (rule 5.6): done, merged (#9)
+ Files live in a Table card, not on the wallpaper: Plasma's folder view widget on ~/Desktop (`desktop:/`), added the first time a file is dropped on bare wallpaper.
 
 - **The drop**: local files dropped on bare wallpaper land in ~/Desktop through KIO's own drop job (`TableCard` in `org.ticktock.table.host`), the one the folder view uses, so KIO asks Move, Copy or Link (or follows the modifiers) as on Plasma's desktop. Widgets from the picker and URLs that are not local files keep Plasma's handling. Files already in ~/Desktop are not landed again.
 - **The card**: added once, where the file was dropped (400 by 300, placeholder size), and remembered in the Table's settings (`tableCard`). It is a widget like any other: it moves, resizes, rides the overlay and has its widget pie. A file dropped on the card itself goes to its folder view. If the card is removed, the next file dropped on bare wallpaper adds it again (interpretation).
@@ -81,8 +89,8 @@ What each Table pie slice does now:
 |---|---|
 | Add widget | Plasma's widget picker (the containment's "add widgets" action). |
 | Widgets | Opens or closes the widget overlay. |
-| Paste | Dimmed. PLACEHOLDER: pasting lands in the Table card (rule 5.6); the card exists now, Paste is next. |
-| New | Folder and File dimmed until they land in the Table card (next); Note adds Plasma's note widget when it is installed. |
+| Paste | Pastes the clipboard into the Table card's folder; dimmed when there is nothing to paste. |
+| New | Folder and File make a new folder or empty file in the Table card's folder; Note adds Plasma's note widget when it is installed. |
 | Screens | Mirror, Extend and Only this through libkscreen (#5); Arrange opens the display settings. |
 | Desktops | Every virtual desktop (switches through KWin's D-Bus) plus New (creates one). |
 | Settings | The containment's settings dialog. |
@@ -90,8 +98,7 @@ What each Table pie slice does now:
 
 ## Next
 
-- Review and merge `m5-table-card`.
-- Paste, New folder and New file in the Table pie, landing in the Table card (rules 5.5, 5.6); they stay dimmed until then.
+- Review and merge `m5-card-paste-new`.
 - The rest of the Table's release 1 scope: the clock-dial wallpaper (5.4), the overlay's four-finger pinch and "held: every screen" (5.7).
 
 ## Milestone M0 (Groundwork): done
@@ -123,6 +130,7 @@ Questions the design documents do not answer, and technical findings; each has a
 19. **A wallpaper per desktop covers the image wallpaper only.** A slideshow or another wallpaper plugin is the same on every desktop (placeholder). Switching swaps the image through the wallpaper's own settings, so the cross-fade is the image wallpaper's own.
 20. **The strip of previews** draws windows as outlines, with no thumbnails (live thumbnails on Wayland need a screencast stream per window; placeholder). It shows the aimed desktop but takes no input itself; a desktop is chosen from the ring.
 21. **The Table card's size and place** (400 by 300 at the drop point) are placeholders until plate p. 109's card is measured; re-adding a removed card on the next drop is an interpretation.
+22. **New ▸ Folder and New ▸ File ask no name**: they make "New Folder" and "New File.txt" and the name is changed in the card. Plasma's own Create New asks first; no document says which the Table does (interpretation, placeholder names).
 - Placeholder names chosen at M0 by the integration session, not by a design document: CMake package `TickTockTable`, targets `TickTock::TableCore`/`TickTock::TableHost`, QML URI `org.ticktock.table`, and now the plugin ids `org.ticktock.table` and `org.ticktock.table.overlay`. To confirm or rename before other projects depend on them.
 - Toolchain minimums (CMake 3.24, Qt 6.8, KDE Frameworks 6.13) are the lowest that Debian 13 brings; whether release 1 needs lower or higher ones follows from the 6.6 LTS question (plan section 10).
 - Upstream packaging bug: `PlasmaConfig.cmake` (libplasma, seen on Plasma 6.6.7 in Ubuntu 26.04) links `KF6::ConfigCore` without finding KF6Config, so `find_package(Plasma)` fails alone. Worked around in `CMakeLists.txt` by finding `KF6 Config` first. To report upstream (KDE foundations p. 11).
