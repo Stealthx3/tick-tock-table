@@ -24,7 +24,14 @@ Window {
     LayerShell.Window.layer: LayerShell.Window.LayerOverlay
     LayerShell.Window.anchors: LayerShell.Window.AnchorTop | LayerShell.Window.AnchorBottom | LayerShell.Window.AnchorLeft | LayerShell.Window.AnchorRight
     LayerShell.Window.exclusionZone: -1
-    LayerShell.Window.keyboardInteractivity: LayerShell.Window.KeyboardInteractivityExclusive
+    // While a held stroke from the Table goes on, the pie takes no keyboard:
+    // taking it would deactivate the Table's window, and Qt then cancels the
+    // press's grab there, so the release would reach no one (open point 1).
+    LayerShell.Window.keyboardInteractivity: strokeHeld ? LayerShell.Window.KeyboardInteractivityNone : LayerShell.Window.KeyboardInteractivityExclusive
+
+    /// The pie was opened by a held press on the Table, whose surface keeps
+    /// the stroke; false once the stroke ends.
+    property bool strokeHeld: false
 
     property alias controller: pie
 
@@ -57,7 +64,21 @@ Window {
     PieController {
         id: pie
         screen: Qt.rect(0, 0, win.width, win.height)
-        onClosed: win.visible = false
+        onClosed: {
+            win.strokeHeld = false;
+            win.visible = false;
+        }
+        onChanged: {
+            if (win.strokeHeld && !held) {
+                // Released on the pie: it stays open as clicked and now
+                // takes every input (rule 1.11).
+                win.strokeHeld = false;
+                console.info("tick-tock-table: stroke released, pie", open ? "open" : "closed");
+                if (open) {
+                    win.requestActivate();
+                }
+            }
+        }
     }
     // tick-tock-controls' host between the input and the pie: it runs the
     // widget pie's Remove, pulled past the rim (rule 2.14), and draws it.

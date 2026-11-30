@@ -254,8 +254,65 @@ static void testWidgetPie()
 #endif
 }
 
+// A widget's separators and actions with no text (Plasma's contextual
+// actions have both) are left out; one bad item never refuses the pie.
+static void testBadOwnActions()
+{
+    WidgetState st;
+    st.id = "7";
+    st.actions = {{"", "", true, ""}, {"   ", "edit-delete", true, ""}, {"Ping", "view-refresh", true, ""}};
+    CHECK((ownActionKeys(st.actions) == std::vector<std::string>{"", "", "Ping"}));
+    const Slice pie = widgetPie(st);
+    const Slice *own = child(pie, "widget-actions");
+    CHECK(own && own->items.size() == 1 && own->items[0].id == "action:ping" && own->items[0].actionArgs.at("action") == "Ping");
+    CHECK(widgetPieDocument(st).find("\"label\":\"\"") == std::string::npos);
+
+    // Only blank ones: Widget actions stays in its place, dimmed.
+    st.actions = {{"", "", true, ""}, {"", "", true, "sep"}};
+    const Slice none = widgetPie(st);
+    CHECK(none.items.size() == 8 && !child(none, "widget-actions")->enabled && child(none, "widget-actions")->items.empty());
+
+    // sanitizeMenu, for any menu: a blank label is dropped, a taken id renamed,
+    // a submenu left empty dimmed in its place.
+    Slice root;
+    root.id = "r";
+    root.label = "Root";
+    Slice a;
+    a.id = "a";
+    a.label = "A";
+    a.actionType = "x";
+    Slice blankItem = a;
+    blankItem.id = "b";
+    blankItem.label = " ";
+    Slice sub;
+    sub.id = "sub";
+    sub.label = "Sub";
+    sub.items = {blankItem};
+    root.items = {a, a, blankItem, sub};
+    const std::vector<std::string> changes = sanitizeMenu(root);
+    CHECK((ids(root) == std::vector<std::string>{"a", "a-2", "sub"}));
+    CHECK(root.items[2].items.empty() && !root.items[2].enabled && !root.items[2].actionType.empty());
+    CHECK(changes.size() == 4);
+
+#ifdef TICKTOCK_WITH_PIEENGINE
+    namespace pe = ticktock::pieengine;
+    st.actions = {{"", "", true, ""}, {"Ping", "", true, ""}, {"ping", "", true, ""}};
+    const pe::MenuReadResult read = pe::readMenu(widgetPieDocument(st));
+    for (const auto &e : read.errors) {
+        std::fprintf(stderr, "engine refused the widget pie with blank actions: %s\n", e.c_str());
+    }
+    CHECK(read.menu.has_value());
+    const pe::MenuReadResult readRoot = pe::readMenu(toMenuDocument(root));
+    for (const auto &e : readRoot.errors) {
+        std::fprintf(stderr, "engine refused a sanitized menu: %s\n", e.c_str());
+    }
+    CHECK(readRoot.menu.has_value());
+#endif
+}
+
 int main()
 {
+    testBadOwnActions();
     testOrder();
     testDimmingKeepsSlots();
     testDocument();
