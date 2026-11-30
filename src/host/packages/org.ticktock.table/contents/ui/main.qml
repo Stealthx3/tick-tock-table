@@ -78,6 +78,8 @@ ContainmentItem {
             desktops: desktops,
             currentDesktop: String(virtualDesktops.currentDesktop),
             widgetsLocked: Plasmoid.immutable,
+            // Widgets ▸ Remove: every widget on this Table, the card included.
+            widgets: Host.TableScreens.widgets(Plasmoid),
             overlayAvailable: root.overlay !== null,
             // Paste, New folder and New file land in the Table card (rule 5.6).
             canPaste: Host.TableCard.canPaste(),
@@ -196,6 +198,18 @@ ContainmentItem {
         case "table.overlay.toggle":
             root.toggleOverlay();
             break;
+        case "table.widget.remove": {
+            // Widgets ▸ Remove, pulled past the rim (rule 2.14).
+            // Never the Table's own overlay applet.
+            const applet = Plasmoid.applets.find(a => String(a.id) === args.widget && a.pluginName !== root.overlayPlugin);
+            if (applet) {
+                console.info("tick-tock-table: removing widget", args.widget, applet.title);
+                applet.internalAction("remove").trigger();
+            } else {
+                console.warn("tick-tock-table: the widget is gone:", args.widget);
+            }
+            break;
+        }
         case "table.settings":
             Plasmoid.internalAction("configure").trigger();
             break;

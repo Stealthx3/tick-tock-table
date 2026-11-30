@@ -66,6 +66,7 @@ static TableState everythingPossible()
     st.desktops = {{"d1", "Desktop 1"}, {"d2", "Desktop 2"}, {"d3", "Desktop 3"}};
     st.currentDesktop = "d2";
     st.overlayAvailable = true;
+    st.widgets = {{"7", "Clock"}, {"9", "Notes"}};
     st.canPaste = true;
     st.canCreateFiles = true;
     st.screenCount = 2;
@@ -81,8 +82,8 @@ static void testOrder()
 {
     const Slice pie = tablePie(everythingPossible());
     // Rule 5.5: clockwise from the top.
-    CHECK((labels(pie) == std::vector<std::string>{"Add widget", "Widgets", "Paste", "New", "Screens", "Desktops", "Settings", "Wallpaper"}));
-    CHECK((ids(pie) == std::vector<std::string>{"add-widget", "widgets", "paste", "new", "screens", "desktops", "settings", "wallpaper"}));
+    CHECK((labels(pie) == std::vector<std::string>{"Widgets", "(open)", "Paste", "New", "Screens", "Desktops", "Settings", "Wallpaper"}));
+    CHECK((ids(pie) == std::vector<std::string>{"widgets", "open", "paste", "new", "screens", "desktops", "settings", "wallpaper"}));
     // Paste keeps its anchored slot on the right: item 2 of 8 points to 3 o'clock.
     CHECK(pie.items.size() == 8 && pie.items[2].id == "paste");
 
@@ -111,8 +112,23 @@ static void testOrder()
     }
 
     // Leaves carry the host's action types; submenus carry none.
-    CHECK(child(pie, "widgets")->actionType == std::string(actions::ToggleOverlay));
-    CHECK(child(pie, "add-widget")->actionType == std::string(actions::AddWidget));
+    // Widgets, a category (maintainer decision, 2026-11-30): Add widget…
+    // in line with it (the first of three: 0°, so a straight stroke reaches
+    // it), Manage widgets and Remove at 120° and 240°, none facing back.
+    const Slice *widgets = child(pie, "widgets");
+    CHECK(widgets && widgets->enabled && (ids(*widgets) == std::vector<std::string>{"add-widget", "manage", "remove"}));
+    CHECK(widgets && (labels(*widgets) == std::vector<std::string>{"Add widget…", "Manage widgets", "Remove"}));
+    CHECK(widgets && widgets->items[0].actionType == std::string(actions::AddWidget));
+    CHECK(widgets && widgets->items[1].actionType == std::string(actions::ToggleOverlay) && widgets->items[1].enabled);
+    // Remove: the Table's widgets, each pulled past the rim to run.
+    const Slice *remove = widgets ? child(*widgets, "remove") : nullptr;
+    CHECK(remove && (ids(*remove) == std::vector<std::string>{"widget:7", "widget:9"}));
+    CHECK(remove && (labels(*remove) == std::vector<std::string>{"Clock", "Notes"}));
+    CHECK(remove && remove->items[0].pull && remove->items[0].enabled && remove->items[0].actionType == std::string(actions::RemoveTableWidget));
+    CHECK(remove && remove->items[1].actionArgs.at("widget") == "9");
+    CHECK(tablePieDocument(everythingPossible()).find("\"id\":\"widget:7\",\"label\":\"Clock\",\"control\":{\"type\":\"pull\"}") != std::string::npos);
+    // The freed 1:30 slot: a dimmed placeholder.
+    CHECK(child(pie, "open") && !child(pie, "open")->enabled);
     CHECK(child(pie, "settings")->actionType == std::string(actions::Settings));
     CHECK(wallpaper && wallpaper->actionType.empty());
 }
@@ -125,9 +141,12 @@ static void testDimmingKeepsSlots()
     st.currentDesktop = "d1";
     const Slice pie = tablePie(st);
     // Same eight slots in the same order (rules 2.28, 2.30): nothing closes up.
-    CHECK((ids(pie) == std::vector<std::string>{"add-widget", "widgets", "paste", "new", "screens", "desktops", "settings", "wallpaper"}));
-    CHECK(!child(pie, "add-widget")->enabled);
+    CHECK((ids(pie) == std::vector<std::string>{"widgets", "open", "paste", "new", "screens", "desktops", "settings", "wallpaper"}));
+    // Locked, with no overlay: nothing in Widgets can run, so it dims whole;
+    // with no widgets, Remove stays in its place, dimmed.
     CHECK(!child(pie, "widgets")->enabled);
+    CHECK(child(pie, "widgets")->items.size() == 3 && !child(pie, "widgets")->items[2].enabled && child(pie, "widgets")->items[2].items.empty());
+    CHECK(!child(pie, "open")->enabled);
     CHECK(!child(pie, "paste")->enabled);
     CHECK(child(pie, "settings")->enabled);
     const Slice *wallpaper = child(pie, "wallpaper");
@@ -144,7 +163,7 @@ static void testDocument()
     const std::string doc = tablePieDocument(st);
     CHECK(doc.rfind("{\"format\":\"org.ticktock.menu\",\"version\":2,\"menu\":{\"id\":\"table\"", 0) == 0);
     CHECK(doc.find("Odd \\\"name\\\"\\\\\\n") != std::string::npos);
-    CHECK(doc.find("\"enabled\":false") == std::string::npos);
+    CHECK(doc.find("\"enabled\":false") == doc.rfind("\"enabled\":false")); // only the freed slot, "(open)", is dimmed
 
 #ifdef TICKTOCK_WITH_PIEENGINE
     namespace pe = ticktock::pieengine;
@@ -161,7 +180,7 @@ static void testDocument()
         CHECK(pe::validate(*read.menu).empty());
         CHECK(read.menu->root.items.size() == 8);
         CHECK(read.menu->root.items[2].id == "paste");
-        // Laid out by the engine in the middle of a screen: Add widget at
+        // Laid out by the engine in the middle of a screen: Widgets at
         // 12 o'clock and Paste at 3 o'clock (rule 5.5, rule 2.31).
         const pe::PieGeometry g = pe::layoutLevel(read.menu->root.items.size(), {}, {960, 540}, {0, 0, 1920, 1080}, 1.0, 0, 0, pe::Metrics{});
         CHECK(g.form == pe::PieForm::Full);

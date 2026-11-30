@@ -3,6 +3,8 @@
 
 #include "tablescreens.h"
 
+#include <QVariantMap>
+
 #include <Plasma/Applet>
 #include <Plasma/Containment>
 #include <Plasma/Corona>
@@ -67,6 +69,22 @@ void addApplet(C *containment, Plasma::Applet *applet, const QRectF &hint, long)
 }
 
 } // namespace
+
+QVariantList TableScreens::widgets(QObject *object) const
+{
+    QVariantList out;
+    const auto *containment = qobject_cast<Plasma::Containment *>(object);
+    if (!containment) {
+        return out;
+    }
+    for (Plasma::Applet *applet : containment->applets()) {
+        // Not the Table's own overlay applet, which is part of the Table.
+        if (applet && !applet->destroyed() && applet->pluginMetaData().pluginId() != QLatin1String("org.ticktock.table.overlay")) {
+            out.append(QVariantMap{{QStringLiteral("id"), QString::number(applet->id())}, {QStringLiteral("name"), applet->title()}});
+        }
+    }
+    return out;
+}
 
 QStringList TableScreens::otherScreens(QObject *object) const
 {

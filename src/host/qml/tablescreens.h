@@ -10,6 +10,7 @@
 
 #include <QObject>
 #include <QStringList>
+#include <QVariantList>
 #include <qqmlregistration.h>
 
 class TableScreens : public QObject
@@ -25,6 +26,12 @@ public:
     /// containment in the same activity, by screen name, in screen order.
     /// `applet` is the widget's Plasma::Applet (`Plasmoid` of the widget).
     Q_INVOKABLE QStringList otherScreens(QObject *applet) const;
+
+    /// The widgets on `containment`'s Table, as [{id, name}] in its order,
+    /// leaving out the Table's own overlay applet and any widget removed and
+    /// waiting to be deleted (Plasma keeps it a while so the removal can be
+    /// undone).
+    Q_INVOKABLE QVariantList widgets(QObject *containment) const;
 
     /// Moves the widget to the Table on `screenName`. False when there is none.
     Q_INVOKABLE bool moveToScreen(QObject *applet, const QString &screenName) const;
