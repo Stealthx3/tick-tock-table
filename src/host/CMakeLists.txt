@@ -20,13 +20,13 @@ install(FILES ticktock_table_host.h DESTINATION "${KDE_INSTALL_INCLUDEDIR}/TickT
 # The Table card's drops on KIO.
 find_package(Qt6 ${QT_MIN_VERSION} REQUIRED COMPONENTS Qml Gui DBus)
 find_package(KF6Screen 6 QUIET)
-find_package(KF6 ${KF_MIN_VERSION} REQUIRED COMPONENTS KIO GuiAddons Package)
+find_package(KF6 ${KF_MIN_VERSION} REQUIRED COMPONENTS KIO GuiAddons Package WindowSystem)
 ecm_add_qml_module(TickTockTableHostQml URI "org.ticktock.table.host" VERSION 0.1 GENERATE_PLUGIN_SOURCE)
 target_include_directories(TickTockTableHostQml PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/qml")
 target_sources(TickTockTableHostQml PRIVATE qml/screenlayout.cpp qml/screenlayout.h qml/tablescreens.cpp qml/tablescreens.h
     qml/tablecard.cpp qml/tablecard.h qml/tablepackages.cpp qml/tablepackages.h
-    qml/overlayrouter.cpp qml/overlayrouter.h)
-target_link_libraries(TickTockTableHostQml PRIVATE Qt6::Qml Qt6::Gui Plasma::Plasma KF6::KIOWidgets KF6::GuiAddons KF6::Package Qt6::DBus TickTock::TableCore)
+    qml/overlayrouter.cpp qml/overlayrouter.h qml/tableeffects.cpp qml/tableeffects.h)
+target_link_libraries(TickTockTableHostQml PRIVATE Qt6::Qml Qt6::Gui Plasma::Plasma KF6::KIOWidgets KF6::GuiAddons KF6::Package KF6::WindowSystem Qt6::DBus TickTock::TableCore)
 if(KF6Screen_FOUND)
     target_link_libraries(TickTockTableHostQml PRIVATE KF6::Screen)
     target_compile_definitions(TickTockTableHostQml PRIVATE TICKTOCK_WITH_KSCREEN)
