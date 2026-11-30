@@ -9,9 +9,10 @@
 #   2. held, it opens on every screen at once;
 #   3. Meta+Space's own path (the overlay applet's global shortcut, invoked
 #      through kglobalaccel) taps the same way.
-# Held Meta+Space as a real chord needs key down and up in the fake-input
-# driver (asked of tick-tock-input); the four-finger pinch has no fake input
-# at all (Linux machine checklist).
+#   4. Meta+Space as a real chord: a tap, a second tap, and held on every
+#      screen (TEMPORARY local driver with keydown and keyup, fakeinput.c).
+# The four-finger pinch has no fake input at all (Linux machine checklist);
+# tick-tock-input binds it and calls Summon("").
 #
 # Usage: as test-table.sh.
 set -u
@@ -132,6 +133,27 @@ before=$(hidden)
 invoke
 echo "shortcut_second_tap=$(( $(hidden) - before ))" >>"$r"
 
+# Meta+Space as a real chord, through KWin (TEMPORARY driver with keydown
+# and keyup, see fakeinput.c): a tap on the screen in use, a second tap
+# closes; once KWin has reported a release, a held chord opens every screen.
+chord() { # HOLD_MS
+    "$TT_FAKE" keydown 125 sleep 60 keydown 57 sleep "$1" keyup 57 sleep 40 keyup 125 sleep 1000
+}
+"$TT_FAKE" move 1900 400 sleep 300
+before=$(shown)
+chord 80
+echo "chord_tap=$(last) opened=$(( $(shown) - before ))" >>"$r"
+echo "release_seen=$(grep -c 'reports the summon.s release' "$log")" >>"$r"
+before=$(hidden)
+chord 80
+echo "chord_second_tap=$(( $(hidden) - before ))" >>"$r"
+before=$(shown)
+chord 900
+echo "chord_held=$(( $(shown) - before )) $(grep -c 'held: every screen' "$log")" >>"$r"
+before=$(hidden)
+chord 80
+echo "chord_held_closed=$(( $(hidden) - before ))" >>"$r"
+
 kill $pid 2>/dev/null
 wait $pid 2>/dev/null
 exit 0
@@ -156,6 +178,11 @@ check '^held=2 1$' "a held summon did not open the overlay on both screens"
 check '^held_closed=2$' "a tap did not close the overlay on every screen"
 check '^shortcut_tap=Virtual-1 \(tap\) opened=1$' "the overlay's global shortcut did not open it on the screen in use"
 check '^shortcut_second_tap=1$' "a second press of the shortcut did not close the overlay"
+check '^chord_tap=Virtual-1 \(tap\) opened=1$' "a tap of Meta+Space did not open the overlay on the screen in use"
+check '^release_seen=1$' "KWin did not report Meta+Space's release to plasmashell"
+check '^chord_second_tap=1$' "a second tap of Meta+Space did not close the overlay"
+check '^chord_held=2 2$' "a held Meta+Space did not open the overlay on both screens"
+check '^chord_held_closed=2$' "a tap of Meta+Space did not close the overlay on every screen"
 if [ "$ok" = 1 ]; then
     echo "ok: a tap opens the overlay on the screen in use and a second closes it; held, it opens on every screen"
     exit 0

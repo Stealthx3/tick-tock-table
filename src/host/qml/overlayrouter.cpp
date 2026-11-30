@@ -104,6 +104,9 @@ void OverlayRouter::shortcutPressed(const QString &, const QString &shortcut, ql
 void OverlayRouter::shortcutReleased(const QString &, const QString &shortcut, qlonglong)
 {
     if (isOurs(shortcut)) {
+        if (!m_releaseSeen) {
+            qInfo() << "tick-tock-table: kglobalaccel reports the summon's release: it can be held";
+        }
         m_releaseSeen = true;
         release();
     }
