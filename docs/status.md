@@ -25,6 +25,7 @@ Branch `m5-clock-dial`. The Table's default wallpaper keeps time: a quiet gradie
 
 ## Paste, New folder and New file (rules 5.5, 5.6): done, merged (#10)
 
+The Table pie's Paste and New's Folder and File land in the Table card's folder (~/Desktop), adding the card at the pie first if it is not there yet.
 
 - **Paste** is offered when the system clipboard holds something KIO can paste (read through KGuiAddons' `KSystemClipboard`, which plasmashell can see without keyboard focus), and pastes as Plasma's folder view does: files are copied, or moved when they were cut; other data becomes a new file whose name KIO asks for. Dimmed otherwise, and on a locked Table.
 - **New ▸ Folder** and **New ▸ File** make an empty "New Folder" or "New File.txt" (with a number when the name is taken), with no name dialog: the file is renamed in the card (interpretation; placeholder names, open point 22).
