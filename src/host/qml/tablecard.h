@@ -4,7 +4,8 @@
 // The Table card (artbook rule 5.6): files live in a card, not on the
 // wallpaper. The card is Plasma's folder view widget on ~/Desktop; this type
 // lands files dropped on bare wallpaper there, through KIO's own drop job,
-// the one the folder view uses (Move, Copy or Link as KIO decides or asks).
+// the one the folder view uses (Move, Copy or Link as KIO decides or asks),
+// and the Table pie's Paste, New folder and New file land there too.
 
 #pragma once
 
@@ -33,6 +34,21 @@ public:
     /// modifiers would: KIO moves, copies or links, or asks with its menu at
     /// `globalPos` on `window`'s screen. False when nothing is to land.
     Q_INVOKABLE bool land(const QStringList &urls, int possibleActions, int proposedAction, int modifiers, const QPointF &globalPos, QObject *window);
+
+    /// The clipboard holds something KIO can paste into the folder (files,
+    /// text or an image). Read from the system clipboard, which plasmashell
+    /// can see without keyboard focus.
+    Q_INVOKABLE bool canPaste() const;
+
+    /// Pastes the clipboard into the folder as Plasma's folder view does
+    /// (files are copied, or moved when they were cut; other data becomes a
+    /// new file, KIO asks its name). False when there is nothing to paste.
+    Q_INVOKABLE bool paste(QObject *window);
+
+    /// A new, empty folder or file in the folder, named "New Folder" or
+    /// "New File.txt" (or with a number when the name is taken).
+    Q_INVOKABLE bool createFolder();
+    Q_INVOKABLE bool createFile();
 
 Q_SIGNALS:
     /// A file or folder landed in the card's folder.

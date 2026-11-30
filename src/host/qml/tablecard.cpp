@@ -3,9 +3,16 @@
 
 #include "tablecard.h"
 
+#include <KFileUtils>
 #include <KIO/DropJob>
+#include <KIO/MkdirJob>
+#include <KIO/Paste>
+#include <KIO/PasteJob>
+#include <KIO/StoredTransferJob>
+#include <KSystemClipboard>
 #include <KJobWindows>
 
+#include <QClipboard>
 #include <QDebug>
 #include <QDir>
 #include <QFileInfo>
@@ -69,6 +76,75 @@ bool TableCard::land(const QStringList &urls, int possibleActions, int proposedA
     connect(job, &KIO::DropJob::itemCreated, this, &TableCard::landed);
     connect(job, &KJob::result, this, [this](KJob *j) {
         qInfo() << "tick-tock-table: the drop job ended:" << (j->error() ? j->errorString() : QStringLiteral("done"));
+        Q_EMIT finished(j->error() == 0, j->errorString());
+    });
+    return true;
+}
+
+namespace
+{
+/// `name` in `dir`, or the name KDE suggests next to it when it is taken.
+QUrl freeName(const QUrl &dir, const QString &name)
+{
+    const QString path = dir.toLocalFile() + QLatin1Char('/') + name;
+    if (!QFileInfo::exists(path)) {
+        return QUrl::fromLocalFile(path);
+    }
+    return QUrl::fromLocalFile(dir.toLocalFile() + QLatin1Char('/') + KFileUtils::suggestName(dir, name));
+}
+}
+
+bool TableCard::canPaste() const
+{
+    const QMimeData *data = KSystemClipboard::instance()->mimeData(QClipboard::Clipboard);
+    return data && KIO::canPasteMimeData(data);
+}
+
+bool TableCard::paste(QObject *window)
+{
+    const QMimeData *data = KSystemClipboard::instance()->mimeData(QClipboard::Clipboard);
+    if (!data || !KIO::canPasteMimeData(data)) {
+        return false;
+    }
+    // A copy that lives as long as the job: the clipboard's own data can go
+    // away (a new selection) while KIO still reads it.
+    auto *copy = new QMimeData;
+    for (const QString &format : data->formats()) {
+        copy->setData(format, data->data(format));
+    }
+    KIO::PasteJob *job = KIO::paste(copy, folder());
+    copy->setParent(job);
+    if (auto *w = qobject_cast<QWindow *>(window)) {
+        KJobWindows::setWindow(job, w);
+    }
+    connect(job, &KIO::PasteJob::itemCreated, this, &TableCard::landed);
+    connect(job, &KJob::result, this, [this](KJob *j) {
+        Q_EMIT finished(j->error() == 0, j->errorString());
+    });
+    return true;
+}
+
+bool TableCard::createFolder()
+{
+    const QUrl url = freeName(folder(), QStringLiteral("New Folder")); // PLACEHOLDER name (no document names it)
+    KIO::MkdirJob *job = KIO::mkdir(url);
+    connect(job, &KJob::result, this, [this, url](KJob *j) {
+        if (!j->error()) {
+            Q_EMIT landed(url);
+        }
+        Q_EMIT finished(j->error() == 0, j->errorString());
+    });
+    return true;
+}
+
+bool TableCard::createFile()
+{
+    const QUrl url = freeName(folder(), QStringLiteral("New File.txt")); // PLACEHOLDER name
+    KIO::StoredTransferJob *job = KIO::storedPut(QByteArray(), url, -1, KIO::HideProgressInfo);
+    connect(job, &KJob::result, this, [this, url](KJob *j) {
+        if (!j->error()) {
+            Q_EMIT landed(url);
+        }
         Q_EMIT finished(j->error() == 0, j->errorString());
     });
     return true;

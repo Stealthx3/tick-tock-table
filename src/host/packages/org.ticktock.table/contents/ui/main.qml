@@ -79,10 +79,9 @@ ContainmentItem {
             currentDesktop: String(virtualDesktops.currentDesktop),
             widgetsLocked: Plasmoid.immutable,
             overlayAvailable: root.overlay !== null,
-            // PLACEHOLDER: Paste, New folder and New file land in the Table
-            // card (rule 5.6), which is not built yet; they stay dimmed.
-            canPaste: false,
-            canCreateFiles: false,
+            // Paste, New folder and New file land in the Table card (rule 5.6).
+            canPaste: Host.TableCard.canPaste(),
+            canCreateFiles: true,
             canCreateNote: root.noteInstalled,
             // Arrange opens the display settings.
             canChangeScreens: screenLayout.canChange,
@@ -95,8 +94,12 @@ ContainmentItem {
         };
     }
 
+    /// Where the Table pie last opened: a card the pie adds goes there.
+    property point pieAt: Qt.point(0, 0)
+
     function openTablePie(x, y, held, mode) {
         root.pieWidget = null;
+        root.pieAt = Qt.point(x, y);
         root.openPie("Table", Table.TablePieMenu.document(root.tableState()), x, y, mode);
     }
 
@@ -221,6 +224,19 @@ ContainmentItem {
         case "table.new":
             if (args.kind === "note") {
                 root.addWidget("org.kde.plasma.notes");
+            } else {
+                root.ensureTableCard(root.pieAt.x - 200, root.pieAt.y - 150);
+                if (args.kind === "folder") {
+                    Host.TableCard.createFolder();
+                } else {
+                    Host.TableCard.createFile();
+                }
+            }
+            break;
+        case "table.paste":
+            root.ensureTableCard(root.pieAt.x - 200, root.pieAt.y - 150);
+            if (!Host.TableCard.paste(root.Window.window)) {
+                console.warn("tick-tock-table: nothing to paste");
             }
             break;
         default:
