@@ -122,9 +122,9 @@ flick() {
     done
     echo "$p"
 }
-# Every pie here opens as by a click (a held right-drag cannot choose in one
-# stroke yet: see the Table's main.qml and docs/status.md); a flick and a
-# click choose. One fake-input connection per gesture.
+# Most pies below open as by a click (one stroke is tested on bare wallpaper
+# further on); a flick and a click choose. One fake-input connection per
+# gesture.
 
 # A left click still reaches the widget, which takes it itself.
 "$TT_FAKE" move "$wx" "$wy" sleep 300 click left sleep 500
@@ -158,10 +158,13 @@ echo "overlay_only=$(grep -c 'widget [0-9]* overlayOnlyWidgets true' "$log")" >>
 "$TT_FAKE" move "$wx" "$wy" sleep 400 click right sleep 600 key 1 sleep 500
 echo "pie_where_widget_was=$(grep 'pie open at' "$log" | tail -n 1 | sed 's/.*pie open at [0-9,]*:\([a-z-]*\)@.*/\1/')" >>"$r"
 
-# A right-click on bare wallpaper (away from the widget, which Plasma places
-# in the middle) opens the Table pie at the pointer; Widgets (1:30) opens the
-# overlay, which lifts the widget (overlay-only ones too).
-"$TT_FAKE" move 320 600 sleep 400 click right sleep 600 $(flick 320 600 45) sleep 200 click left sleep 1200
+# One stroke on bare wallpaper (away from the widget, which Plasma places in
+# the middle; rule 1.10): the right button pressed opens the Table pie at the
+# pointer, dragged out to Widgets (1:30) and let go there, it chooses it;
+# Widgets opens the overlay, which lifts the widget (overlay-only ones too).
+held_before=$(grep -c 'Table pie opened held' "$log")
+"$TT_FAKE" move 320 600 sleep 400 down right sleep 600 $(flick 320 600 45) sleep 200 up right sleep 1200
+echo "stroke=$(( $(grep -c 'Table pie opened held' "$log") - held_before )) $(grep -c 'chose widgets table.overlay.toggle' "$log")" >>"$r"
 echo "pie=$(grep 'Table pie open at' "$log" | tail -n 1 | sed 's/.*open at //')" >>"$r"
 echo "chosen=$(grep -c 'chose widgets table.overlay.toggle' "$log")" >>"$r"
 echo "overlay_shown=$(grep 'widget overlay shown' "$log" | tail -n 1 | sed 's/.*shown//')" >>"$r"
@@ -231,7 +234,8 @@ check '^pie_where_widget_was=add-widget$' "an overlay-only widget stayed on the 
 check '^widget_pie_in_overlay=1$' "the widget pie did not open in the overlay"
 check '^config=.*locked= ?[0-9]+.*overlayOnly= ?[0-9]+' "the flips were not saved in the Table's settings"
 check '^pie=320,600:add-widget@(0|360),widgets@45,paste@90,new@135,screens@180,desktops@225,settings@270,wallpaper@315 hub The Table$' "the Table pie did not open at the pointer with its eight slices in order"
-check '^chosen=1$' "the flick and click on Widgets did not choose it"
+check '^stroke=1 1$' "one stroke (right press, drag to Widgets, release) did not choose Widgets"
+check '^chosen=1$' "the stroke to Widgets did not choose it"
 check '^overlay_shown=.*lifting 1 widget' "the overlay did not open with the widget lifted into it"
 check '^blur=[1-9][0-9]* (available|not available)$' "the overlay did not ask KWin to blur the windows behind it"
 check '^overlay_hidden_esc=1$' "Esc did not close the overlay"

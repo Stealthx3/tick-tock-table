@@ -12,7 +12,11 @@
 
 Still to check on the Linux machine (checklist below): Meta+Space with IBus and with Fcitx 5 selected as the virtual keyboard in System Settings, and with `grp:win_space_toggle` set, to see whether KWin's global shortcut or the input method wins.
 
-## The widget pie opens on every widget again (open point 15): in review
+## One stroke on the Table (rule 1.10, open point 1): in review
+
+Branch `m5-one-stroke`. Press right on bare wallpaper, drag to a slice, let go: it chooses. The pie's surface takes the keyboard only once the stroke ends (open point 1 has the cause and the measurement). `e2e.table` chooses Widgets in one stroke. Lab: Arch 71/71, Ubuntu 70/70, `e2e.table` 2 of 2 on each; Dell (Plasma 6.7.5, nested): `e2e.table` 3 of 3. A stroke by hand on the installed session waits for the maintainer.
+
+## The widget pie opens on every widget again (open point 15): done, merged (#20)
 
 Branch `m5-widget-actions-fix`. On the Dell (Plasma 6.7.5) every right-click on a widget logged `the widget pie was refused: widget/widget-actions/action:action: no label`. A contextual action with no text (Plasma 6's separators are `isSeparator`, which the Table did not check; icon-only actions have no text either) became a slice with an empty label, and the engine refuses a whole menu for one bad item. Now:
 - the Table and the core leave out separators and actions with no text; with none left, Widget actions stays in place, dimmed;
@@ -191,7 +195,7 @@ Merged (#1): the CMake skeleton with the layer split, an exported, versioned CMa
 
 Questions the design documents do not answer, and technical findings; each has a marked placeholder (`PLACEHOLDER` or `INTERPRETATION` in the code).
 
-1. **One-stroke choice from a right-drag on the Table does not work yet (technical).** When the pie's full-screen layer-shell surface maps under a held button, KWin moves the pointer focus to it and the button's release reaches neither surface (seen on Plasma 6.8.3, nested). The Table pie therefore opens as if clicked: the release keeps it open and a click chooses. Rule 1.10's one-stroke choice needs either the pie surface mapped before the press (an always-mapped surface with an empty input region) or a KWin change; for tick-tock-pie-engine and tick-tock-input to decide, possibly upstream (KDE foundations p. 11).
+1. **One-stroke choice from a right-drag on the Table (technical): solved for the Table pie; the widget pie still opens as clicked.** The cause was not KWin's pointer focus: the pie's surface took Exclusive keyboard focus and was activated while the button was still held, which deactivated the Table's window, and Qt Quick then cancels the press's grab there, so the release reached no one. Measured in the nested lab by an A/B run of `e2e.table`'s stroke: with the keyboard taken during the stroke it fails, without it the stroke chooses. Now a held summon opens the pie as held, with no keyboard (`KeyboardInteractivityNone`) and not activated; the Table's own surface, which the press grabbed, keeps driving it; once the stroke ends with the pie still open, the pie takes the keyboard and every input (rule 1.11). The widget pie's right-button catcher (a MouseArea over each widget) does not pass a stroke on yet, so the widget pie stays click-mode; next, routed through the same input surface.
 2. **The hub text** (answered, artbook ed. 5.12): "The Table", second line "Desktop 2 · Screen 1" (middle dot); the desktop by its Plasma name, the screen by its number, each part only when there is more than one.
 3. **New's submenu** (answered, rule 5.5 ed. 5.12): Folder and File only; Note is dropped (not kept dimmed), as rule 5.5 names only the two.
 4. **The current desktop** (answered, rule 5.8 ed. 5.12): an amber outline on its preview, no "Current" label. The amber is the dial's (placeholder until tick-tock-themes).
