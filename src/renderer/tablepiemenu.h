@@ -25,12 +25,13 @@ public:
     /// {id, name}), currentDesktop (string), and the booleans widgetsLocked,
     /// overlayAvailable, canPaste, canCreateFiles, canCreateNote,
     /// canChangeScreens, canArrangeScreens, canCreateDesktop, slideshow,
-    /// dialAvailable (the fields of ticktock::table::TableState).
+    /// dialAvailable, and screenMode ("mirror", "extend" or "only-this") (the
+    /// fields of ticktock::table::TableState).
     Q_INVOKABLE QString document(const QVariantMap &state) const;
 
     /// The widget pie (rule 2.39). Keys of `state` (all optional): id, name
     /// (strings), widgetsLocked, locked, overlayOnly, hasSettings,
-    /// otherScreenAvailable (booleans) and actions (list of {label, icon,
+    /// otherScreens (list of screen names) and actions (list of {label, icon,
     /// enabled}; an "&" accelerator marker in a label is removed here).
     Q_INVOKABLE QString widgetDocument(const QVariantMap &state) const;
 };

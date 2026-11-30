@@ -12,9 +12,19 @@
 
 Still to check on the Linux machine (checklist below): Meta+Space with IBus and with Fcitx 5 selected as the virtual keyboard in System Settings, and with `grp:win_space_toggle` set, to see whether KWin's global shortcut or the input method wins.
 
-## Flip slices as switches: in review
+## Screens and Other screen (rule 5.9): in review
 
-Branch `m5-flips`. The widget pie's Lock in place and Overlay only are flip slices in menu format 2 (`checked` and the `flip` control type, tick-tock-pie-engine#5) instead of "On"/"Off" in the hub. A click flips one and the pie stays open; a stroke that ends on it flips it and closes the pie (rule 2.26). The host saves the new state from the pie's `toggled` signal. The end-to-end test now also checks that the pie stays open after the click. Table tests pass in the lab on Plasma 6.8.3 (full integration ctest 56/56) and 6.6.7 (the Table's 4/4, in a build trimmed to the pie engine, input and the Table, because the `ubuntu-plasma` image has no KRunner for home-search).
+Branch `m5-screens`.
+
+- **Core** (`src/core/screens.h`): Mirror, Extend and Only this as a new output layout planned from the current one, seen from the screen the pie opened on; which mode the layout is in; whether two or more outputs are connected. Unit tested (`tick-tock-table.core.screens`). The Table pie marks the current mode "Current" (placeholder wording, as for the current desktop). The widget pie's Other screen moves the widget to the one other screen, or opens the other screens by name when there are more (interpretation).
+- **Host** (`src/host/qml`, QML module `org.ticktock.table.host`): `ScreenLayout` reads and applies layouts on libkscreen (KF6Screen, optional: without it the three slices stay dimmed). `TableScreens` finds the other screens' Tables and moves a widget there with libplasma's `Containment::addApplet`, which carries its settings over; built against both signatures (a raw pointer up to Plasma 6.6, `std::unique_ptr` from 6.7).
+- **Each window on its Table's screen**: the pie and the overlay now open on the screen of the Table they belong to (open point 8).
+- **End to end** (`tick-tock-table.e2e.screens`, nested KWin with two virtual outputs): a Table on each screen; Other screen moves the test widget to the second screen's Table; Screens applies Only this, Extend, Mirror and Extend again from the first screen. After each one the layout read back through libkscreen matches; kscreen-doctor also counts one enabled output after Only this and two after Extend. Passes on Plasma 6.8.3. On 6.6.7 the `ubuntu-plasma` image has no libkscreen backend plugins (`libkscreen-bin`), so the test reports a skip; Other screen was seen working there in the same run, before the skip.
+- A widget moved to another screen arrives unlocked and on the Table (it leaves the source Table's Lock in place and Overlay only lists; interpretation).
+
+## Flip slices as switches: done, merged (#4)
+
+The widget pie's Lock in place and Overlay only are flip slices in menu format 2 (`checked` and the `flip` control type, tick-tock-pie-engine#5) instead of "On"/"Off" in the hub. A click flips one and the pie stays open; a stroke that ends on it flips it and closes the pie (rule 2.26). The host saves the new state from the pie's `toggled` signal. The end-to-end test now also checks that the pie stays open after the click. Table tests pass in the lab on Plasma 6.8.3 (full integration ctest 56/56) and 6.6.7 (the Table's 4/4, in a build trimmed to the pie engine, input and the Table, because the `ubuntu-plasma` image has no KRunner for home-search).
 
 ## The widget pie (rule 2.39): done, merged (#3)
 
@@ -25,7 +35,7 @@ A right-click (or any input's context trigger) on a widget opens the widget pie 
 | Configure… | The widget's own settings (dimmed when it has none). |
 | Resize | Plasma's corner handles (`ResizeOverlay.qml`); a press elsewhere ends it. Dimmed while the widget is locked. |
 | Lock in place | Switch: a locked widget cannot be resized or moved. Kept in the Table's settings (`lockedWidgets`). |
-| Other screen | Dimmed. PLACEHOLDER: there is no route from QML to another screen's Table yet. |
+| Other screen | Moves the widget to the other screen's Table; with more than two screens, opens them by name. Dimmed with one screen. |
 | Remove | Removes the widget. PLACEHOLDER: a plain choice until the controls' "pull past the rim" exists. |
 | Add widget | The widget picker. |
 | Widget actions | The widget's own actions (Plasma's contextual actions) as a submenu; dimmed when it has none. |
@@ -66,8 +76,8 @@ What each Table pie slice does now:
 
 ## Next
 
-- Review and merge `m5-flips`.
-- The rest of the Table's release 1 scope: Screens through libkscreen and Other screen (5.9), the desktop ring with previews and per-desktop wallpaper (5.8), the Table card (5.6), the clock-dial wallpaper (5.4), the overlay's four-finger pinch and "held: every screen" (5.7).
+- Review and merge `m5-screens`.
+- The rest of the Table's release 1 scope: the desktop ring with previews and per-desktop wallpaper (5.8), the Table card (5.6), the clock-dial wallpaper (5.4), the overlay's four-finger pinch and "held: every screen" (5.7).
 
 ## Milestone M0 (Groundwork): done
 
@@ -84,7 +94,7 @@ Questions the design documents do not answer, and technical findings; each has a
 5. **Icons** of the eight slices are Breeze names (placeholder until tick-tock-themes' icon set); submenu items use their labels.
 6. **Which widgets the overlay shows.** Rule 5.2 lifts "the widgets"; the widget pie's Overlay only slice (rule 2.39) implies widgets that live only in the overlay. The overlay now lifts all of the Table's widgets; overlay-only widgets wait for the widget pie, and the overlay containment holds none yet.
 7. **Meta+Space across screens.** kglobalaccel lets one owner hold a key, so `layout.js` puts the shortcut on the first screen's overlay; it opens there, not on the screen in use (rule 5.9). Holding it for every screen (rule 5.7) needs press and release, which an applet shortcut does not give. Likely a KWin script, as the input layer does for Meta; to settle with tick-tock-input.
-8. **Which output the pie and the overlay open on.** Both surfaces leave the output to the compositor; correct with one screen, unchecked with several (checklist).
+8. **Which output the pie and the overlay open on** (answered in code). Each opens on its Table's screen, so the pie opens on the screen that was right-clicked. The overlay from Meta+Space still rises on the first screen (open point 7).
 9. **Look**: the overlay's dim is a plain 45% black with no blur (KWin's blur effect is the plan, case study p. 59); the pie is the engine's placeholder renderer.
 10. **Plasma's edit mode** is off: a press and hold on bare wallpaper opens the Table pie (as case study p. 58 intends) and on a widget its widget pie. Widgets are resized and moved through the widget pie's Resize, which turns on Plasma's own edit state for that one widget (handles to resize; Plasma also lets a widget be dragged in that state, which the end-to-end test does not cover). No document says how a widget is moved under the pie; a Move slice does not exist (placeholder).
 11. **Dependencies on Plasma internals** (API churn, plan section 9): the Table uses plasma-workspace's private `containmentlayoutmanager` QML module (as Plasma's own desktop does) and calls plasmashell's `evaluateScript` slot from QML to add widgets (Note, and the overlay on a screen added later). The shell package no longer needs the folder-view containment, but still needs plasma-desktop for the rest of its copied QML (tick-tock-shell open point 7).
@@ -93,6 +103,8 @@ Questions the design documents do not answer, and technical findings; each has a
 14. **The widget pie's hollow ring** for a widget small enough for the open center (atlas p. 74) is a pie form the engine lacks; the widget pie is always a full pie at the pointer (placeholder).
 15. **A widget that takes right-clicks itself** keeps them and has no widget pie from the mouse. Rule 1.11 suggests the pie should win; doing that means filtering the widget's input, which no document settles.
 16. **The shell's `defaults` comment** still says the context menu stays for widgets. The `RightButton` entry is now unused on the Table (the widget pie takes that input). It is left as is until the next shell pull request.
+17. **The screen's name** in the Other screen submenu is the connector name (such as "DP-1"); the hub says "Screen N". Neither is a designed name (placeholder).
+18. **Mirror** turns every connected output on, placed where the pie's screen is, showing that screen; KWin scales the picture to each output. Extend from a mirror puts the primary on the left and the rest to its right, in their last order; Only this leaves the other outputs off with their positions kept. Interpretations of rule 5.9's three words.
 - Placeholder names chosen at M0 by the integration session, not by a design document: CMake package `TickTockTable`, targets `TickTock::TableCore`/`TickTock::TableHost`, QML URI `org.ticktock.table`, and now the plugin ids `org.ticktock.table` and `org.ticktock.table.overlay`. To confirm or rename before other projects depend on them.
 - Toolchain minimums (CMake 3.24, Qt 6.8, KDE Frameworks 6.13) are the lowest that Debian 13 brings; whether release 1 needs lower or higher ones follows from the 6.6 LTS question (plan section 10).
 - Upstream packaging bug: `PlasmaConfig.cmake` (libplasma, seen on Plasma 6.6.7 in Ubuntu 26.04) links `KF6::ConfigCore` without finding KF6Config, so `find_package(Plasma)` fails alone. Worked around in `CMakeLists.txt` by finding `KF6 Config` first. To report upstream (KDE foundations p. 11).
@@ -102,11 +114,12 @@ Questions the design documents do not answer, and technical findings; each has a
 - [ ] Meta+Space with IBus selected as the input method (System Settings, Keyboard, Virtual Keyboard): does the Tick-Tock shortcut still fire, or does IBus switch engines? The same with Fcitx 5, and with the XKB option `grp:win_space_toggle`.
 - [ ] A widget from the KDE Store (Add widget, then "Get New Widgets…" in the picker, or `kpackagetool6 -i` on a downloaded `.plasmoid`) installs and runs on the Table and in the overlay. Needs the maintainer's OK to download from the store.
 - [ ] Meta+Space in a full Tick-Tock login: the overlay opens and closes; nothing else reacts.
-- [ ] Several screens: the Table pie opens on the screen under the pointer, the overlay on that screen; each screen has its own Table and overlay (open points 7 and 8).
+- [ ] Several real screens: the Table pie opens on the screen under the pointer, the overlay on that screen; each screen has its own Table and overlay; Mirror, Extend and Only this and Other screen on real outputs of different sizes and scales (the e2e test uses two equal virtual outputs) (open points 7, 8 and 18).
 - [ ] The Table pie with a pen (barrel button), a touch screen (press and hold) and a touchpad (two-finger tap) on bare wallpaper.
 
 ## Interface needs
 
 - **None of the shared formats changes.** The Table pie and the widget pie use the menu model as it is (format 2); their action types (`table.*`, `widget.*`) are this project's own.
 - **tick-tock-shell** (pull request opened): the shell package's `layout.js` and `defaults` from `src/host/shell/`. The shell's build must have tick-tock-table's packages staged next to its own (they are, in `<build>/share`), and an installed shell needs tick-tock-table installed.
+- **tick-tock-shell (lab and CI images)**: `libkscreen-bin` on Debian and Ubuntu (libkscreen's backend plugins), so the screens e2e test runs on Plasma 6.6 too (asked 2026-11-30).
 - **tick-tock-pie-engine / tick-tock-input** (no change requested yet): open point 1 (one-stroke choice when the pie's surface maps under a held button). The engine's `levels` slice maps carry no `id`; the Table maps slices to items by `index`, which is enough.

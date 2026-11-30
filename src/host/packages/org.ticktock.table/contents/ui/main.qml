@@ -29,6 +29,7 @@ import org.kde.kcmutils as KCM
 import org.kde.plasma.private.containmentlayoutmanager as ContainmentLayoutManager
 
 import org.ticktock.table as Table
+import org.ticktock.table.host as Host
 
 ContainmentItem {
     id: root
@@ -44,6 +45,8 @@ ContainmentItem {
     readonly property var pieWindow: pieLoader.item
     /// Test and debugging aid: the last Table pie opened, as "x,y:id,id,...".
     property string lastPie: ""
+    /// Test and debugging aid: how many levels of the open pie are logged.
+    property int loggedDepth: 0
 
     // PLACEHOLDER screen name for the hub (rule 5.5 "the hub names the
     // screen"); no document says how a screen is named.
@@ -51,6 +54,14 @@ ContainmentItem {
 
     TaskManager.VirtualDesktopInfo {
         id: virtualDesktops
+    }
+
+    // Mirror, Extend and Only this (rule 5.9), seen from this Table's screen.
+    Host.ScreenLayout {
+        id: screenLayout
+        screenName: root.Screen.name
+        onAvailableChanged: if (available) console.info("tick-tock-table: screens", description)
+        onApplied: (ok, description) => console.info("tick-tock-table: screens", ok ? "now" : "refused; still", description)
     }
 
     // ---- the Table pie ------------------------------------------------------
@@ -73,9 +84,9 @@ ContainmentItem {
             canPaste: false,
             canCreateFiles: false,
             canCreateNote: root.noteInstalled,
-            // PLACEHOLDER: Mirror, Extend and Only this need libkscreen in
-            // host code; Arrange opens the display settings.
-            canChangeScreens: false,
+            // Arrange opens the display settings.
+            canChangeScreens: screenLayout.canChange,
+            screenMode: screenLayout.mode,
             canArrangeScreens: true,
             canCreateDesktop: true,
             slideshow: Plasmoid.wallpaperPlugin === "org.kde.slideshow",
@@ -117,11 +128,14 @@ ContainmentItem {
             locked: root.lockedWidgets.indexOf(id) >= 0,
             overlayOnly: root.overlayOnlyWidgets.indexOf(id) >= 0,
             hasSettings: applet.hasConfigurationInterface,
-            // PLACEHOLDER: moving a widget to another screen's Table has no
-            // route from QML yet (docs/status.md); dimmed.
-            otherScreenAvailable: false,
+            otherScreens: Host.TableScreens.otherScreens(applet),
             actions: actions,
         };
+    }
+
+    /// This Table's screen, for the windows it opens there (the pie, the overlay).
+    function qscreen() {
+        return Qt.application.screens.find(s => s.name === root.Screen.name) || null;
     }
 
     function openPie(kind, json, x, y, mode) {
@@ -132,15 +146,18 @@ ContainmentItem {
         const win = pieLoader.item;
         win.width = root.width;
         win.height = root.height;
-        // PLACEHOLDER: the compositor puts the surface on its chosen output;
-        // opening on the screen under the pointer (rule 5.9) needs checking
-        // with several screens (docs/status.md, Linux machine checklist).
+        // On this Table's screen: the one under the pointer (rule 5.9).
+        const screen = root.qscreen();
+        if (screen) {
+            win.screen = screen;
+        }
         // Opened as by a click, never as held: when the pie's surface maps
         // under a held button, KWin moves the pointer focus to it, and the
         // button's release reaches neither surface (seen on Plasma 6.8.3 in
         // the nested session). So a right-drag cannot choose in one stroke
         // yet; the pie stays open on release and a click chooses.
         // docs/status.md, open points.
+        root.loggedDepth = 1; // the first level is logged below, as the pie
         if (!win.controller.summonJson(json, x, y, mode, false, false)) {
             console.warn("tick-tock-table: the", kind, "pie was refused:", win.controller.lastError);
             return;
@@ -152,6 +169,7 @@ ContainmentItem {
         const items = JSON.parse(json).menu.items;
         root.lastPie = Math.round(x) + "," + Math.round(y) + ":" + slices.map(s => items[s.index].id + "@" + Math.round(s.center)).join(",");
         console.info("tick-tock-table:", kind, "pie open at", root.lastPie, "hub", JSON.parse(json).menu.label);
+        root.loggedDepth = levels.length;
     }
 
     function runAction(path, type, args) {
@@ -185,12 +203,15 @@ ContainmentItem {
                 // The display settings (kscreen's module), as Plasma's own
                 // "Configure Display Settings" action does.
                 KCM.KCMLauncher.openSystemSettings("kcm_kscreen");
+            } else if (!screenLayout.apply(args.mode)) {
+                console.warn("tick-tock-table: the screens cannot change to", args.mode);
             }
             break;
         case "widget.configure":
         case "widget.resize":
         case "widget.remove":
         case "widget.action":
+        case "widget.other-screen":
             root.widgetAction(type, args);
             break;
         case "table.new":
@@ -224,6 +245,18 @@ ContainmentItem {
             break;
         case "widget.remove":
             applet.internalAction("remove").trigger();
+            break;
+        case "widget.other-screen":
+            // Each screen keeps its own widgets (rule 5.9): the widget and its
+            // settings move to that screen's Table. INTERPRETATION: it arrives
+            // unlocked and on the Table, as any widget added there.
+            if (root.lifted && root.overlay) {
+                root.overlay.close();
+            }
+            root.setListed("lockedWidgets", args.widget, false);
+            root.setListed("overlayOnlyWidgets", args.widget, false);
+            console.info("tick-tock-table: widget", args.widget, "to screen", args.screen,
+                         Host.TableScreens.moveToScreen(applet, args.screen) ? "moved" : "not moved");
             break;
         case "widget.action": {
             const offered = root.pieWidgetActions[Number(args.action)];
@@ -529,6 +562,16 @@ ContainmentItem {
             // After the pie's surface is gone, so a surface the action opens
             // (the overlay) gets the keyboard focus.
             Qt.callLater(root.runAction, path, type, args);
+        }
+        // Test and debugging aid: each submenu as it opens, as "x,y:id@angle,...".
+        function onChanged() {
+            const levels = pieLoader.item.controller.levels;
+            if (levels.length > root.loggedDepth) {
+                const l = levels[levels.length - 1];
+                console.info("tick-tock-table: submenu", l.label, "open at", Math.round(l.x) + "," + Math.round(l.y) + ":"
+                             + l.slices.map(s => s.id + "@" + Math.round(s.center)).join(","));
+            }
+            root.loggedDepth = levels.length;
         }
         // Lock in place and Overlay only are switches (menu format 2): the pie
         // reports the new state and, on a click, stays open (rule 2.26).

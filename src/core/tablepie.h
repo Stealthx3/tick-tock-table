@@ -42,7 +42,7 @@ inline constexpr const char *Wallpaper = "table.wallpaper"; ///< args.do: next, 
 inline constexpr const char *ConfigureWidget = "widget.configure";
 inline constexpr const char *ResizeWidget = "widget.resize";
 inline constexpr const char *LockWidget = "widget.lock"; ///< A flip slice: the host reads the new state from the pie's toggle.
-inline constexpr const char *WidgetToOtherScreen = "widget.other-screen";
+inline constexpr const char *WidgetToOtherScreen = "widget.other-screen"; ///< args.screen: the other screen's name.
 inline constexpr const char *RemoveWidget = "widget.remove";
 inline constexpr const char *WidgetAction = "widget.action"; ///< args.action: the widget's own action, by index.
 inline constexpr const char *OverlayOnly = "widget.overlay-only"; ///< A flip slice, like LockWidget.
@@ -66,6 +66,7 @@ struct TableState {
     bool canCreateNote = false; ///< A note widget is installed.
     bool canChangeScreens = false; ///< Mirror, Extend and Only this.
     bool canArrangeScreens = false; ///< Arrange: the display settings.
+    std::string screenMode; ///< "mirror", "extend" or "only-this" when the layout is one of them (screens.h).
     bool canCreateDesktop = false;
     bool slideshow = false; ///< The wallpaper is a slideshow, so Next has a next image.
     bool dialAvailable = false; ///< The clock-dial wallpaper (rule 5.4) is installed.
@@ -100,7 +101,9 @@ struct WidgetState {
     bool locked = false; ///< This widget is locked in place.
     bool overlayOnly = false; ///< It lives only in the overlay.
     bool hasSettings = true;
-    bool otherScreenAvailable = false; ///< Another screen's Table can take it.
+    /// The other screens whose Table can take it, by name, in screen order.
+    /// One: Other screen moves it there. More: Other screen opens them.
+    std::vector<std::string> otherScreens;
     std::vector<WidgetOwnAction> actions;
 };
 
