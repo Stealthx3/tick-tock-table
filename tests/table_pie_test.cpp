@@ -191,7 +191,8 @@ static void testWidgetPie()
     CHECK(child(pie, "lock")->flip && !child(pie, "lock")->checked);
     CHECK(child(pie, "lock")->actionArgs.at("widget") == "42");
     CHECK(child(pie, "overlay-only")->flip && !child(pie, "overlay-only")->checked);
-    CHECK(!child(pie, "remove")->flip);
+    CHECK(!child(pie, "remove")->flip && child(pie, "remove")->pull);
+    CHECK(widgetPieDocument(st).find("\"id\":\"remove\",\"label\":\"Remove\",\"icon\":\"edit-delete\",\"control\":{\"type\":\"pull\"}") != std::string::npos);
     CHECK(!child(pie, "other-screen")->enabled);
     const Slice *own = child(pie, "widget-actions");
     CHECK(own && own->items.size() == 2 && own->items[0].label == "Refresh" && own->items[0].actionArgs.at("action") == "Refresh");
@@ -239,6 +240,7 @@ static void testWidgetPie()
         CHECK(read.menu->root.items[2].isFlip() && read.menu->root.items[2].checked);
         CHECK(read.menu->root.items[7].isFlip() && read.menu->root.items[7].checked);
         CHECK(!read.menu->root.items[4].isFlip());
+        CHECK(read.menu->root.items[4].control.type == pe::ControlType::Pull);
     }
 #endif
 }

@@ -12,15 +12,19 @@
 
 Still to check on the Linux machine (checklist below): Meta+Space with IBus and with Fcitx 5 selected as the virtual keyboard in System Settings, and with `grp:win_space_toggle` set, to see whether KWin's global shortcut or the input method wins.
 
-## The overlay's backdrop blur: in review
+## Remove is pulled past the rim (rules 2.14, 2.39): in review
 
-Branch `m5-overlay-blur-2`. When the widget overlay opens, it asks KWin to blur the windows behind it (KWindowSystem's `KWindowEffects::enableBlurBehind`, case study p. 59: KWin's blur effect), under the placeholder dim. The strength is KWin's own; the dim and any tint are tick-tock-themes'. The Table's end-to-end test checks that the blur is asked for and logs whether KWin offers it; the nested lab KWin cannot composite, so how it looks is for the Linux machine checklist. Passes in the lab on Plasma 6.8.3 and 6.6.7.
+Branch `m5-remove-pull`. The widget pie's Remove is a `pull` slice (menu format 2, `"control":{"type":"pull"}`), and the Table's pie window now has tick-tock-controls' `ControlHost` between the input area and the pie (with its `ControlLayer`, the placeholder look of a slice pulled past the rim), as tick-tock-controls' README sets it up. A click on Remove, Enter or a stroke that ends on it only aims it; pressed on the slice and pulled straight out past the rim to the notch (pie radius plus 72 px at zoom 1) and let go there, it runs; let go early, it springs back. The Table's end-to-end test checks that a click leaves the widget and that the pull removes it, once. The Table's pie now also needs the `org.ticktock.controls` QML module. Passes in the lab on Plasma 6.8.3 and 6.6.7.
 
-Also in this branch: every Table end-to-end test now keeps its logs when it fails, in the test's build folder, `failed-logs/<test>/` (the plasmashell and KWin logs, the result lines, the session script and the Table's config), so a flaky failure such as `e2e.card`'s one-off on Plasma 6.6.7 can be diagnosed next time.
+## The overlay's backdrop blur: done, merged (#16)
 
-## The pie wins on every widget; a widget's own actions keyed stably (open point 15): in review (#15)
+When the widget overlay opens, it asks KWin to blur the windows behind it (KWindowSystem's `KWindowEffects::enableBlurBehind`, case study p. 59: KWin's blur effect), under the placeholder dim. The strength is KWin's own; the dim and any tint are tick-tock-themes'. The Table's end-to-end test checks that the blur is asked for and logs whether KWin offers it; the nested lab KWin cannot composite, so how it looks is for the Linux machine checklist. Passes in the lab on Plasma 6.8.3 and 6.6.7.
 
-Branch `m5-widget-rightclick`. As the maintainer decided (`docs/decisions.md`), with the placement settled by the integration session (option i):
+Also there: every Table end-to-end test now keeps its logs when it fails, in the test's build folder, `failed-logs/<test>/` (the plasmashell and KWin logs, the result lines, the session script and the Table's config), so a flaky failure such as `e2e.card`'s one-off on Plasma 6.6.7 can be diagnosed next time.
+
+## The pie wins on every widget; a widget's own actions keyed stably (open point 15): done, merged (#15)
+
+As the maintainer decided (`docs/decisions.md`), with the placement settled by the integration session (option i):
 
 - **A right-click on any widget opens its widget pie**, even on a widget that takes right-clicks itself. A right-button-only catcher sits on top of each widget's container; left clicks, the wheel, touch and pen still reach the widget. It is off while the widget's resize handles are up. PLACEHOLDER: it opens the pie in the mouse row's mode (node-chain) from the matrix, set in the Table, until the input layer reports it for this path.
 - **The widget's own actions** (the applet's `contextualActions`, as Plasma's widget menu lists them) stay in the widget pie's Widget actions submenu (slot 7); the eight fixed slices keep their places (rules 2.28, 2.30). Their ids are now stable per applet: `action:<key>`, the key being the QAction's objectName, else its text without the accelerator marker, numbered when repeated (`ownActionKeys` in the core, `TablePieMenu.ownActionKeys` in QML). A chosen action is found by its key, not its place.
@@ -28,16 +32,16 @@ Branch `m5-widget-rightclick`. As the maintainer decided (`docs/decisions.md`), 
 - A pie built from any element's own context menu (DBusMenu, Qt menus) is tick-tock-context-pies' (Interface needs).
 
 ## New ▸ Folder and New ▸ File: create, then rename in place: done, merged (#14)
- As the maintainer decided (open point 22, `docs/decisions.md`): New ▸ Folder and New ▸ File make "New Folder" / "New File.txt" in the Table card at once, then open the card's own inline rename on the new item, as a file manager does. The Table finds the item in the card's folder view (Plasma's folder widget: its FolderView's model and `rename()`, the ones its F2 uses) once the folder lists it. Typing replaces the name, not a file's extension, and Enter keeps it. The card end-to-end test names a new folder "ab" and a new file "cd" (kept as "cd.txt"). Passes in the lab on Plasma 6.8.3 and 6.6.7.
+As the maintainer decided (open point 22, `docs/decisions.md`): New ▸ Folder and New ▸ File make "New Folder" / "New File.txt" in the Table card at once, then open the card's own inline rename on the new item, as a file manager does. The Table finds the item in the card's folder view (Plasma's folder widget: its FolderView's model and `rename()`, the ones its F2 uses) once the folder lists it. Typing replaces the name, not a file's extension, and Enter keeps it. The card end-to-end test names a new folder "ab" and a new file "cd" (kept as "cd.txt"). Passes in the lab on Plasma 6.8.3 and 6.6.7.
 
 - Found on the way: keys typed on the bare Table go to plasmashell's type-to-search, which starts KRunner; in the nested session KWin then went down. The test only types once the rename has opened.
 - Relies on the folder widget's internals: its root's `folderViewLayer`, the FolderView's `model`, `view` and `rename()`, and `FolderModel`'s `UrlRole` (Qt.UserRole + 6), the same in Plasma 6.6 and 6.8 (open point 11, Plasma internals).
 
 ## A held Meta+Space, tested as a real chord: done, merged (#13)
- The summon end-to-end test now holds Meta+Space as a real chord through KWin: a tap opens the overlay on the screen in use, a second tap closes it, and held 900 ms it opens on both screens; a tap closes both. It also shows that KWin reports the shortcut's release to plasmashell (the router logs the first one). The chord needs key down and key up, which tick-tock-input's `ticktock-fake-input` lacks, so `tests/e2e/fakeinput.c` is a TEMPORARY copy of tick-tock-timepiece's (built as `table-fake-input`), to go when input's driver has them (tick-tock-shell docs/status.md, Follow-ups). Passes in the lab on Plasma 6.8.3 and 6.6.7 (full integration ctest 63/63 and 61/61).
+The summon end-to-end test now holds Meta+Space as a real chord through KWin: a tap opens the overlay on the screen in use, a second tap closes it, and held 900 ms it opens on both screens; a tap closes both. It also shows that KWin reports the shortcut's release to plasmashell (the router logs the first one). The chord needs key down and key up, which tick-tock-input's `ticktock-fake-input` lacks, so `tests/e2e/fakeinput.c` is a TEMPORARY copy of tick-tock-timepiece's (built as `table-fake-input`), to go when input's driver has them (tick-tock-shell docs/status.md, Follow-ups). Passes in the lab on Plasma 6.8.3 and 6.6.7 (full integration ctest 63/63 and 61/61).
 
 ## Summoning the overlay: tap on the screen in use, held on every screen (rules 5.2, 5.7, 5.9): done, merged (#12)
- A tap of the summon opens the widget overlay on the screen in use and a second tap closes it; held, it opens on every screen at once.
+A tap of the summon opens the widget overlay on the screen in use and a second tap closes it; held, it opens on every screen at once.
 
 - **One router** (`OverlayRouter` in `org.ticktock.table.host`, one object for the whole plasmashell process): every screen's overlay registers with it. The screen in use is KWin's active output (`activeOutputName` over D-Bus; it follows the pointer). A second summon closes every overlay that is up. A press that lasts 400 ms (placeholder: rule 5.7 says only "held") spreads the overlay to every screen.
 - **Meta+Space** stays the overlay applet's global shortcut (`layout.js`). The router hears its press and release on kglobalaccel's D-Bus signals for plasmashell's component, and the applet's own activation as a fallback; the two are one press. A hold counts only once kglobalaccel has reported a release, so a press whose release never comes is a tap, never a hold. This answers open point 7's first half (it opened on the first screen only).
@@ -101,7 +105,7 @@ A right-click (or any input's context trigger) on a widget opens the widget pie 
 | Resize | Plasma's corner handles (`ResizeOverlay.qml`); a press elsewhere ends it. Dimmed while the widget is locked. |
 | Lock in place | Switch: a locked widget cannot be resized or moved. Kept in the Table's settings (`lockedWidgets`). |
 | Other screen | Moves the widget to the other screen's Table; with more than two screens, opens them by name. Dimmed with one screen. |
-| Remove | Removes the widget. PLACEHOLDER: a plain choice until the controls' "pull past the rim" exists. |
+| Remove | Pulled past the rim to the notch, it removes the widget; a click only aims it (rule 2.14). |
 | Add widget | The widget picker. |
 | Widget actions | The widget's own actions (Plasma's contextual actions) as a submenu; dimmed when it has none. |
 | Overlay only | Switch: the widget leaves the Table and shows only in the overlay (`overlayOnlyWidgets`). |
@@ -141,8 +145,8 @@ What each Table pie slice does now:
 
 ## Next
 
-- Review and merge `m5-widget-rightclick` (#15), then `m5-overlay-blur-2`.
-- Then: Remove's pull past the rim (format 2's `pull` control with tick-tock-controls' ControlHost).
+- Review and merge `m5-remove-pull`.
+- Then the design answers of artbook edition 5.13 (integration session, 2026-11-30): the hub text, the Table card's place and size, the amber outline for the current desktop, the overlay's dim and blur, and New without Note.
 - Everything else left in the Table's release 1 scope is blocked; see Blocked.
 
 ## Blocked (what is left, and on what)
