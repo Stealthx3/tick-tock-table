@@ -54,6 +54,8 @@ find_program(PLASMASHELL_EXECUTABLE plasmashell)
 if(TICKTOCK_BUILD_HOST AND KWIN_WAYLAND_EXECUTABLE AND PLASMASHELL_EXECUTABLE
    AND TARGET TickTockPieEngineQml AND TARGET TickTockInputQml AND TARGET TickTockControlsQml
    AND TARGET ticktock-fake-input)
+    # org.ticktock.themes is needed too, at run time only: in the shell's
+    # build it may be configured after this project (version-pins.txt order).
     # tick-tock-shell stages its shell package in <build>/share at build time.
     set(_shell_package "${CMAKE_BINARY_DIR}/share/plasma/shells/org.ticktock.desktop")
     add_test(NAME tick-tock-table.e2e.table
@@ -149,5 +151,5 @@ if(TICKTOCK_BUILD_HOST AND KWIN_WAYLAND_EXECUTABLE AND PLASMASHELL_EXECUTABLE
     endif()
 else()
     message(STATUS "tick-tock-table: the end-to-end test needs the host layer, kwin_wayland, plasmashell, "
-                   "org.ticktock.pieengine, org.ticktock.input and ticktock-fake-input in one build (tick-tock-shell); skipped")
+                   "org.ticktock.pieengine, org.ticktock.input, org.ticktock.controls, org.ticktock.themes and ticktock-fake-input in one build (tick-tock-shell); skipped")
 endif()

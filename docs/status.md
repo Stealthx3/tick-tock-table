@@ -12,7 +12,11 @@
 
 Still to check on the Linux machine (checklist below): Meta+Space with IBus and with Fcitx 5 selected as the virtual keyboard in System Settings, and with `grp:win_space_toggle` set, to see whether KWin's global shortcut or the input method wins.
 
-## One stroke on the Table (rule 1.10, open point 1): in review
+## Pies in the active theme (Ember): in review
+
+Branch `m5-ember`. The Table's pie window draws its `PieView` with `look: ActiveTheme.look` from tick-tock-themes (`import org.ticktock.themes`, themes#7): Ember by default, so slice highlights are no longer the system's blue. The host QML module lists `org.ticktock.themes` in its DEPENDENCIES. The Table draws nothing with a `SystemPalette`, so there is no `ThemePalette` to swap in. The e2e tests need the themes module at run time; it is not a configure-time condition, since in the shell's pins it may come after this project (until tick-tock-shell#29).
+
+## One stroke on the Table (rule 1.10, open point 1): done, merged (#21)
 
 Branch `m5-one-stroke`. Press right on bare wallpaper, drag to a slice, let go: it chooses. The pie's surface takes the keyboard only once the stroke ends (open point 1 has the cause and the measurement). `e2e.table` chooses Widgets in one stroke. Lab: Arch 71/71, Ubuntu 70/70, `e2e.table` 2 of 2 on each; Dell (Plasma 6.7.5, nested): `e2e.table` 3 of 3. A stroke by hand on the installed session waits for the maintainer.
 
