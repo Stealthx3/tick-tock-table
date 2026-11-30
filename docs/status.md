@@ -16,7 +16,11 @@ Still to check on the Linux machine (checklist below): Meta+Space with IBus and 
 
 Branch `m5-widgets-category`. The Table pie's 12 o'clock slot is now **Widgets**, a category: Add widget… (the default, in line with the category at 0°, so a straight stroke through Widgets reaches it), Manage widgets (the overlay, 120°) and Remove ▸ (240°: every widget on this Table, each a pull slice, removed only when pulled past the rim, rule 2.14). Nothing sits in the slot facing back (180°). The layout is a PLACEHOLDER until the artbook draws it. Widgets dims as a whole when nothing in it can run; Remove stays in place, dimmed, with no widgets. The 1:30 slot the overlay had is freed: a dimmed "(open)" placeholder (open point 23). Meta+Space still toggles the overlay directly. `e2e.table`: one stroke through Widgets to Manage widgets, the same as clicks, and a widget removed from Widgets ▸ Remove by a pull; the Widgets category's slice angles are checked.
 
-## One stroke on the Table (rule 1.10, open point 1): in review
+## Pies in the active theme (Ember): done, merged (#22)
+
+Branch `m5-ember`. The Table's pie window draws its `PieView` with `look: ActiveTheme.look` from tick-tock-themes (`import org.ticktock.themes`, themes#7): Ember by default, so slice highlights are no longer the system's blue. The host QML module lists `org.ticktock.themes` in its DEPENDENCIES. The Table draws nothing with a `SystemPalette`, so there is no `ThemePalette` to swap in. The e2e tests need the themes module at run time; it is not a configure-time condition, since in the shell's pins it may come after this project (until tick-tock-shell#29).
+
+## One stroke on the Table (rule 1.10, open point 1): done, merged (#21)
 
 Branch `m5-one-stroke`. Press right on bare wallpaper, drag to a slice, let go: it chooses. The pie's surface takes the keyboard only once the stroke ends (open point 1 has the cause and the measurement). `e2e.table` chooses Widgets in one stroke. Lab: Arch 71/71, Ubuntu 70/70, `e2e.table` 2 of 2 on each; Dell (Plasma 6.7.5, nested): `e2e.table` 3 of 3. A stroke by hand on the installed session waits for the maintainer.
 
