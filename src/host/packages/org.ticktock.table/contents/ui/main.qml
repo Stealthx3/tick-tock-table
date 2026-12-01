@@ -55,6 +55,12 @@ ContainmentItem {
         id: virtualDesktops
     }
 
+    // A right-press on the screen's top-left pixel crashed Qt 6.11's
+    // context-menu delivery (ContextMenuGuard); the guard keeps plasmashell up.
+    Table.ContextMenuGuard {
+        window: root.Window.window
+    }
+
     // Mirror, Extend and Only this (rule 5.9), seen from this Table's screen.
     Host.ScreenLayout {
         id: screenLayout

@@ -24,6 +24,7 @@ import QtQuick.Window
 import org.kde.plasma.plasmoid
 import org.kde.layershell as LayerShell
 
+import org.ticktock.table as Table
 import org.ticktock.table.host as Host
 
 ContainmentItem {
@@ -100,6 +101,10 @@ ContainmentItem {
     Window {
         id: overlayWindow
         visible: false
+        // Qt 6.11 crashes on a context-menu event at (0, 0) (ContextMenuGuard).
+        Table.ContextMenuGuard {
+            window: overlayWindow
+        }
         // This containment's item is in no window (the Table holds it but
         // never draws it); without this the window would wait for one.
         transientParent: null
