@@ -109,7 +109,24 @@ ContainmentItem {
     /// pie form the engine does not have yet.
     function openWidgetPie(container, x, y, held, mode) {
         root.pieWidget = container;
-        root.openPie("widget", Table.TablePieMenu.widgetDocument(root.widgetState(container)), x, y, mode, false);
+        root.openPie("widget", Table.TablePieMenu.widgetDocument(root.widgetState(container)), x, y, mode, held);
+    }
+
+    /// Passes a held stroke from the widget pie's right-button catcher to the
+    /// pie: "move" and "release" at `p` (in root's coordinates), or "cancel".
+    function pieStroke(what, p) {
+        const win = pieLoader.item;
+        const c = win ? win.controller : null;
+        if (!c || !win.visible || !c.held) {
+            return;
+        }
+        if (what === "move") {
+            c.pointerMoved(p.x, p.y);
+        } else if (what === "release") {
+            c.pointerReleased(p.x, p.y);
+        } else {
+            c.pointerReleased(c.pointer.x, c.pointer.y);
+        }
     }
 
     function widgetState(container) {
@@ -164,8 +181,8 @@ ContainmentItem {
         // stays with the Table's own surface, which the press grabbed and
         // whose input surface drives the pie. The pie's surface takes the
         // keyboard only once the stroke ends (TablePieWindow.strokeHeld).
-        // The widget pie still opens as clicked: its right-button catcher
-        // does not pass the stroke on (docs/status.md, open point 1).
+        // The widget pie's right-button catcher passes its stroke on the
+        // same way (pieStroke).
         const ids = virtualDesktops.desktopIds;
         win.desktops = ids.map((id, i) => ({ id: String(id), name: virtualDesktops.desktopNames[i] || ("Desktop " + (i + 1)) }));
         win.currentDesktop = root.currentDesktopId;
@@ -800,13 +817,22 @@ ContainmentItem {
                         z: 1000
                         acceptedButtons: Qt.RightButton
                         enabled: !container.editMode
+                        // One stroke (rule 1.10): the press grabs this area,
+                        // so the button's moves and release come here and
+                        // drive the pie, as the input surface does on bare
+                        // wallpaper.
                         onPressed: mouse => {
                             const p = mapToItem(root, mouse.x, mouse.y);
                             // NodeChain (0): the mouse row's mode in the input
                             // matrix (desktop-release1.json). PLACEHOLDER until
                             // the input layer reports it for this path.
-                            root.openWidgetPie(container, p.x, p.y, false, 0);
+                            root.openWidgetPie(container, p.x, p.y, true, 0);
                         }
+                        onPositionChanged: mouse => root.pieStroke("move", mapToItem(root, mouse.x, mouse.y))
+                        onReleased: mouse => root.pieStroke("release", mapToItem(root, mouse.x, mouse.y))
+                        // A lost grab ends the stroke where it was: the pie
+                        // stays open as clicked.
+                        onCanceled: root.pieStroke("cancel", null)
                     }
                 }
                 placeHolder: ContainmentLayoutManager.PlaceHolder {}
