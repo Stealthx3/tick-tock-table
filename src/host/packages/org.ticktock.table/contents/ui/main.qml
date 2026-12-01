@@ -340,6 +340,25 @@ ContainmentItem {
     // Per-widget flips, kept in the Table's own settings (config/main.xml).
     readonly property var lockedWidgets: Plasmoid.configuration.lockedWidgets || []
     readonly property var overlayOnlyWidgets: Plasmoid.configuration.overlayOnlyWidgets || []
+    /// Lock in place flipped while the widget pie stays open (rule 2.26):
+    /// Resize dims or lights at once (open point 13), as the widget's menu
+    /// now has it. Needs tick-tock-pie-engine's setEnabled (#22); an older
+    /// engine dims it the next time the pie opens.
+    function redimWidgetPie(locked) {
+        const c = pieLoader.item ? pieLoader.item.controller : null;
+        if (!c || typeof c.setEnabled !== "function" || !root.pieWidget) {
+            return;
+        }
+        const state = root.widgetState(root.pieWidget);
+        state.locked = locked;
+        const items = JSON.parse(Table.TablePieMenu.widgetDocument(state)).menu.items;
+        const resize = items.find(i => i.id === "resize");
+        if (resize) {
+            const enabled = resize.enabled !== false;
+            console.info("tick-tock-table: widget pie resize", enabled ? "enabled" : "dimmed", c.setEnabled(["resize"], enabled));
+        }
+    }
+
     function setListed(key, id, on) {
         const list = (Plasmoid.configuration[key] || []).filter(x => x !== id);
         if (on) {
@@ -949,6 +968,7 @@ ContainmentItem {
             switch (type) {
             case "widget.lock":
                 root.setListed("lockedWidgets", args.widget, checked);
+                root.redimWidgetPie(checked);
                 break;
             case "widget.overlay-only":
                 root.setListed("overlayOnlyWidgets", args.widget, checked);
