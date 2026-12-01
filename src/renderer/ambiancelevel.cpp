@@ -17,5 +17,8 @@ QVariantMap AmbianceLevel::level(const QVariantMap &state) const
     s.ambianceVolume = state.value(QStringLiteral("ambianceVolume"), s.ambianceVolume).toDouble();
     s.allSounds = state.value(QStringLiteral("allSounds"), s.allSounds).toDouble();
     const ticktock::table::AmbianceLevel l = ticktock::table::ambianceLevel(s);
-    return {{QStringLiteral("volume"), l.volume}, {QStringLiteral("reason"), QString::fromStdString(l.reason)}};
+    return {{QStringLiteral("volume"), l.volume},
+            {QStringLiteral("reason"), QString::fromStdString(l.reason)},
+            {QStringLiteral("fadeOutMs"), ticktock::table::AmbianceFadeOutMs},
+            {QStringLiteral("fadeInMs"), ticktock::table::AmbianceFadeInMs}};
 }
