@@ -11,9 +11,8 @@
 // PLACEHOLDERS: the Ambiance volume, the All sounds master and the one switch
 // for all sound are the shell's settings (shell settings list, "Sound"),
 // which do not exist yet: on, at full level, until they do. Do not disturb is
-// tick-tock-notifications' (org.ticktock.Notifications, DoNotDisturb), read
-// every few seconds, as it has no change signal yet (docs/status.md,
-// Interface needs).
+// tick-tock-notifications' (org.ticktock.Notifications, DoNotDisturb): read
+// when its service appears, then followed by its DoNotDisturbChanged signal.
 
 import QtQuick
 import org.kde.taskmanager as TaskManager
@@ -59,25 +58,43 @@ Item {
     }
 
     // ---- Do not disturb, from tick-tock-notifications ----
+    // Read once whenever the service appears (at start, or when it starts
+    // later or again), then follow DoNotDisturbChanged(bool). Without the
+    // service: not in Do not disturb.
     property bool doNotDisturb: false
-    Timer {
-        interval: 5000
-        running: true
-        repeat: true
-        triggeredOnStart: true
-        onTriggered: {
-            const reply = DBus.SessionBus.asyncCall({
-                service: "org.ticktock.Notifications",
-                path: "/Notifications",
-                interface: "org.freedesktop.DBus.Properties",
-                member: "Get",
-                arguments: [new DBus.string("org.ticktock.Notifications"), new DBus.string("DoNotDisturb")],
-                signature: "(ss)",
-            });
-            reply.finished.connect(() => {
-                // No notification server of ours: not in Do not disturb.
-                ambiance.doNotDisturb = reply.isValid && reply.value === true;
-            });
+    function readDoNotDisturb() {
+        const reply = DBus.SessionBus.asyncCall({
+            service: "org.ticktock.Notifications",
+            path: "/Notifications",
+            interface: "org.freedesktop.DBus.Properties",
+            member: "Get",
+            arguments: [new DBus.string("org.ticktock.Notifications"), new DBus.string("DoNotDisturb")],
+            signature: "(ss)",
+        });
+        reply.finished.connect(() => {
+            ambiance.doNotDisturb = reply.isValid && reply.value === true;
+        });
+    }
+    DBus.DBusServiceWatcher {
+        busType: DBus.BusType.Session
+        watchedService: "org.ticktock.Notifications"
+        onRegisteredChanged: {
+            if (registered) {
+                ambiance.readDoNotDisturb();
+            } else {
+                ambiance.doNotDisturb = false;
+            }
+        }
+        Component.onCompleted: ambiance.readDoNotDisturb()
+    }
+    DBus.SignalWatcher {
+        busType: DBus.BusType.Session
+        service: "org.ticktock.Notifications"
+        path: "/Notifications"
+        iface: "org.ticktock.Notifications"
+        // SignalWatcher calls dbus<SignalName> with the signal's arguments.
+        function dbusDoNotDisturbChanged(on) {
+            ambiance.doNotDisturb = on === true;
         }
     }
 

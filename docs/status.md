@@ -27,6 +27,11 @@ Branch `m5-zoom-keys`. Each pie remembers its own zoom, an accessibility setting
 
 Branch `m5-live-dim`. When Lock in place flips while the widget pie stays open, the Table works out Resize's state again from its own widget menu (`movable` and not locked). It passes that state to the engine's `setEnabled(["resize"], …)`, so the slice dims or lights at once. An engine from before #22 has no `setEnabled`; the slice then dims the next time the pie opens, as before. The log line is "widget pie resize dimmed|enabled true". `e2e.table` checks it in the Lock in place step. Lab (Arch, tick-tock-shell main with tick-tock-pie-engine main d761b41): `resize_dim=dimmed true`; `e2e.table` and the core tests pass.
 
+## Do not disturb followed by its signal (tick-tock-notifications#13): in review
+
+- The ambiance no longer polls `DoNotDisturb` every 5 s. It reads the property whenever `org.ticktock.Notifications` appears on the session bus (`DBusServiceWatcher`), then follows `DoNotDisturbChanged(bool)` (`SignalWatcher`, in plasma-workspace's `org.kde.plasma.workspace.dbus` on 6.6 and later). When the service goes away, it counts as not in Do not disturb.
+- **Tests:** `e2e.table` still starts the ambiance with no notification server running. The lab has no tick-tock-notifications service, so the signal path is not tested end to end (open: an e2e check once the shell's test session starts tick-tock-notifications).
+
 ## Esc could not close a widget pie opened by a held press (shell#33's CI): in review
 
 Branches `m5-pie-keyboard` (#34, merged: the retries) and `m5-pie-keyboard-focus` (the focus step). tick-tock-shell#33's Arch job failed `e2e.table` from the Overlay only step on, with the same results in two runs; the lab never reproduced it. The kept log (CI artifact) shows the cause: after a widget pie opened by a right press on the widget (the catcher, #24), Esc never reached the pie. The next right-click then landed on the pie, which was still open, and closed it as Back, so every later step was off by one. In the whole CI log, Esc arrived only once, after a Table pie. The fake device reports itself as a touchpad, in the lab too, so that was not the cause; tick-tock-input behaves as its matrix says.
@@ -304,7 +309,7 @@ Questions the design documents do not answer, and technical findings; each has a
 - **tick-tock-context-pies** (maintainer decision, `docs/decisions.md`): a dynamic pie built from any element's own context menu (an app's DBusMenu or Qt menu) where no case-specific pie exists. The Table builds only the applet part (a widget's `contextualActions` in its widget pie).
 - **tick-tock-pie-engine (through the context pies thread, its task 3)**: the hollow ring around a small widget (rule 2.39, ed. 5.13: at most 2 × 2 cells, 200 px each way; the hub's text on a plate below the ring). The Table would then ask for it when the widget fits.
 - **tick-tock-pie-engine (routed by the integration session)**: an application-wide guard against Qt 6.11's crash on a context-menu event at (0, 0) with no active focus item, for every host. Done in tick-tock-pie-engine#15; the Table's own copy is removed on `m5-drop-guard`, which needs the shell's engine pin at c8e9211 or later.
-- **tick-tock-notifications** (not requested yet): a `DoNotDisturbChanged(bool)` signal on `org.ticktock.Notifications`. The Table reads the `DoNotDisturb` property every 5 s for the ambiance until then.
+- **tick-tock-notifications**: the `DoNotDisturbChanged(bool)` signal on `org.ticktock.Notifications`: done in tick-tock-notifications#13; the Table follows it on `m5-dnd-signal` (no more 5 s poll).
 - **tick-tock-shell** (settings): the sound settings (shell settings list, "Sound": Ambiance volume, All sounds, the one switch) for the Table to read; on and at full level until they exist.
 - **tick-tock-pie-engine**: `PieController.setEnabled(path, enabled)`: done in tick-tock-pie-engine#22; the Table uses it on `m5-live-dim`.
 - **tick-tock-input**: the pie mode for an input in QML, `modeFor(input)`: tick-tock-input#15 (in review); the Table uses it on `m5-widget-pie-mode` (#31).
