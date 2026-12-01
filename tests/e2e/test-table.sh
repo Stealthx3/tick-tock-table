@@ -336,7 +336,10 @@ if [ "$ok" = 1 ]; then
     exit 0
 fi
 echo "--- plasmashell (tick-tock lines and errors)"
-grep -E "tick-tock|PieInputArea|qml|QML|error|Error|warn" "$home/plasmashell.log" 2>/dev/null | grep -v "^$" | tail -n 40
+# Every Table line and every warning, in order, so a CI failure shows the
+# steps before it (the input layer's hover and move debug lines left out).
+grep -E "tick-tock|PieInputArea|qml|QML|error|Error|warn" "$home/plasmashell.log" 2>/dev/null \
+    | grep -v -E "^$|org.ticktock.input: (event QEvent::Hover|mouse move)" | tail -n 400
 echo "--- kwin"; grep -v '^dbus-daemon' "$home/kwin.log" | tail -n 10
 failed=1
 exit 1
