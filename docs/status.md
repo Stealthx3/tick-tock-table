@@ -33,6 +33,14 @@ Branch `m5-live-dim`. When Lock in place flips while the widget pie stays open, 
 - **Decision 44:** the clock-dial wallpaper's hand is Plasma's highlight colour too. The core's amber stays only as a fallback value (`DialTint::hand`), unused by the wallpaper. The gradient, ring and marks keep the day and night tint (interpretation: the decision names the dial's accent; the tint is rule 5.4's).
 - **Tests:** `e2e.dial` and `e2e.desktops` still pass; neither reads colours from the screen, so the colours were not checked by eye.
 
+## The Table's settings in ticktockrc (decision 18, 2026-12-01): in review
+
+- **Decision 18:** settings are KConfigXT-generated classes, all in one `~/.config/ticktockrc`, one group per component; each component ships its own `.kcfg` and the shell ships none (integration session, 2026-12-01). The Table's group is `[Table]`.
+- **`src/host/settings/table.kcfg`** (installed to the kcfg folder): `WallpaperPerDesktop` (Bool, default false), the shell settings list's Wallpaper scope. The class `TableConfig` is generated in the host layer; the QML singleton `TableSettings` (`org.ticktock.table.host`) exposes it, saves at once with `KConfig::Notify`, and follows changes other processes write with notification (`KConfigWatcher`).
+- **State stays in the applet's config:** the Table card, the dial set once, each desktop's image, the widgets' Lock in place and Overlay only. An old applet value of `wallpaperPerDesktop` is carried over to ticktockrc once, then cleared there.
+- **The settings page** (applet's Table page) now saves the scope as soon as it is flipped, not on Apply (interpretation, until the shell's settings app takes the page).
+- **Tests:** `e2e.desktops` now turns the scope on with `kwriteconfig6 --file ticktockrc --group Table --key WallpaperPerDesktop --notify true`, as a settings app would, while the Table runs.
+
 ## Esc could not close a widget pie opened by a held press (shell#33's CI): in review
 
 Branches `m5-pie-keyboard` (#34, merged: the retries) and `m5-pie-keyboard-focus` (the focus step). tick-tock-shell#33's Arch job failed `e2e.table` from the Overlay only step on, with the same results in two runs; the lab never reproduced it. The kept log (CI artifact) shows the cause: after a widget pie opened by a right press on the widget (the catcher, #24), Esc never reached the pie. The next right-click then landed on the pie, which was still open, and closed it as Back, so every later step was off by one. In the whole CI log, Esc arrived only once, after a Table pie. The fake device reports itself as a touchpad, in the lab too, so that was not the cause; tick-tock-input behaves as its matrix says.
@@ -311,6 +319,7 @@ Questions the design documents do not answer, and technical findings; each has a
 
 ## Interface needs
 
+- **tick-tock-themes** (decisions 13/14, 2026-12-01, answered by the themes thread): no change for the Table. `ActiveTheme.theme` is the resolved theme in both Tick-Tock and "plasma" mode, and `ambiance` keeps its shape (url, volume) wherever the loop lives (the Plasma style's `ticktock/` extras, else Ember's). Under the Ember global theme, Plasma's highlight is Ember's amber, so decisions 43/44 agree with it. Tokens the Table asked for, on themes' open points until the artbook draws them: the dial's day and night gradient, ring and marks (colour, opacity), the hand's opacity; the preview strip's fill and outlines; the ambiance fade durations (motion). Placeholders until then.
 - **None of the shared formats changes.** The Table pie and the widget pie use the menu model as it is (format 2); their action types (`table.*`, `widget.*`) are this project's own.
 - **tick-tock-shell** (pull request opened): the shell package's `layout.js` and `defaults` from `src/host/shell/`. The shell's build must have tick-tock-table's packages staged next to its own (they are, in `<build>/share`), and an installed shell needs tick-tock-table installed.
 - **tick-tock-input** (on its list, tick-tock-shell docs/status.md, Follow-ups): `keydown K` / `keyup K` in `ticktock-fake-input`, after which the Table's TEMPORARY `tests/e2e/fakeinput.c` goes; and the four-finger pinch out in matrix v3, calling the Table's `Summon("")` (see Interfaces).

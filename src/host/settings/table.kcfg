@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    SPDX-FileCopyrightText: Tick-Tock contributors
+    SPDX-License-Identifier: GPL-2.0-or-later
+
+    The Table's user settings (maintainer decision 18, 2026-12-01): one group,
+    [Table], in the shell's shared ~/.config/ticktockrc. Every component ships
+    its own .kcfg for its own group; the shell ships none. The Table's own
+    state (the Table card, the dial set once, each desktop's image, the
+    widgets' flips) stays in the applet's config.
+-->
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0 http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
+  <kcfgfile name="ticktockrc"/>
+  <group name="Table">
+    <!-- Wallpaper scope (shell settings list; rules 5.8, 5.9): each screen's
+         Table has its own wallpaper; with this on, each virtual desktop too. -->
+    <entry name="WallpaperPerDesktop" type="Bool">
+      <label>A wallpaper for each virtual desktop</label>
+      <default>false</default>
+    </entry>
+  </group>
+</kcfg>
