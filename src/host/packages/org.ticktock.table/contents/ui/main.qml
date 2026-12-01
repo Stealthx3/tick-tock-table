@@ -30,6 +30,11 @@ import org.kde.plasma.private.containmentlayoutmanager as ContainmentLayoutManag
 
 import org.ticktock.table as Table
 import org.ticktock.table.host as Host
+// Imported here, not only by the pie window (loaded on first use), so that
+// its context-menu guard is in place before the first press: a right-press on
+// the screen's top-left pixel crashes Qt 6.11 and 6.12 with no active focus
+// item (tick-tock-pie-engine's ContextMenuGuard, installed when it loads).
+import org.ticktock.pieengine as PieEngine
 
 ContainmentItem {
     id: root
@@ -53,12 +58,6 @@ ContainmentItem {
 
     TaskManager.VirtualDesktopInfo {
         id: virtualDesktops
-    }
-
-    // A right-press on the screen's top-left pixel crashed Qt 6.11's
-    // context-menu delivery (ContextMenuGuard); the guard keeps plasmashell up.
-    Table.ContextMenuGuard {
-        window: root.Window.window
     }
 
     // Mirror, Extend and Only this (rule 5.9), seen from this Table's screen.
