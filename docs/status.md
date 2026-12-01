@@ -12,6 +12,14 @@
 
 Still to check on the Linux machine (checklist below): Meta+Space with IBus and with Fcitx 5 selected as the virtual keyboard in System Settings, and with `grp:win_space_toggle` set, to see whether KWin's global shortcut or the input method wins.
 
+## The overlay's applet is never a card on the Table (Dell test, 2026-12-01): in review
+
+- **Bug:** after a login the Dell's Table showed a dark grey 96 × 96 square at its top left; removed, it came back on the next start. It was the overlay containment's own applet (`org.ticktock.table.overlay`), not the folder card #40 dealt with.
+- **Cause:** Plasma's `AppletsLayout` asks `acceptsAppletCallback` only for applets added while plasmashell runs. At start (`componentComplete`, plasma-workspace `appletslayout.cpp`, the same in 6.6 and 6.8) it makes a container for every applet the containment already has, without asking. On the first start the overlay was refused, which is all the end-to-end tests covered; from the second start on it got a container at 0,0 (six 16 px cells). Removed, the Table's `ensureOverlay` added the overlay back, as it must, and the next start drew it again.
+- **Fix:** the container of the overlay's applet is never shown, takes no input and opens no widget pie; `widgetCount` leaves it out. Re-adding the overlay after a removal is invisible. The shell's `layout.js` needs no change: it runs only for a new layout, and its `addWidget` is refused by the callback.
+- **Test:** `e2e.card`, after plasmashell starts again: the Table logs the containers it shows (`widgets shown`) and shows none; a right-click at 48,48 opens the Table pie, not a widget pie; the overlay's applet removed by script comes back, unseen, and the overlay is ready again.
+- **Upstream (to report, KDE foundations p. 11):** `AppletsLayout::componentComplete` should apply `acceptsAppletCallback` as `appletAdded` does. The Table's workaround stays until a fixed release is the oldest supported.
+
 ## A removed Table card stays removed (Dell test, 2026-12-01): in review
 
 - **Bug:** "The table keeps re-adding the desktop file card." A removal did persist: the card stayed gone after plasmashell started again (measured in the lab). But the next New, Paste or file dropped on bare wallpaper added the card back, as the Table card's INTERPRETATION said (#9: "if it is removed, the next file dropped on bare wallpaper adds it again"). Nothing re-adds it at start: not the Table, the shell's `layout.js`, the session script or the Ember global theme.

@@ -736,7 +736,7 @@ ContainmentItem {
         const kids = appletsLayout.children;
         let n = 0;
         for (let i = 0; i < kids.length; ++i) {
-            if (kids[i].applet !== undefined) {
+            if (kids[i].applet !== undefined && !kids[i].isOverlayHost) {
                 ++n;
             }
         }
@@ -788,6 +788,7 @@ ContainmentItem {
         target: Plasmoid
         function onAppletsChanged() {
             Qt.callLater(root.ensureOverlay);
+            shownLog.restart();
         }
     }
 
@@ -798,7 +799,27 @@ ContainmentItem {
         running: true
         onTriggered: {
             root.ensureOverlay();
+            shownLog.restart();
         }
+    }
+
+    /// Test and debugging aid: every widget container the Table shows, as
+    /// "plugin@x,y wxh", once laid out after start and after any change.
+    function logShownWidgets() {
+        const kids = appletsLayout.children;
+        const shown = [];
+        for (let i = 0; i < kids.length; ++i) {
+            const k = kids[i];
+            if (k.applet !== undefined && k.applet && k.visible) {
+                shown.push(k.applet.plasmoid.pluginName + "@" + Math.round(k.x) + "," + Math.round(k.y) + " " + Math.round(k.width) + "x" + Math.round(k.height));
+            }
+        }
+        console.info("tick-tock-table: widgets shown:", shown.length > 0 ? shown.join("; ") : "none");
+    }
+    Timer {
+        id: shownLog
+        interval: 1000
+        onTriggered: root.logShownWidgets()
     }
 
     // ---- layout ---------------------------------------------------------------
@@ -874,13 +895,23 @@ ContainmentItem {
                 appletContainerComponent: ContainmentLayoutManager.BasicAppletContainer {
                     id: container
                     readonly property string widgetId: applet ? String(applet.plasmoid.id) : ""
+                    // The overlay's own applet is the overlay's host, never a
+                    // widget on the Table. acceptsAppletCallback refuses it
+                    // only when it is added; at start the layout makes a
+                    // container for every applet the Table already has,
+                    // without asking (plasma-workspace appletslayout.cpp,
+                    // componentComplete, 6.6 and 6.8). On the Dell that drew
+                    // it at 0,0 as a 96 x 96 card the user could remove.
+                    // Such a container is never shown and takes no input.
+                    readonly property bool isOverlayHost: !!applet && applet.plasmoid.pluginName === root.overlayPlugin
                     // The widget pie is the way in (rule 2.39): no edit mode
                     // on a press and hold; Resize turns the handles on.
                     editModeCondition: Plasmoid.immutable || root.lockedWidgets.indexOf(widgetId) >= 0
                                        ? ContainmentLayoutManager.ItemContainer.Locked : ContainmentLayoutManager.ItemContainer.Manual
                     configOverlaySource: "ResizeOverlay.qml"
                     // Overlay only (rule 2.39): shown only while lifted.
-                    visible: root.lifted || root.overlayOnlyWidgets.indexOf(widgetId) < 0
+                    visible: !isOverlayHost && (root.lifted || root.overlayOnlyWidgets.indexOf(widgetId) < 0)
+                    enabled: !isOverlayHost
                     onAppletChanged: applet.visible = true
                     onEditModeChanged: root.resizing = editMode ? container : (root.resizing === container ? null : root.resizing)
 
@@ -893,7 +924,7 @@ ContainmentItem {
                         anchors.fill: parent
                         z: 1000
                         acceptedButtons: Qt.RightButton
-                        enabled: !container.editMode
+                        enabled: !container.editMode && !container.isOverlayHost
                         // One stroke (rule 1.10): the press grabs this area,
                         // so the button's moves and release come here and
                         // drive the pie, as the input surface does on bare

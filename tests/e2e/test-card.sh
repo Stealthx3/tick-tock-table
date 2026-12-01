@@ -215,6 +215,23 @@ done
 waitlog "the Table is ready" 20
 sleep 1
 echo "cards_after_restart=$(script 'print(desktops()[0].widgets("org.kde.plasma.folder").length)')" >>"$r"
+# The overlay's own applet is never a card on the Table (Dell test,
+# 2026-12-01): after a restart the layout restores a container for every
+# applet the Table has, the overlay's included, at 0,0. Nothing is shown
+# (the card was removed above), a right-click at 48,48 opens the Table pie,
+# not a widget pie, and an overlay applet removed by script comes back,
+# unseen, with the overlay working.
+waitlog "widgets shown" 10
+echo "shown_after_restart=$(grep 'widgets shown' "$log" | tail -n 1 | sed 's/.*widgets shown: //')" >>"$r"
+tp=$(grep -c 'Table pie open at' "$log"); wp=$(grep -c 'widget pie open at' "$log")
+"$TT_FAKE" move 48 48 sleep 400 click right sleep 800 key 1 sleep 500
+echo "corner_pie=$(( $(grep -c 'Table pie open at' "$log") - tp )) $(( $(grep -c 'widget pie open at' "$log") - wp ))" >>"$r"
+ready=$(grep -c 'widget overlay ready' "$log")
+script 'desktops()[0].widgets("org.ticktock.table.overlay")[0].remove()' >/dev/null
+for i in $(seq 1 25); do [ "$(grep -c 'widget overlay ready' "$log")" -gt "$ready" ] && break; sleep 0.2; done
+sleep 1.5
+echo "overlay_readded=$(script 'print(desktops()[0].widgets("org.ticktock.table.overlay").length)') $(( $(grep -c 'widget overlay ready' "$log") - ready ))" >>"$r"
+echo "shown_after_readd=$(grep 'widgets shown' "$log" | tail -n 1 | sed 's/.*widgets shown: //')" >>"$r"
 choose 300 450 new folder
 sleep 1.5
 "$TT_FAKE" key 1 sleep 300
@@ -258,6 +275,10 @@ check '^card_url= ?desktop:/' "the card does not show the desktop folder"
 check '^card_id= ?true' "the Table does not know its card"
 check '^card_removed=1 +0$' "Remove on the card's widget pie did not remove the card"
 check '^cards_after_restart= ?0$' "the removed Table card came back when plasmashell started again"
+check '^shown_after_restart=none$' "after a restart the Table shows a widget it should not (the overlay's applet as a card?)"
+check '^corner_pie=1 0$' "a right-click at 48,48 after a restart did not open the Table pie (a hidden widget there?)"
+check '^overlay_readded= ?1 1$' "the overlay's applet, removed, did not come back"
+check '^shown_after_readd=none$' "the overlay's applet came back as a visible card"
 check '^cards_after_new_drop= ?0 1 1$' "New or a drop added the removed Table card back, or New made no folder in ~/Desktop"
 if [ "$ok" = 1 ]; then
     echo "ok: the first dropped file added the Table card and landed in ~/Desktop; the second landed in the same card"
