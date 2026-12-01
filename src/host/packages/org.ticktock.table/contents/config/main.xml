@@ -31,6 +31,11 @@
     <entry name="tableCard" type="Int">
       <default>-1</default>
     </entry>
+    <!-- Set when the Table adds its card, never cleared: a card the user
+         removed is not added again. -->
+    <entry name="tableCardAdded" type="Bool">
+      <default>false</default>
+    </entry>
     <!-- The image of each virtual desktop, as "<desktop id> <image URL>". -->
     <entry name="desktopWallpapers" type="StringList">
       <default></default>

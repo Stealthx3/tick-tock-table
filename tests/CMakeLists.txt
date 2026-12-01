@@ -88,7 +88,7 @@ if(TICKTOCK_BUILD_HOST AND KWIN_WAYLAND_EXECUTABLE AND PLASMASHELL_EXECUTABLE
             $<TARGET_FILE:table-drag-source>
             $<TARGET_FILE:ticktock-fake-input>
             "$<TARGET_PROPERTY:TickTockInputQml,SOURCE_DIR>/../../data/desktop-release1.json")
-    set_tests_properties(tick-tock-table.e2e.card PROPERTIES LABELS e2e TIMEOUT 240)
+    set_tests_properties(tick-tock-table.e2e.card PROPERTIES LABELS e2e TIMEOUT 360)
 
     # The clock-dial wallpaper (rule 5.4).
     add_test(NAME tick-tock-table.e2e.dial

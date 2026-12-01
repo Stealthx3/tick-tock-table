@@ -22,6 +22,8 @@ KCM.SimpleKCM {
     property bool cfg_dialDefaultedDefault: false
     property int cfg_tableCard: -1
     property int cfg_tableCardDefault: -1
+    property bool cfg_tableCardAdded: false
+    property bool cfg_tableCardAddedDefault: false
     property var cfg_desktopWallpapers: []
     property var cfg_desktopWallpapersDefault: []
     property bool cfg_wallpaperPerDesktop: false
