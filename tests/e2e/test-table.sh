@@ -163,6 +163,9 @@ echo "widget_pie=$(grep 'widget pie open at' "$log" | tail -n 1 | sed 's/.*open 
 echo "widget_took_right=$(grep -c 'took a right press' "$log")" >>"$r"
 echo "locked=$(grep -c 'widget [0-9]* lockedWidgets true' "$log")" >>"$r"
 echo "open_after_flip=$(( $(grep -c 'pie closed, reason' "$log") - closed_before ))" >>"$r"
+# Locked with the pie still open, Resize dims at once (tick-tock-pie-engine's
+# setEnabled; an engine without it logs nothing and dims on the next open).
+echo "resize_dim=$(grep 'widget pie resize' "$log" | tail -n 1 | sed 's/.*widget pie resize //')" >>"$r"
 "$TT_FAKE" key 1 sleep 500
 # Overlay only (10:30) flips on: the widget leaves the Table...
 "$TT_FAKE" move "$wx" "$wy" sleep 400 click right sleep 600 $(flick "$wx" "$wy" 315) sleep 200 click left sleep 900 key 1 sleep 500
@@ -317,6 +320,7 @@ check '^overlay_hidden_esc=1$' "Esc did not close the overlay"
 check '^overlay_shown_again=2$' "the overlay did not open a second time"
 check '^overlay_hidden_click=2$' "a click on empty space did not close the overlay"
 check '^widget_after= ?1' "the widget did not survive the overlay"
+check '^resize_dim=(dimmed true)?$' "Lock in place flipped on did not dim Resize in the open widget pie"
 check '^remove_click= ?1 widget$' "a click on Remove removed the widget, or no widget pie opened (it must be pulled past the rim)"
 check '^remove_pull= ?0' "pulling Remove past the rim did not remove the widget"
 check '^remove_chosen=1$' "Remove did not run exactly once"
