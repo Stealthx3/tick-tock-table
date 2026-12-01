@@ -12,13 +12,17 @@
 
 Still to check on the Linux machine (checklist below): Meta+Space with IBus and with Fcitx 5 selected as the virtual keyboard in System Settings, and with `grp:win_space_toggle` set, to see whether KWin's global shortcut or the input method wins.
 
-## The pie navigation rule in e2e.table (maintainer decision, 2026-12-01): in review
+## The controls in the pie follow the animation speed (tick-tock-controls#24): in review
+
+- `TablePieWindow.qml`'s `ControlLayer` binds `motionScale: AnimationSpeed.motionScale` (`org.ticktock.controls.desktop`, host layer): `[Controls] ControlsSpeed`, else `[Animation] AllEffects` in ticktockrc, Standard being today's feel. The pie's own effects follow the engine's reading of the same setting (tick-tock-pie-engine `docs/animation-speed.md`). The Table's own animations (the ambiance fades) are not on the speed setting yet.
+
+## The pie navigation rule in e2e.table (maintainer decision, 2026-12-01): done, merged (#42)
 
 - **The rule** (Decisions-answered-2026-12-01, "Pie navigation rule"; tick-tock-pie-engine branch `movement-never-selects`): movement alone never selects or opens a slice; only the activate input (left click, tap, Enter) or the release of a held activate does, and the held summon button counts. Hover only aims.
 - **The Table's code needs no change:** the widget catcher and the Table's input surface pass the press, moves and release to the controller, which applies the rule.
 - **`e2e.table`'s two held-press steps** relied on a stroke opening a submenu at the commit distance. Now: the right button pressed on the widget (or on bare wallpaper), moved 100 px onto Widget actions (Widgets) to aim, released there to open the submenu as a new pie, then a click on Ping (Manage widgets). Passes in the lab against the engine branch (ddc50bc) and against the shell's current engine pin.
 
-## The overlay's applet is never a card on the Table (Dell test, 2026-12-01): in review
+## The overlay's applet is never a card on the Table (Dell test, 2026-12-01): done, merged (#41)
 
 - **Bug:** after a login the Dell's Table showed a dark grey 96 × 96 square at its top left; removed, it came back on the next start. It was the overlay containment's own applet (`org.ticktock.table.overlay`), not the folder card #40 dealt with.
 - **Cause:** Plasma's `AppletsLayout` asks `acceptsAppletCallback` only for applets added while plasmashell runs. At start (`componentComplete`, plasma-workspace `appletslayout.cpp`, the same in 6.6 and 6.8) it makes a container for every applet the containment already has, without asking. On the first start the overlay was refused, which is all the end-to-end tests covered; from the second start on it got a container at 0,0 (six 16 px cells). Removed, the Table's `ensureOverlay` added the overlay back, as it must, and the next start drew it again.
@@ -26,7 +30,7 @@ Still to check on the Linux machine (checklist below): Meta+Space with IBus and 
 - **Test:** `e2e.card`, after plasmashell starts again: the Table logs the containers it shows (`widgets shown`) and shows none; a right-click at 48,48 opens the Table pie, not a widget pie; the overlay's applet removed by script comes back, unseen, and the overlay is ready again.
 - **Upstream (to report, KDE foundations p. 11):** `AppletsLayout::componentComplete` should apply `acceptsAppletCallback` as `appletAdded` does. The Table's workaround stays until a fixed release is the oldest supported.
 
-## A removed Table card stays removed (Dell test, 2026-12-01): in review
+## A removed Table card stays removed (Dell test, 2026-12-01): done, merged (#40)
 
 - **Bug:** "The table keeps re-adding the desktop file card." A removal did persist: the card stayed gone after plasmashell started again (measured in the lab). But the next New, Paste or file dropped on bare wallpaper added the card back, as the Table card's INTERPRETATION said (#9: "if it is removed, the next file dropped on bare wallpaper adds it again"). Nothing re-adds it at start: not the Table, the shell's `layout.js`, the session script or the Ember global theme.
 - **Fix:** the card is added once only, ever. The applet's config records it (`tableCardAdded`; a `tableCard` id from before counts too, so existing Tables, the Dell's included, do not add it again). After a removal, New, Paste and drops still land their files in ~/Desktop, and New leaves the placeholder name (no card to rename in). The card comes back only when the user adds a folder view widget (Add widget).
@@ -34,7 +38,7 @@ Still to check on the Linux machine (checklist below): Meta+Space with IBus and 
 - **Test:** `e2e.card` now removes the card through its widget pie (pulled past the rim), restarts plasmashell, and checks that the card stays gone, then that New ▸ Folder and a drop land in ~/Desktop without adding it.
 - **Decided** (maintainer, 2026-12-01, "when a widget is removed, it stays removed"): a removed card comes back only through Add widget.
 
-## The widget pie opens in the mouse row's mode (tick-tock-input#15): in review (input#15 merged)
+## The widget pie opens in the mouse row's mode (tick-tock-input#15): done, merged (#31)
 
 Branch `m5-widget-pie-mode`. The widget pie's right-button catcher opens the pie outside the input surface. It used to pass NodeChain as a PLACEHOLDER. Now it asks the loaded input surface for the input matrix's mouse row, `modeFor("mouse")`. A Wayland client cannot tell a touchpad's pointer from a mouse's, and both rows are node chains. An input module from before #15, or no such row (-1), gives NodeChain as before. The log line "pie opened held mode M" shows it, and `e2e.table` checks the widget pie's mode is 0. Lab (Arch, tick-tock-shell main with tick-tock-input's `mode-for-qml`): the Table's tests pass. In one full run, the Widget actions step failed once on the first widget pie after start and passed when run again alone (flaky; watch it).
 
@@ -42,22 +46,22 @@ Branch `m5-widget-pie-mode`. The widget pie's right-button catcher opens the pie
 
 Branch `m5-e2e-widget-move`. `e2e.table` now chooses Resize on the widget pie, with Lock in place turned off first. It then drags the widget by its body 160 × 96 px and back again: it moves within Plasma's 16 px grid and returns. A left click on bare wallpaper ends the edit state, and a right-click on the widget opens its pie again. Tests only; no change to the Table. Lab (Arch): `e2e.table` passes.
 
-## The context-menu guard moves to the pie engine (tick-tock-pie-engine#15): in review
+## The context-menu guard moves to the pie engine (tick-tock-pie-engine#15): done, merged (#28)
 
 Branch `m5-drop-guard`. The engine now guards every Qt Quick window of a process against the crash below. It uses one application-wide event filter, installed when the `org.ticktock.pieengine` plugin loads. So the Table's own `ContextMenuGuard` is gone: its three uses, the renderer files and `renderer.context-menu-guard`. The engine's test covers the same cases, including `--unguarded`.
 - The Table's and the overlay's `main.qml` now import `org.ticktock.pieengine` themselves. The pie window is loaded only on first use, so without the import the desktop window would have no guard until the first pie opens, and the crash came on exactly such a first press.
 - `e2e.table`'s corner step stays.
 - **Needs the shell's pin of tick-tock-pie-engine at c8e9211 or later.** tick-tock-shell#33 moves the pin to 5bc86a3. The Table's own guard test fails on Debian's Qt 6.8, which blocks #33; the engine's copy of that test was fixed in tick-tock-pie-engine#21. Dropping the Table's test unblocks it.
 
-## Remembered zoom: the Table's keys (tick-tock-pie-engine#10): in review
+## Remembered zoom: the Table's keys (tick-tock-pie-engine#10): done, merged (#26)
 
 Branch `m5-zoom-keys`. Each pie remembers its own zoom, an accessibility setting (maintainer decision; tick-tock-pie-engine `docs/zoom.md`). The Table pie uses the key `table` and every widget's pie `widget`, set as the controller's `zoomKey` before each summon. Engines from before #10 have no `zoomKey`, and the Table then summons as before. The log line "pie zoom Z key K" shows what opened. `e2e.table` stores `table=1.5` and `widget=0.8` in the test session's `ticktockrc` and checks that each pie opens at its own. Against an older engine, 1 with no key passes, until the shell's pins move. Lab (Arch): against pie-engine main (56d7c1e), the 11 Table tests pass; against the shell's current pin, they pass too.
 
-## Resize dims at once when Lock in place flips on (open point 13, tick-tock-pie-engine#22): in review
+## Resize dims at once when Lock in place flips on (open point 13, tick-tock-pie-engine#22): done, merged (#32)
 
 Branch `m5-live-dim`. When Lock in place flips while the widget pie stays open, the Table works out Resize's state again from its own widget menu (`movable` and not locked). It passes that state to the engine's `setEnabled(["resize"], …)`, so the slice dims or lights at once. An engine from before #22 has no `setEnabled`; the slice then dims the next time the pie opens, as before. The log line is "widget pie resize dimmed|enabled true". `e2e.table` checks it in the Lock in place step. Lab (Arch, tick-tock-shell main with tick-tock-pie-engine main d761b41): `resize_dim=dimmed true`; `e2e.table` and the core tests pass.
 
-## Do not disturb followed by its signal (tick-tock-notifications#13): in review
+## Do not disturb followed by its signal (tick-tock-notifications#13): done, merged (#38)
 
 - The ambiance no longer polls `DoNotDisturb` every 5 s. It reads the property whenever `org.ticktock.Notifications` appears on the session bus (`DBusServiceWatcher`), then follows `DoNotDisturbChanged(bool)` (`SignalWatcher`, in plasma-workspace's `org.kde.plasma.workspace.dbus` on 6.6 and later). When the service goes away, it counts as not in Do not disturb.
 - **Tests:** `e2e.table` still starts the ambiance with no notification server running. The lab has no tick-tock-notifications service, so the signal path is not tested end to end (open: an e2e check once the shell's test session starts tick-tock-notifications).
@@ -76,7 +80,7 @@ Branch `m5-live-dim`. When Lock in place flips while the widget pie stays open, 
 - **The settings page** (applet's Table page) now saves the scope as soon as it is flipped, not on Apply (interpretation, until the shell's settings app takes the page).
 - **Tests:** `e2e.desktops` now turns the scope on with `kwriteconfig6 --file ticktockrc --group Table --key WallpaperPerDesktop --notify true`, as a settings app would, while the Table runs.
 
-## Esc could not close a widget pie opened by a held press (shell#33's CI): in review
+## Esc could not close a widget pie opened by a held press (shell#33's CI): done, merged (#34, #35)
 
 Branches `m5-pie-keyboard` (#34, merged: the retries) and `m5-pie-keyboard-focus` (the focus step). tick-tock-shell#33's Arch job failed `e2e.table` from the Overlay only step on, with the same results in two runs; the lab never reproduced it. The kept log (CI artifact) shows the cause: after a widget pie opened by a right press on the widget (the catcher, #24), Esc never reached the pie. The next right-click then landed on the pie, which was still open, and closed it as Back, so every later step was off by one. In the whole CI log, Esc arrived only once, after a Table pie. The fake device reports itself as a touchpad, in the lab too, so that was not the cause; tick-tock-input behaves as its matrix says.
 
@@ -94,7 +98,7 @@ Branches `m5-pie-keyboard` (#34, merged: the retries) and `m5-pie-keyboard-focus
 - **Decision 40:** one loop, on the first screen's Table only, and it keeps playing under windows. Already so; open point 26 is answered.
 - **Tests:** `core.ambiance` and `renderer.qml` check the mute and that the fade out is the shorter. The fade itself is not tested end to end (the lab has no audio sink to measure).
 
-## The theme's ambiance on the Table (rule 1.18): in review
+## The theme's ambiance on the Table (rule 1.18): done, merged (#27)
 
 Branch `m5-ambiance`. Themes' status lists this for the Table: play `Theme.ambiance` (Ember: `warm-room-tone.wav`, loudness -42 LUFS, volume 1).
 - **Volume rule** (`src/core/ambiance.h`, tested by `core.ambiance`): the theme's volume times the Ambiance volume and the All sounds master. It is silent with the one sound switch off, behind a fullscreen app on this screen, in Do not disturb, and while other media plays (decision 39, below).

@@ -12,6 +12,7 @@ import org.kde.layershell as LayerShell
 import org.ticktock.pieengine
 import org.ticktock.input
 import org.ticktock.controls
+import org.ticktock.controls.desktop
 import org.ticktock.themes
 
 Window {
@@ -127,6 +128,10 @@ Window {
     ControlLayer {
         anchors.fill: parent
         host: controls
+        // The controls' animation speed ([Controls] ControlsSpeed, else
+        // [Animation] AllEffects in ticktockrc; tick-tock-controls#24). The
+        // pie's own effects follow the engine's reading of the same setting.
+        motionScale: AnimationSpeed.motionScale
     }
     DesktopPreviews {
         id: previews
