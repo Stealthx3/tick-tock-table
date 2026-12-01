@@ -204,6 +204,20 @@ echo "config=$(script 'var d = desktops()[0]; d.currentConfigGroup = ["General"]
 # The widget back on the Table: Overlay only off again (the Table's settings).
 script 'var d = desktops()[0]; d.currentConfigGroup = ["General"]; d.writeConfig("overlayOnlyWidgets", []); d.reloadConfig()' >/dev/null
 sleep 1
+
+# The remembered zoom (tick-tock-pie-engine docs/zoom.md), an accessibility
+# setting: each pie has its own key, "table" and "widget", and opens at the
+# zoom stored under it. (Zooming and saving are the engine's, tested there.)
+# An engine from before the remembered zoom (tick-tock-pie-engine#10) has no
+# keys: every pie opens at 1 and the log says "key -"; that passes too, until
+# the shell's pins move past it.
+printf '[Pie][Zoom]\ntable=1.5\nwidget=0.8\n' >"$XDG_CONFIG_HOME/ticktockrc"
+"$TT_FAKE" move 320 600 sleep 400 click right sleep 700 key 1 sleep 500
+echo "zoom_table=$(grep 'Table pie zoom' "$log" | tail -n 1 | sed 's/.*pie zoom //')" >>"$r"
+"$TT_FAKE" move "$wx" "$wy" sleep 400 click right sleep 700 key 1 sleep 500
+echo "zoom_widget=$(grep 'widget pie zoom' "$log" | tail -n 1 | sed 's/.*pie zoom //')" >>"$r"
+rm -f "$XDG_CONFIG_HOME/ticktockrc"
+
 # Remove is pulled past the rim (rule 2.14): a click on it only aims it and
 # the widget stays; pressed on the slice and pulled straight out past the
 # rim to the notch (pie radius 150 px plus 72 px), let go there, it runs.
@@ -289,6 +303,8 @@ check '^remove_chosen=1$' "Remove did not run exactly once"
 check '^added= ?1$' "the second test widget was not added"
 check '^remove_menu=widget$' "Widgets ▸ Remove did not list the Table's one widget"
 check '^table_remove= ?0 1$' "Widgets ▸ Remove did not remove the widget pulled past the rim"
+check '^zoom_table=(1.5 key table|1 key -)$' "the Table pie did not open at the zoom stored under its key, table"
+check '^zoom_widget=(0.8 key widget|1 key -)$' "the widget pie did not open at the zoom stored under its key, widget"
 if [ "$ok" = 1 ]; then
     echo "ok: the empty Table loaded, the Table pie opened on right-click and chose Widgets, the overlay lifted a third-party widget"
     exit 0
