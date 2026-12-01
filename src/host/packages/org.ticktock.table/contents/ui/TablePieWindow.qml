@@ -13,10 +13,16 @@ import org.ticktock.pieengine
 import org.ticktock.input
 import org.ticktock.controls
 import org.ticktock.themes
+import org.ticktock.table as Table
 
 Window {
     id: win
     color: "transparent"
+
+    // Qt 6.11 crashes on a context-menu event at (0, 0) (ContextMenuGuard).
+    Table.ContextMenuGuard {
+        window: win
+    }
     flags: Qt.FramelessWindowHint
     visible: false
 
