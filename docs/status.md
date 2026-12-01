@@ -319,6 +319,7 @@ Questions the design documents do not answer, and technical findings; each has a
 
 ## Interface needs
 
+- **tick-tock-themes** (decisions 13/14, 2026-12-01, answered by the themes thread): no change for the Table. `ActiveTheme.theme` is the resolved theme in both Tick-Tock and "plasma" mode, and `ambiance` keeps its shape (url, volume) wherever the loop lives (the Plasma style's `ticktock/` extras, else Ember's). Under the Ember global theme, Plasma's highlight is Ember's amber, so decisions 43/44 agree with it. Tokens the Table asked for, on themes' open points until the artbook draws them: the dial's day and night gradient, ring and marks (colour, opacity), the hand's opacity; the preview strip's fill and outlines; the ambiance fade durations (motion). Placeholders until then.
 - **None of the shared formats changes.** The Table pie and the widget pie use the menu model as it is (format 2); their action types (`table.*`, `widget.*`) are this project's own.
 - **tick-tock-shell** (pull request opened): the shell package's `layout.js` and `defaults` from `src/host/shell/`. The shell's build must have tick-tock-table's packages staged next to its own (they are, in `<build>/share`), and an installed shell needs tick-tock-table installed.
 - **tick-tock-input** (on its list, tick-tock-shell docs/status.md, Follow-ups): `keydown K` / `keyup K` in `ticktock-fake-input`, after which the Table's TEMPORARY `tests/e2e/fakeinput.c` goes; and the four-finger pinch out in matrix v3, calling the Table's `Summon("")` (see Interfaces).
