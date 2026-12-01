@@ -215,6 +215,13 @@ ContainmentItem {
         if (!win.strokeHeld) {
             win.takeKeyboard();
         }
+        // If KWin does not hand the pie window the keyboard (seen on a CI
+        // runner for a pie opened by a press on a widget), it stays with this
+        // window: the input surface takes the focus here, away from the widget
+        // the press may have focused, so Esc and the pie's keys still reach it.
+        if (inputLoader.item) {
+            inputLoader.item.forceActiveFocus();
+        }
         console.info("tick-tock-table:", kind, "pie opened", held ? "held" : "as clicked");
         console.info("tick-tock-table:", kind, "pie zoom", Math.round(win.controller.zoom * 1000) / 1000, "key", win.controller.activeZoomKey || "-");
         const levels = win.controller.levels;
