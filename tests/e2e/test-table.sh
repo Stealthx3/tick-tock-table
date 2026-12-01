@@ -122,8 +122,8 @@ flick() {
     done
     echo "$p"
 }
-# Most pies below open as by a click (one stroke is tested on bare wallpaper
-# further on); a flick and a click choose. One fake-input connection per
+# Most pies below open as by a click (one stroke is tested on the widget and
+# on bare wallpaper); a flick and a click choose. One fake-input connection per
 # gesture.
 
 # A left click still reaches the widget, which takes it itself.
@@ -139,6 +139,15 @@ echo "own_actions=${sub#*:}" | sed 's/@[0-9]*//g' >>"$r"
 angle=$(echo "${sub#*:}" | tr ',' '\n' | sed -n 's/^action:ping@//p')
 "$TT_FAKE" move "$sx" "$sy" sleep 200 $(flick "$sx" "$sy" "${angle:-0}") sleep 200 click left sleep 900
 echo "pinged=$(grep -c 'tick-tock-test-widget: pinged' "$log")" >>"$r"
+# The same in one stroke (rule 1.10): the right button pressed on the widget
+# opens its pie held; dragged out through Widget actions (9 o'clock), past the
+# commit distance, the stroke opens the submenu where it is (260 px out), and
+# on along Ping, let go there, it runs it. The widget's right-button catcher
+# passes the stroke on.
+held_before=$(grep -c 'widget pie opened held' "$log")
+"$TT_FAKE" move "$wx" "$wy" sleep 400 down right sleep 600 $(flick "$wx" "$wy" 270) sleep 200 \
+    $(flick $((wx - 260)) "$wy" "${angle:-0}") sleep 200 up right sleep 900
+echo "widget_stroke=$(( $(grep -c 'widget pie opened held' "$log") - held_before )) $(grep -c 'tick-tock-test-widget: pinged' "$log")" >>"$r"
 echo "refused=$(grep -c 'pie was refused' "$log")" >>"$r"
 
 # The widget pie (rule 2.39): a right-click on the widget opens it there,
@@ -254,6 +263,7 @@ check '^widget_running=[1-9]' "the third-party widget did not run on the Table"
 check '^widget_took_left=1$' "a left click did not reach the widget"
 check '^own_actions=action:ping$' "the widget pie's Widget actions did not list the widget's own action by its key"
 check '^pinged=1$' "choosing the widget's own action did not run it"
+check '^widget_stroke=1 2$' "one stroke on the widget (right press, through Widget actions to Ping, release) did not run Ping"
 check '^refused=0$' "a pie was refused (the widget's separator or action with no text must be left out)"
 check '^widget_took_right=0$' "the widget kept a right-click for itself (the pie must win)"
 check '^widget_pie=[0-9]+,[0-9]+:configure@(0|360),resize@45,lock@90,other-screen@135,remove@180,add-widget@225,widget-actions@270,overlay-only@315 hub Tick-Tock Test Widget$' "a right-click on the widget did not open its widget pie"
