@@ -169,6 +169,12 @@ ContainmentItem {
         return Qt.application.screens.find(s => s.name === root.Screen.name) || null;
     }
 
+    /// The remembered zoom's key for a pie of this kind (docs/zoom.md in
+    /// tick-tock-pie-engine lists them).
+    function zoomKey(kind) {
+        return kind === "widget" ? "widget" : "table";
+    }
+
     function openPie(kind, json, x, y, mode, held) {
         if (!pieLoader.item) {
             console.warn("tick-tock-table: the pie cannot open:", pieLoader.errorString);
@@ -194,6 +200,13 @@ ContainmentItem {
         win.screenGeometry = Qt.rect(root.Screen.virtualX, root.Screen.virtualY, root.width, root.height);
         root.loggedDepth = 1; // the first level is logged below, as the pie
         win.strokeHeld = held === true;
+        // Each pie remembers its own zoom, an accessibility setting
+        // (tick-tock-pie-engine docs/zoom.md): "table" for the Table pie,
+        // "widget" for every widget's pie. Set on the controller, which
+        // engines before the remembered zoom do not have.
+        if ("zoomKey" in win.controller) {
+            win.controller.zoomKey = root.zoomKey(kind);
+        }
         if (!win.controller.summonJson(json, x, y, mode, false, held === true)) {
             console.warn("tick-tock-table: the", kind, "pie was refused:", win.controller.lastError);
             return;
@@ -203,6 +216,7 @@ ContainmentItem {
             win.requestActivate();
         }
         console.info("tick-tock-table:", kind, "pie opened", held ? "held" : "as clicked");
+        console.info("tick-tock-table:", kind, "pie zoom", Math.round(win.controller.zoom * 1000) / 1000, "key", win.controller.activeZoomKey || "-");
         const levels = win.controller.levels;
         const slices = levels.length > 0 ? levels[levels.length - 1].slices : [];
         const items = JSON.parse(json).menu.items;
