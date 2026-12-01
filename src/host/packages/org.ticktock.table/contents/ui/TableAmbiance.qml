@@ -4,7 +4,8 @@
 // The Table's ambiance (artbook rule 1.18; shell settings list, "Sound"): the
 // active theme's quiet bed (Theme.ambiance), looped on the Table, on by
 // default. Silent behind a fullscreen app on this screen and in Do not
-// disturb; ducked under playing media. The volume rule is the core's
+// disturb; muted while other media plays, fading out quickly and back in
+// when it stops (decision 39, 2026-12-01). The volume rule is the core's
 // (ambiance.h). Loaded by path from main.qml, so a missing module silences
 // the ambiance and nothing else.
 //
@@ -135,6 +136,8 @@ Item {
         }
         onLoaded: {
             item.source = Qt.binding(() => ambiance.hasSound ? ambiance.sound.url : "");
+            item.fadeOutMs = ambiance.level.fadeOutMs;
+            item.fadeInMs = ambiance.level.fadeInMs;
             item.volume = Qt.binding(() => ambiance.level.volume);
         }
     }

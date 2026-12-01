@@ -1,0 +1,35 @@
+// SPDX-FileCopyrightText: Tick-Tock contributors
+// SPDX-License-Identifier: GPL-2.0-or-later
+//
+// The Table's user settings for QML (maintainer decision 18, 2026-12-01): the
+// [Table] group of ~/.config/ticktockrc, through the KConfigXT class
+// generated from table.kcfg. A change written by another process with
+// KConfig::Notify (kwriteconfig6 --notify, a KCM) is picked up at once.
+
+#pragma once
+
+#include <QObject>
+#include <qqmlregistration.h>
+
+#include <KConfigWatcher>
+
+class TableSettings : public QObject
+{
+    Q_OBJECT
+    QML_ELEMENT
+    QML_SINGLETON
+    Q_PROPERTY(bool wallpaperPerDesktop READ wallpaperPerDesktop WRITE setWallpaperPerDesktop NOTIFY changed)
+
+public:
+    explicit TableSettings(QObject *parent = nullptr);
+
+    bool wallpaperPerDesktop() const;
+    /// Writes and saves at once, with KConfig::Notify for other processes.
+    void setWallpaperPerDesktop(bool on);
+
+Q_SIGNALS:
+    void changed();
+
+private:
+    KConfigWatcher::Ptr m_watcher;
+};

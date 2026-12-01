@@ -14,7 +14,9 @@ TestCase {
     function test_level() {
         compare(AmbianceLevel.level({ hasSound: true, themeVolume: 0.25 }).volume, 0.25);
         compare(AmbianceLevel.level({ hasSound: true, themeVolume: 0.25 }).reason, "playing");
-        compare(AmbianceLevel.level({ hasSound: true, themeVolume: 0.5, mediaPlaying: true }).reason, "ducked");
+        compare(AmbianceLevel.level({ hasSound: true, themeVolume: 0.5, mediaPlaying: true }).reason, "media playing");
+        compare(AmbianceLevel.level({ hasSound: true, themeVolume: 0.5, mediaPlaying: true }).volume, 0);
+        verify(AmbianceLevel.level({}).fadeOutMs < AmbianceLevel.level({}).fadeInMs, "a quick fade out, a slower fade in");
         compare(AmbianceLevel.level({ hasSound: true, themeVolume: 0.5, fullscreen: true }).volume, 0);
         compare(AmbianceLevel.level({ hasSound: true, themeVolume: 0.5, doNotDisturb: true }).reason, "do not disturb");
         compare(AmbianceLevel.level({}).reason, "no sound");
