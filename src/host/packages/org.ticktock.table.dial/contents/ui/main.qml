@@ -3,8 +3,8 @@
 //
 // The clock-dial wallpaper (artbook rule 5.4, plate p. 107): the Table's
 // default wallpaper keeps time. A quiet gradient with one oversized clock
-// dial whose faint amber hand follows the hour; the tint warms by day and
-// cools at night. The numbers come from org.ticktock.table's ClockDial (the
+// dial whose faint hand follows the hour; the tint warms by day and cools at
+// night. The hand is in Plasma's highlight colour (decision 44, 2026-12-01). The numbers come from org.ticktock.table's ClockDial (the
 // core's clockdial.h). It ticks on the minute, aligned to the wall clock.
 //
 // PLACEHOLDER look: sizes, the ring, the marks and the colours wait for
@@ -14,6 +14,7 @@
 
 import QtQuick
 import QtQuick.Shapes
+import org.kde.kirigami as Kirigami
 import org.kde.plasma.plasmoid
 import org.ticktock.table as Table
 
@@ -96,7 +97,7 @@ WallpaperItem {
             }
         }
 
-        // The hour hand: faint amber, from the centre.
+        // The hour hand: faint, in Plasma's highlight colour, from the centre.
         Item {
             anchors.fill: parent
             rotation: root.handAngle
@@ -106,7 +107,7 @@ WallpaperItem {
                 radius: width / 2
                 x: (parent.width - width) / 2
                 y: parent.height / 2 - height
-                color: root.tint.hand
+                color: Kirigami.Theme.highlightColor
                 opacity: root.tint.handOpacity
                 antialiasing: true
             }
