@@ -117,6 +117,16 @@ ContainmentItem {
         root.openPie("widget", Table.TablePieMenu.widgetDocument(root.widgetState(container)), x, y, mode, held);
     }
 
+    /// The mode the widget pie's right-button catcher opens it in: the
+    /// input matrix's mouse row (tick-tock-input's `modeFor`; a Wayland client
+    /// cannot tell a touchpad's pointer from a mouse's, and both rows are node
+    /// chains). NodeChain (0) when the input module is older or has no row.
+    function widgetPieMode() {
+        const area = inputLoader.item;
+        const mode = area && typeof area.modeFor === "function" ? area.modeFor("mouse") : -1;
+        return mode >= 0 ? mode : 0;
+    }
+
     /// Passes a held stroke from the widget pie's right-button catcher to the
     /// pie: "move" and "release" at `p` (in root's coordinates), or "cancel".
     function pieStroke(what, p) {
@@ -222,7 +232,7 @@ ContainmentItem {
         if (inputLoader.item) {
             inputLoader.item.forceActiveFocus();
         }
-        console.info("tick-tock-table:", kind, "pie opened", held ? "held" : "as clicked");
+        console.info("tick-tock-table:", kind, "pie opened", held ? "held" : "as clicked", "mode", mode);
         console.info("tick-tock-table:", kind, "pie zoom", Math.round(win.controller.zoom * 1000) / 1000, "key", win.controller.activeZoomKey || "-");
         const levels = win.controller.levels;
         const slices = levels.length > 0 ? levels[levels.length - 1].slices : [];
@@ -878,10 +888,7 @@ ContainmentItem {
                         // wallpaper.
                         onPressed: mouse => {
                             const p = mapToItem(root, mouse.x, mouse.y);
-                            // NodeChain (0): the mouse row's mode in the input
-                            // matrix (desktop-release1.json). PLACEHOLDER until
-                            // the input layer reports it for this path.
-                            root.openWidgetPie(container, p.x, p.y, true, 0);
+                            root.openWidgetPie(container, p.x, p.y, true, root.widgetPieMode());
                         }
                         onPositionChanged: mouse => root.pieStroke("move", mapToItem(root, mouse.x, mouse.y))
                         onReleased: mouse => root.pieStroke("release", mapToItem(root, mouse.x, mouse.y))

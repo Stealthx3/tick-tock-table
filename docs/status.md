@@ -12,7 +12,11 @@
 
 Still to check on the Linux machine (checklist below): Meta+Space with IBus and with Fcitx 5 selected as the virtual keyboard in System Settings, and with `grp:win_space_toggle` set, to see whether KWin's global shortcut or the input method wins.
 
-## Moving a widget in its Resize edit state: end-to-end test (open point 10): in review
+## The widget pie opens in the mouse row's mode (tick-tock-input#15): in review (input#15 merged)
+
+Branch `m5-widget-pie-mode`. The widget pie's right-button catcher opens the pie outside the input surface. It used to pass NodeChain as a PLACEHOLDER. Now it asks the loaded input surface for the input matrix's mouse row, `modeFor("mouse")`. A Wayland client cannot tell a touchpad's pointer from a mouse's, and both rows are node chains. An input module from before #15, or no such row (-1), gives NodeChain as before. The log line "pie opened held mode M" shows it, and `e2e.table` checks the widget pie's mode is 0. Lab (Arch, tick-tock-shell main with tick-tock-input's `mode-for-qml`): the Table's tests pass. In one full run, the Widget actions step failed once on the first widget pie after start and passed when run again alone (flaky; watch it).
+
+## Moving a widget in its Resize edit state: end-to-end test (open point 10): done, merged (#29)
 
 Branch `m5-e2e-widget-move`. `e2e.table` now chooses Resize on the widget pie, with Lock in place turned off first. It then drags the widget by its body 160 × 96 px and back again: it moves within Plasma's 16 px grid and returns. A left click on bare wallpaper ends the edit state, and a right-click on the widget opens its pie again. Tests only; no change to the Table. Lab (Arch): `e2e.table` passes.
 
