@@ -14,7 +14,7 @@ Still to check on the Linux machine (checklist below): Meta+Space with IBus and 
 
 ## The controls in the pie follow the animation speed (tick-tock-controls#24): in review
 
-- `TablePieWindow.qml`'s `ControlLayer` binds `motionScale: AnimationSpeed.motionScale` (`org.ticktock.controls.desktop`, host layer): `[Controls] ControlsSpeed`, else `[Animation] AllEffects` in ticktockrc, Standard being today's feel. The pie's own effects follow the engine's reading of the same setting (tick-tock-pie-engine `docs/animation-speed.md`). The Table's own animations (the ambiance fades) are not on the speed setting yet.
+- `TablePieWindow.qml`'s `ControlLayer` binds `motionScale: AnimationSpeed.motionScale` (`org.ticktock.controls.desktop`, host layer): `[Controls] ControlsSpeed`, else `[Animation] AllEffects` in ticktockrc, Standard being today's feel. The pie's own effects follow the engine's reading of the same setting (tick-tock-pie-engine `docs/animation-speed.md`). The ambiance's audio fades (400 ms out, 1500 ms in) keep their fixed durations and do not follow `[Animation] AllEffects`: they are sound, not motion, and Off would bring back the abrupt cut decision 39 forbids (integration call, 2026-12-01; the maintainer can overrule it).
 
 ## The pie navigation rule in e2e.table (maintainer decision, 2026-12-01): done, merged (#42)
 
