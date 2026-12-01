@@ -902,6 +902,20 @@ ContainmentItem {
         }
     }
 
+    // The theme's ambiance (rule 1.18), played once: by the first screen's
+    // Table. Loaded by path, so a missing module only silences it.
+    Loader {
+        id: ambianceLoader
+        active: Plasmoid.screen === 0
+        source: "TableAmbiance.qml"
+        onLoaded: item.screenGeometry = Qt.binding(() => Qt.rect(root.Screen.virtualX, root.Screen.virtualY, root.width, root.height))
+        onStatusChanged: {
+            if (status === Loader.Error) {
+                console.warn("tick-tock-table: the ambiance needs org.kde.taskmanager, org.kde.plasma.private.mpris, org.kde.plasma.workspace.dbus and org.ticktock.themes; the Table stays silent");
+            }
+        }
+    }
+
     Loader {
         id: pieLoader
         source: "TablePieWindow.qml"

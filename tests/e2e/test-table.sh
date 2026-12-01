@@ -252,6 +252,12 @@ echo "table_remove=$(script 'print(desktops()[0].widgets("org.ticktock.test.stor
 "$TT_FAKE" move 0 0 sleep 400 click right sleep 700 key 1 sleep 500
 echo "corner=$(kill -0 $pid 2>/dev/null && echo alive || echo dead) $(grep 'Table pie open at' "$log" | tail -n 1 | sed 's/.*open at \([0-9]*,[0-9]*\):.*/\1/')" >>"$r"
 
+# The theme's ambiance (rule 1.18): on by default, Ember's room tone at its
+# own volume (1: Ember sets its loudness in the file, -42 LUFS), played by the first screen's Table. (Nothing here is
+# fullscreen, in Do not disturb or playing; the core test covers those.)
+echo "ambiance=$(grep 'tick-tock-table: ambiance' "$log" | tail -n 1 | sed 's/.*ambiance //')" >>"$r"
+echo "ambiance_log=$(grep 'tick-tock-table: ambiance' "$log" | sed 's/.*ambiance //' | tr '\n' '|')" >>"$r"
+
 kill $pid 2>/dev/null
 wait $pid 2>/dev/null
 exit 0
@@ -302,6 +308,7 @@ check '^remove_chosen=1$' "Remove did not run exactly once"
 check '^added= ?1$' "the second test widget was not added"
 check '^remove_menu=widget$' "Widgets ▸ Remove did not list the Table's one widget"
 check '^table_remove= ?0 1$' "Widgets ▸ Remove did not remove the widget pulled past the rim"
+check '^ambiance=playing (1|0?\.[0-9]+) warm-room-tone.wav$' "the Table did not start the theme's ambiance (Ember's room tone, at its own volume)"
 check '^corner=alive 0,0$' "a right-press on the top-left pixel did not open the Table pie there, or plasmashell died (ContextMenuGuard)"
 if [ "$ok" = 1 ]; then
     echo "ok: the empty Table loaded, the Table pie opened on right-click and chose Widgets, the overlay lifted a third-party widget"
