@@ -4,10 +4,12 @@
 // The strip of previews below the ring of desktops (rule 5.8): one miniature
 // per virtual desktop, in the ring's order, with that desktop's windows on
 // this screen drawn as outlines, as Plasma's pager draws them. The current
-// desktop has an amber outline, the one the pie aims at a white one. PLACEHOLDER look (tick-tock-themes); the
+// desktop has an outline in Plasma's highlight colour (decision 43, 2026-12-01), the one the pie aims at a
+// white one. PLACEHOLDER look (tick-tock-themes); the
 // atlas does not draw the strip, so its size and place are guesses.
 
 import QtQuick
+import org.kde.kirigami as Kirigami
 import org.kde.taskmanager as TaskManager
 
 Row {
@@ -48,12 +50,13 @@ Row {
             height: strip.previewHeight
             radius: 4
             color: Qt.rgba(0.1, 0.1, 0.12, 0.85)
-            // The current desktop: an amber outline (rule 5.8, artbook ed. 5.12);
-            // the aimed one: white. PLACEHOLDER amber, until tick-tock-themes.
+            // The current desktop: an outline in Plasma's highlight colour (rule
+            // 5.8; decision 43, 2026-12-01, which accepts the overlap with rule
+            // 1.17's aim accent); the aimed one: white.
             readonly property bool current: modelData.id === strip.currentDesktop
             border.width: modelData.id === strip.aimedDesktop || current ? 3 : 1
             border.color: modelData.id === strip.aimedDesktop ? "white"
-                        : current ? "#ffb03b" : Qt.rgba(1, 1, 1, 0.25)
+                        : current ? Kirigami.Theme.highlightColor : Qt.rgba(1, 1, 1, 0.25)
             clip: true
 
             TaskManager.TasksModel {
