@@ -30,6 +30,11 @@ import org.kde.plasma.private.containmentlayoutmanager as ContainmentLayoutManag
 
 import org.ticktock.table as Table
 import org.ticktock.table.host as Host
+// Imported here, not only by the pie window (loaded on first use), so that
+// its context-menu guard is in place before the first press: a right-press on
+// the screen's top-left pixel crashes Qt 6.11 and 6.12 with no active focus
+// item (tick-tock-pie-engine's ContextMenuGuard, installed when it loads).
+import org.ticktock.pieengine as PieEngine
 
 ContainmentItem {
     id: root
@@ -53,12 +58,6 @@ ContainmentItem {
 
     TaskManager.VirtualDesktopInfo {
         id: virtualDesktops
-    }
-
-    // A right-press on the screen's top-left pixel crashed Qt 6.11's
-    // context-menu delivery (ContextMenuGuard); the guard keeps plasmashell up.
-    Table.ContextMenuGuard {
-        window: root.Window.window
     }
 
     // Mirror, Extend and Only this (rule 5.9), seen from this Table's screen.
@@ -180,6 +179,12 @@ ContainmentItem {
         return Qt.application.screens.find(s => s.name === root.Screen.name) || null;
     }
 
+    /// The remembered zoom's key for a pie of this kind (docs/zoom.md in
+    /// tick-tock-pie-engine lists them).
+    function zoomKey(kind) {
+        return kind === "widget" ? "widget" : "table";
+    }
+
     function openPie(kind, json, x, y, mode, held) {
         if (!pieLoader.item) {
             console.warn("tick-tock-table: the pie cannot open:", pieLoader.errorString);
@@ -205,15 +210,30 @@ ContainmentItem {
         win.screenGeometry = Qt.rect(root.Screen.virtualX, root.Screen.virtualY, root.width, root.height);
         root.loggedDepth = 1; // the first level is logged below, as the pie
         win.strokeHeld = held === true;
+        // Each pie remembers its own zoom, an accessibility setting
+        // (tick-tock-pie-engine docs/zoom.md): "table" for the Table pie,
+        // "widget" for every widget's pie. Set on the controller, which
+        // engines before the remembered zoom do not have.
+        if ("zoomKey" in win.controller) {
+            win.controller.zoomKey = root.zoomKey(kind);
+        }
         if (!win.controller.summonJson(json, x, y, mode, false, held === true)) {
             console.warn("tick-tock-table: the", kind, "pie was refused:", win.controller.lastError);
             return;
         }
         win.visible = true;
         if (!win.strokeHeld) {
-            win.requestActivate();
+            win.takeKeyboard();
+        }
+        // If KWin does not hand the pie window the keyboard (seen on a CI
+        // runner for a pie opened by a press on a widget), it stays with this
+        // window: the input surface takes the focus here, away from the widget
+        // the press may have focused, so Esc and the pie's keys still reach it.
+        if (inputLoader.item) {
+            inputLoader.item.forceActiveFocus();
         }
         console.info("tick-tock-table:", kind, "pie opened", held ? "held" : "as clicked", "mode", mode);
+        console.info("tick-tock-table:", kind, "pie zoom", Math.round(win.controller.zoom * 1000) / 1000, "key", win.controller.activeZoomKey || "-");
         const levels = win.controller.levels;
         const slices = levels.length > 0 ? levels[levels.length - 1].slices : [];
         const items = JSON.parse(json).menu.items;
@@ -350,6 +370,25 @@ ContainmentItem {
     // Per-widget flips, kept in the Table's own settings (config/main.xml).
     readonly property var lockedWidgets: Plasmoid.configuration.lockedWidgets || []
     readonly property var overlayOnlyWidgets: Plasmoid.configuration.overlayOnlyWidgets || []
+    /// Lock in place flipped while the widget pie stays open (rule 2.26):
+    /// Resize dims or lights at once (open point 13), as the widget's menu
+    /// now has it. Needs tick-tock-pie-engine's setEnabled (#22); an older
+    /// engine dims it the next time the pie opens.
+    function redimWidgetPie(locked) {
+        const c = pieLoader.item ? pieLoader.item.controller : null;
+        if (!c || typeof c.setEnabled !== "function" || !root.pieWidget) {
+            return;
+        }
+        const state = root.widgetState(root.pieWidget);
+        state.locked = locked;
+        const items = JSON.parse(Table.TablePieMenu.widgetDocument(state)).menu.items;
+        const resize = items.find(i => i.id === "resize");
+        if (resize) {
+            const enabled = resize.enabled !== false;
+            console.info("tick-tock-table: widget pie resize", enabled ? "enabled" : "dimmed", c.setEnabled(["resize"], enabled));
+        }
+    }
+
     function setListed(key, id, on) {
         const list = (Plasmoid.configuration[key] || []).filter(x => x !== id);
         if (on) {
@@ -413,7 +452,17 @@ ContainmentItem {
     // that desktop's from then on. A desktop with none keeps the image it
     // found. PLACEHOLDER: only the image wallpaper (org.kde.image) follows;
     // a slideshow or another plugin is the same on every desktop.
-    readonly property bool wallpaperPerDesktop: Plasmoid.configuration.wallpaperPerDesktop === true
+    // The scope is a user setting in ticktockrc's [Table] group (decision 18).
+    readonly property bool wallpaperPerDesktop: Host.TableSettings.wallpaperPerDesktop
+    // Before decision 18 it was the applet's own: carried over once, then
+    // cleared there (at start, from Component.onCompleted).
+    function carryOverWallpaperScope() {
+        if (Plasmoid.configuration.wallpaperPerDesktop === true) {
+            Host.TableSettings.wallpaperPerDesktop = true;
+            Plasmoid.configuration.wallpaperPerDesktop = false;
+            console.info("tick-tock-table: wallpaper scope carried over to ticktockrc");
+        }
+    }
     readonly property string currentDesktopId: String(virtualDesktops.currentDesktop)
     readonly property var wallpaperConfig: root.wallpaper && Plasmoid.wallpaperPlugin === "org.kde.image" ? root.wallpaper.configuration : null
     property bool applyingWallpaper: false
@@ -956,6 +1005,7 @@ ContainmentItem {
             switch (type) {
             case "widget.lock":
                 root.setListed("lockedWidgets", args.widget, checked);
+                root.redimWidgetPie(checked);
                 break;
             case "widget.overlay-only":
                 root.setListed("overlayOnlyWidgets", args.widget, checked);
@@ -971,6 +1021,7 @@ ContainmentItem {
 
     Component.onCompleted: {
         root.defaultToDial();
+        root.carryOverWallpaperScope();
         console.info("tick-tock-table: the Table is ready on", root.screenName);
     }
 }

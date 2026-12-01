@@ -22,6 +22,7 @@ public:
     /// Keys of `state` (all optional), the fields of
     /// ticktock::table::AmbianceState: hasSound, soundOn, fullscreen,
     /// doNotDisturb, mediaPlaying (booleans) and themeVolume, ambianceVolume,
-    /// allSounds (numbers, 0 to 1). Returns {volume, reason}.
+    /// allSounds (numbers, 0 to 1). Returns {volume, reason, fadeOutMs,
+    /// fadeInMs}: the fades are how long the player takes to go quieter or louder.
     Q_INVOKABLE QVariantMap level(const QVariantMap &state) const;
 };

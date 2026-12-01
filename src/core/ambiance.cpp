@@ -33,7 +33,7 @@ AmbianceLevel ambianceLevel(const AmbianceState &state)
         return {0, "volume 0"};
     }
     if (state.mediaPlaying) {
-        return {volume * AmbianceDuck, "ducked"};
+        return {0, "media playing"};
     }
     return {volume, "playing"};
 }

@@ -119,8 +119,9 @@ ring() {
 }
 
 a="file://$h/a.png"; b="file://$h/b.png"
-# Wallpaper scope "per virtual desktop" on (the Table's settings page).
-script 'var d = desktops()[0]; d.currentConfigGroup = ["General"]; d.writeConfig("wallpaperPerDesktop", true); d.reloadConfig()' >/dev/null
+# Wallpaper scope "per virtual desktop" on: ticktockrc's [Table] group
+# (decision 18), written as a settings app would, with change notification.
+kwriteconfig6 --file ticktockrc --group Table --key WallpaperPerDesktop --notify true
 sleep 1
 set_image "$a"
 echo "desktops_start=$(kwin_count)" >>"$r"

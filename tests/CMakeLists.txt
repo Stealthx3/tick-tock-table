@@ -44,17 +44,6 @@ if(TICKTOCK_BUILD_RENDERER)
     target_link_libraries(table_qml_test PRIVATE Qt6::QuickTest Qt6::Qml)
     add_test(NAME tick-tock-table.renderer.qml COMMAND table_qml_test -input "${CMAKE_CURRENT_SOURCE_DIR}/qml" -import "${CMAKE_BINARY_DIR}/bin")
     set_tests_properties(tick-tock-table.renderer.qml PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
-
-    # A context-menu event at (0, 0) crashed Qt 6.11's Quick delivery
-    # (src/renderer/contextmenuguard.h); the guard keeps the window alive.
-    find_package(Qt6 ${QT_MIN_VERSION} REQUIRED COMPONENTS Quick)
-    add_executable(table_contextmenuguard_test contextmenuguard_test.cpp
-        ${PROJECT_SOURCE_DIR}/src/renderer/contextmenuguard.cpp ${PROJECT_SOURCE_DIR}/src/renderer/contextmenuguard.h)
-    set_target_properties(table_contextmenuguard_test PROPERTIES AUTOMOC ON)
-    target_include_directories(table_contextmenuguard_test PRIVATE ${PROJECT_SOURCE_DIR}/src/renderer)
-    target_link_libraries(table_contextmenuguard_test PRIVATE Qt6::Quick Qt6::Qml Qt6::Gui)
-    add_test(NAME tick-tock-table.renderer.context-menu-guard COMMAND table_contextmenuguard_test)
-    set_tests_properties(tick-tock-table.renderer.context-menu-guard PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 endif()
 
 # The exit check, end to end (e2e/test-table.sh): in a headless nested KWin,

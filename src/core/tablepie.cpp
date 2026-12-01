@@ -177,7 +177,7 @@ Slice tablePie(const TableState &state)
     std::vector<Slice> desktopItems;
     for (const auto &d : state.desktops) {
         Slice s = leaf("desktop:" + d.id, d.name, actions::ActivateDesktop, {{"desktop", d.id}});
-        // The current desktop is marked by an amber outline on its preview,
+        // The current desktop is marked by an outline on its preview,
         // with no "Current" label (rule 5.8, artbook ed. 5.12).
         desktopItems.push_back(std::move(s));
     }
