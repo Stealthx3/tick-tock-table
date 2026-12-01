@@ -213,7 +213,7 @@ ContainmentItem {
         }
         win.visible = true;
         if (!win.strokeHeld) {
-            win.requestActivate();
+            win.takeKeyboard();
         }
         console.info("tick-tock-table:", kind, "pie opened", held ? "held" : "as clicked");
         console.info("tick-tock-table:", kind, "pie zoom", Math.round(win.controller.zoom * 1000) / 1000, "key", win.controller.activeZoomKey || "-");
