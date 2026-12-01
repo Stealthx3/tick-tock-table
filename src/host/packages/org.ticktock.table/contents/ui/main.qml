@@ -442,7 +442,17 @@ ContainmentItem {
     // that desktop's from then on. A desktop with none keeps the image it
     // found. PLACEHOLDER: only the image wallpaper (org.kde.image) follows;
     // a slideshow or another plugin is the same on every desktop.
-    readonly property bool wallpaperPerDesktop: Plasmoid.configuration.wallpaperPerDesktop === true
+    // The scope is a user setting in ticktockrc's [Table] group (decision 18).
+    readonly property bool wallpaperPerDesktop: Host.TableSettings.wallpaperPerDesktop
+    // Before decision 18 it was the applet's own: carried over once, then
+    // cleared there (at start, from Component.onCompleted).
+    function carryOverWallpaperScope() {
+        if (Plasmoid.configuration.wallpaperPerDesktop === true) {
+            Host.TableSettings.wallpaperPerDesktop = true;
+            Plasmoid.configuration.wallpaperPerDesktop = false;
+            console.info("tick-tock-table: wallpaper scope carried over to ticktockrc");
+        }
+    }
     readonly property string currentDesktopId: String(virtualDesktops.currentDesktop)
     readonly property var wallpaperConfig: root.wallpaper && Plasmoid.wallpaperPlugin === "org.kde.image" ? root.wallpaper.configuration : null
     property bool applyingWallpaper: false
@@ -1004,6 +1014,7 @@ ContainmentItem {
 
     Component.onCompleted: {
         root.defaultToDial();
+        root.carryOverWallpaperScope();
         console.info("tick-tock-table: the Table is ready on", root.screenName);
     }
 }
