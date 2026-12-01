@@ -12,6 +12,10 @@
 
 Still to check on the Linux machine (checklist below): Meta+Space with IBus and with Fcitx 5 selected as the virtual keyboard in System Settings, and with `grp:win_space_toggle` set, to see whether KWin's global shortcut or the input method wins.
 
+## The widget pie opens in the mouse row's mode (tick-tock-input#15): in review
+
+Branch `m5-widget-pie-mode`. The widget pie's right-button catcher opens the pie outside the input surface. It used to pass NodeChain as a PLACEHOLDER. Now it asks the loaded input surface for the input matrix's mouse row, `modeFor("mouse")`. A Wayland client cannot tell a touchpad's pointer from a mouse's, and both rows are node chains. An input module from before #15, or no such row (-1), gives NodeChain as before. The log line "pie opened held mode M" shows it, and `e2e.table` checks the widget pie's mode is 0. Lab (Arch, tick-tock-shell main with tick-tock-input's `mode-for-qml`): the Table's tests pass. In one full run, the Widget actions step failed once on the first widget pie after start and passed when run again alone (flaky; watch it).
+
 ## The theme's ambiance on the Table (rule 1.18): in review
 
 Branch `m5-ambiance`. Themes' status lists this for the Table: play `Theme.ambiance` (Ember: `warm-room-tone.wav`, loudness -42 LUFS, volume 1).

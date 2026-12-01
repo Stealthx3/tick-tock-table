@@ -152,6 +152,9 @@ held_before=$(grep -c 'widget pie opened held' "$log")
 "$TT_FAKE" move "$wx" "$wy" sleep 400 down right sleep 600 $(flick "$wx" "$wy" 270) sleep 200 \
     $(flick $((wx - 260)) "$wy" "${angle:-0}") sleep 200 up right sleep 900
 echo "widget_stroke=$(( $(grep -c 'widget pie opened held' "$log") - held_before )) $(grep -c 'tick-tock-test-widget: pinged' "$log")" >>"$r"
+# The widget pie opens in the input matrix's mouse row's mode (tick-tock-input's
+# modeFor): a node chain (0), also with an input module that has no modeFor.
+echo "widget_mode=$(grep 'widget pie opened held' "$log" | tail -n 1 | sed 's/.* mode //')" >>"$r"
 echo "refused=$(grep -c 'pie was refused' "$log")" >>"$r"
 
 # The widget pie (rule 2.39): a right-click on the widget opens it there,
@@ -302,6 +305,7 @@ check '^overlay_hidden_esc=1$' "Esc did not close the overlay"
 check '^overlay_shown_again=2$' "the overlay did not open a second time"
 check '^overlay_hidden_click=2$' "a click on empty space did not close the overlay"
 check '^widget_after= ?1' "the widget did not survive the overlay"
+check '^widget_mode=0$' "the widget pie did not open in the mouse row's mode (a node chain)"
 check '^remove_click= ?1 widget$' "a click on Remove removed the widget, or no widget pie opened (it must be pulled past the rim)"
 check '^remove_pull= ?0' "pulling Remove past the rim did not remove the widget"
 check '^remove_chosen=1$' "Remove did not run exactly once"
