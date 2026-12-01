@@ -297,11 +297,11 @@ ContainmentItem {
             root.widgetAction(type, args);
             break;
         case "table.new":
-            root.ensureTableCard();
             // Created at once, then named in place (maintainer decision,
             // 2026-11-30; rule 5.5): the card's folder view opens its inline
-            // rename on the new item, as a file manager does.
-            root.renameWhenLanded = true;
+            // rename on the new item, as a file manager does. With the card
+            // removed, the item keeps its placeholder name.
+            root.renameWhenLanded = root.ensureTableCard();
             if (args.kind === "folder") {
                 Host.TableCard.createFolder();
             } else {
@@ -531,8 +531,12 @@ ContainmentItem {
     // Files live in a Table card, not on the wallpaper: Plasma's folder view
     // widget on ~/Desktop, added the first time a file is dropped on bare
     // wallpaper. It is a widget like any other (it moves, resizes, rides the
-    // overlay and has its widget pie). INTERPRETATION: if it is removed, the
-    // next file dropped on bare wallpaper adds it again.
+    // overlay and has its widget pie). It is added once only, ever: once the
+    // user removes it, it stays removed (Dell test, 2026-12-01). New, Paste
+    // and drops still land their files in ~/Desktop; the card comes back only
+    // when the user adds a folder view widget themself (Add widget).
+    // `tableCardAdded` is the marker; a `tableCard` id left over from before
+    // it counts too.
     readonly property string cardPlugin: "org.kde.plasma.folder"
 
     function tableCard() {
@@ -554,9 +558,15 @@ ContainmentItem {
     readonly property size cardSize: Qt.size(620, 420)
     readonly property point cardPlace: Qt.point(Math.max(0, root.width - 120 - root.cardSize.width), 150)
 
+    /// True when the card is there (added now or before), false when the
+    /// user removed it.
     function ensureTableCard() {
         if (root.tableCard()) {
-            return;
+            return true;
+        }
+        if (Plasmoid.configuration.tableCardAdded === true || Plasmoid.configuration.tableCard >= 0) {
+            console.info("tick-tock-table: the Table card was removed; not adding it again");
+            return false;
         }
         const out = Plasmoid.corona.evaluateScript("var t = desktopById(" + Plasmoid.id + "); if (t) { "
             + "var w = t.addWidget('" + root.cardPlugin + "', " + Math.round(root.cardPlace.x) + ", " + Math.round(root.cardPlace.y)
@@ -565,12 +575,14 @@ ContainmentItem {
         const id = parseInt(String(out).trim());
         if (isNaN(id)) {
             console.warn("tick-tock-table: the Table card could not be added:", out);
-            return;
+            return false;
         }
         Plasmoid.configuration.tableCard = id;
+        Plasmoid.configuration.tableCardAdded = true;
         Plasmoid.configuration.writeConfig();
         console.info("tick-tock-table: Table card added, widget", id);
         cardPlaced.restart();
+        return true;
     }
 
     /// Test and debugging aid: where the card's container landed, once laid out.

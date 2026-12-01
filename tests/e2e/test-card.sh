@@ -64,6 +64,7 @@ mkdir -p "$home/files"
 echo hello >"$home/files/hello.txt"
 echo second >"$home/files/second.txt"
 echo third >"$home/files/third.txt"
+echo fourth >"$home/files/fourth.txt"
 
 cat >"$home/session.sh" <<'SESSION'
 #!/bin/sh
@@ -188,6 +189,38 @@ echo "cards=$(script 'print(desktops()[0].widgets("org.kde.plasma.folder").lengt
 echo "card_url=$(script 'var w = desktops()[0].widgets("org.kde.plasma.folder")[0]; w.currentConfigGroup = ["General"]; print(w.readConfig("url"))')" >>"$r"
 echo "card_id=$(script 'var d = desktops()[0]; var w = d.widgets("org.kde.plasma.folder")[0]; d.currentConfigGroup = ["General"]; print(d.readConfig("tableCard") == w.id)')" >>"$r"
 
+# A removed card stays removed (Dell test, 2026-12-01): Remove on its widget
+# pie, pulled past the rim (rule 2.14), as in e2e.table; then plasmashell
+# starts again, and New and a drop land their files in ~/Desktop without
+# adding the card back (Paste takes the same path).
+g=$(grep 'Table card at' "$log" | tail -n 1 | sed 's/.*Table card at //')
+gx=${g%%,*}; rest=${g#*,}; gy=${rest%% *}; size=${rest#* }; gw=${size%x*}; gh=${size#*x}
+cx=$((gx + gw / 2)); cy=$((gy + gh / 2))
+"$TT_FAKE" move "$cx" "$cy" sleep 400 click right sleep 600 move "$cx" $((cy + 100)) sleep 200 down left sleep 150 \
+    move "$cx" $((cy + 140)) sleep 60 move "$cx" $((cy + 180)) sleep 60 move "$cx" $((cy + 220)) sleep 60 move "$cx" $((cy + 245)) sleep 400 \
+    up left sleep 1500
+echo "card_removed=$(grep -c 'chose remove widget.remove' "$log") $(script 'print(desktops()[0].widgets("org.kde.plasma.folder").length)')" >>"$r"
+sleep 1
+kill $pid 2>/dev/null
+wait $pid 2>/dev/null
+mv "$log" "$log.first"
+QML_IMPORT_PATH="$TT_QMLPATH" TICKTOCK_INPUT_MATRIX="$TT_MATRIX" QT_FORCE_STDERR_LOGGING=1 QT_LOGGING_RULES="js.debug=true;qml.debug=true;org.ticktock.input.debug=true" \
+    plasmashell --no-respawn -p org.ticktock.desktop >"$log" 2>&1 &
+pid=$!
+for i in $(seq 1 90); do
+    case "$(script 'print("desktops=" + desktops().length)')" in *desktops=[1-9]*) break ;; esac
+    kill -0 $pid 2>/dev/null || break
+    sleep 1
+done
+waitlog "the Table is ready" 20
+sleep 1
+echo "cards_after_restart=$(script 'print(desktops()[0].widgets("org.kde.plasma.folder").length)')" >>"$r"
+choose 300 450 new folder
+sleep 1.5
+"$TT_FAKE" key 1 sleep 300
+drop fourth.txt 150
+echo "cards_after_new_drop=$(script 'print(desktops()[0].widgets("org.kde.plasma.folder").length)') $(ls "$h/Desktop" | grep -c '^New Folder') $(ls "$h/Desktop" | grep -c '^fourth.txt$')" >>"$r"
+
 kill $pid 2>/dev/null
 wait $pid 2>/dev/null
 exit 0
@@ -198,7 +231,7 @@ TT_HOME="$home" TT_QMLPATH="$QMLPATH" TT_MATRIX="$MATRIX" TT_FAKE="$FAKE" TT_WID
 XDG_CONFIG_HOME="$home/config" XDG_DATA_HOME="$home/data" XDG_CACHE_HOME="$home/cache" XDG_STATE_HOME="$home/state" \
 XDG_RUNTIME_DIR="$home/runtime" XDG_DATA_DIRS="$home/share:$STAGE:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}" \
 KWIN_WAYLAND_NO_PERMISSION_CHECKS=1 LIBGL_ALWAYS_SOFTWARE=1 \
-    timeout 200 dbus-run-session -- kwin_wayland --virtual --width 1280 --height 800 --no-lockscreen \
+    timeout 300 dbus-run-session -- kwin_wayland --virtual --width 1280 --height 800 --no-lockscreen \
     --exit-with-session "$home/session.sh" >"$home/kwin.log" 2>&1
 
 echo "--- result"; cat "$home/result" 2>/dev/null
@@ -213,7 +246,7 @@ if ! grep '^card_geometry=' "$home/result" | sed 's/[^0-9]/ /g' | awk '{ exit !(
     echo "FAIL: the Table card did not appear at the top right at 620 × 420 (120 px from the right, 150 px from the top)"; ok=0
 fi
 check '^landed_one=hello.txt $' "the first file did not land in ~/Desktop"
-check '^source_kept=hello.txt second.txt third.txt $' "Copy Here did not leave the source file in place"
+check '^source_kept=fourth.txt hello.txt second.txt third.txt $' "Copy Here did not leave the source file in place"
 check '^landed_two=hello.txt second.txt $' "the second file did not land in ~/Desktop"
 check '^renaming=2$' "New folder and New file did not open the card's inline rename"
 check '^created=ab cd.txt hello.txt second.txt $' "New folder and New file were not created and named in place in ~/Desktop"
@@ -223,6 +256,9 @@ check '^pasted=ab cd.txt hello.txt second.txt third.txt $' "Paste did not land t
 check '^cards= ?1$' "there is not exactly one Table card"
 check '^card_url= ?desktop:/' "the card does not show the desktop folder"
 check '^card_id= ?true' "the Table does not know its card"
+check '^card_removed=1 +0$' "Remove on the card's widget pie did not remove the card"
+check '^cards_after_restart= ?0$' "the removed Table card came back when plasmashell started again"
+check '^cards_after_new_drop= ?0 1 1$' "New or a drop added the removed Table card back, or New made no folder in ~/Desktop"
 if [ "$ok" = 1 ]; then
     echo "ok: the first dropped file added the Table card and landed in ~/Desktop; the second landed in the same card"
     exit 0
