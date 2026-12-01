@@ -27,6 +27,15 @@ Branch `m5-zoom-keys`. Each pie remembers its own zoom, an accessibility setting
 
 Branch `m5-live-dim`. When Lock in place flips while the widget pie stays open, the Table works out Resize's state again from its own widget menu (`movable` and not locked). It passes that state to the engine's `setEnabled(["resize"], …)`, so the slice dims or lights at once. An engine from before #22 has no `setEnabled`; the slice then dims the next time the pie opens, as before. The log line is "widget pie resize dimmed|enabled true". `e2e.table` checks it in the Lock in place step. Lab (Arch, tick-tock-shell main with tick-tock-pie-engine main d761b41): `resize_dim=dimmed true`; `e2e.table` and the core tests pass.
 
+## Esc could not close a widget pie opened by a held press (shell#33's CI): in review
+
+Branch `m5-pie-keyboard`. tick-tock-shell#33's Arch job failed `e2e.table` from the Overlay only step on, with the same results in two runs; the lab never reproduced it. The kept log (CI artifact) shows the cause: after a widget pie opened by a right press on the widget (the catcher, #24), Esc never reached the pie. The next right-click then landed on the pie, which was still open, and closed it as Back, so every later step was off by one. In the whole CI log, Esc arrived only once, after a Table pie. The fake device reports itself as a touchpad, in the lab too, so that was not the cause; tick-tock-input behaves as its matrix says.
+
+- **Why:** a pie opened by a held press maps with no keyboard (`strokeHeld`, open point 1). When the stroke ends it switches to exclusive keyboard and asked KWin for activation once (`requestActivate`). On the CI runner that one request was lost, probably to KWin's activation of the desktop window the press landed on. A real user hit the same thing: Esc could not close such a pie.
+- **Fix:** the pie window asks again every 100 ms until it is active, for at most ten tries per opening. It also asks again, within the same tries, when it loses activation while open and not held. It logs "pie window active|inactive".
+- **Test:** `e2e.table`'s Lock in place step checks that the widget pie's window becomes active, and that Esc reaches the pie and closes it.
+- **Upstream?** Not the Timepiece's KWin issue (tick-tock-timepiece `patches/kwin`): that one is a layer surface that gives up the keyboard and keeps it. Here the surface takes the keyboard (`keyboard_interactivity` none to exclusive while mapped), which KWin answers by activating it (`handleAcceptsFocusChanged`). The loss looks like an ordering race with the press's own activation. No KWin report until it is reproduced in a nested session with a `WAYLAND_DEBUG` trace (PLACEHOLDER: open question).
+
 ## The theme's ambiance on the Table (rule 1.18): in review
 
 Branch `m5-ambiance`. Themes' status lists this for the Table: play `Theme.ambiance` (Ember: `warm-room-tone.wav`, loudness -42 LUFS, volume 1).

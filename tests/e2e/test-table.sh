@@ -158,6 +158,7 @@ echo "refused=$(grep -c 'pie was refused' "$log")" >>"$r"
 # naming the widget; Lock in place (3 o'clock) is a switch: a click flips it
 # on and the pie stays open (rule 2.26) until Esc.
 closed_before=$(grep -c 'pie closed, reason' "$log")
+active_before=$(grep -c 'pie window active' "$log")
 "$TT_FAKE" move "$wx" "$wy" sleep 400 click right sleep 600 $(flick "$wx" "$wy" 90) sleep 200 click left sleep 900
 echo "widget_pie=$(grep 'widget pie open at' "$log" | tail -n 1 | sed 's/.*open at //')" >>"$r"
 echo "widget_took_right=$(grep -c 'took a right press' "$log")" >>"$r"
@@ -166,7 +167,14 @@ echo "open_after_flip=$(( $(grep -c 'pie closed, reason' "$log") - closed_before
 # Locked with the pie still open, Resize dims at once (tick-tock-pie-engine's
 # setEnabled; an engine without it logs nothing and dims on the next open).
 echo "resize_dim=$(grep 'widget pie resize' "$log" | tail -n 1 | sed 's/.*widget pie resize //')" >>"$r"
+# The widget pie, opened by the right press on the widget, has the keyboard
+# once the stroke ends (rule 1.11), so Esc closes it (cancel, reason 1). On a
+# CI runner one activation request was lost and Esc went nowhere; the pie
+# window now asks until it is active.
+echo "widget_pie_active=$(( $(grep -c 'pie window active' "$log") - active_before ))" >>"$r"
+esc_before=$(grep -c 'keyboard key Esc' "$log"); cancel_before=$(grep -c 'pie closed, reason 1' "$log")
 "$TT_FAKE" key 1 sleep 500
+echo "widget_pie_esc=$(( $(grep -c 'keyboard key Esc' "$log") - esc_before )) $(( $(grep -c 'pie closed, reason 1' "$log") - cancel_before ))" >>"$r"
 # Overlay only (10:30) flips on: the widget leaves the Table...
 "$TT_FAKE" move "$wx" "$wy" sleep 400 click right sleep 600 $(flick "$wx" "$wy" 315) sleep 200 click left sleep 900 key 1 sleep 500
 echo "overlay_only=$(grep -c 'widget [0-9]* overlayOnlyWidgets true' "$log")" >>"$r"
@@ -321,6 +329,8 @@ check '^overlay_shown_again=2$' "the overlay did not open a second time"
 check '^overlay_hidden_click=2$' "a click on empty space did not close the overlay"
 check '^widget_after= ?1' "the widget did not survive the overlay"
 check '^resize_dim=(dimmed true)?$' "Lock in place flipped on did not dim Resize in the open widget pie"
+check '^widget_pie_active=[1-9]' "the widget pie opened by a right press on the widget never got the keyboard (pie window not active)"
+check '^widget_pie_esc=1 1$' "Esc did not reach the widget pie, or did not close it"
 check '^remove_click= ?1 widget$' "a click on Remove removed the widget, or no widget pie opened (it must be pulled past the rim)"
 check '^remove_pull= ?0' "pulling Remove past the rim did not remove the widget"
 check '^remove_chosen=1$' "Remove did not run exactly once"
