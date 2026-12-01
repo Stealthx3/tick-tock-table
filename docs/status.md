@@ -27,13 +27,18 @@ Branch `m5-zoom-keys`. Each pie remembers its own zoom, an accessibility setting
 
 Branch `m5-live-dim`. When Lock in place flips while the widget pie stays open, the Table works out Resize's state again from its own widget menu (`movable` and not locked). It passes that state to the engine's `setEnabled(["resize"], …)`, so the slice dims or lights at once. An engine from before #22 has no `setEnabled`; the slice then dims the next time the pie opens, as before. The log line is "widget pie resize dimmed|enabled true". `e2e.table` checks it in the Lock in place step. Lab (Arch, tick-tock-shell main with tick-tock-pie-engine main d761b41): `resize_dim=dimmed true`; `e2e.table` and the core tests pass.
 
-## Plasma's highlight colour for the current desktop and the dial (decisions 43 and 44, 2026-12-01): in review
+## Do not disturb followed by its signal (tick-tock-notifications#13): in review
+
+- The ambiance no longer polls `DoNotDisturb` every 5 s. It reads the property whenever `org.ticktock.Notifications` appears on the session bus (`DBusServiceWatcher`), then follows `DoNotDisturbChanged(bool)` (`SignalWatcher`, in plasma-workspace's `org.kde.plasma.workspace.dbus` on 6.6 and later). When the service goes away, it counts as not in Do not disturb.
+- **Tests:** `e2e.table` still starts the ambiance with no notification server running. The lab has no tick-tock-notifications service, so the signal path is not tested end to end (open: an e2e check once the shell's test session starts tick-tock-notifications).
+
+## Plasma's highlight colour for the current desktop and the dial (decisions 43 and 44, 2026-12-01): done, merged (#37)
 
 - **Decision 43:** the current desktop's outline in the strip of previews is Plasma's highlight colour (`Kirigami.Theme.highlightColor`), not amber; the overlap with rule 1.17's aim accent is accepted. The aimed desktop stays white.
 - **Decision 44:** the clock-dial wallpaper's hand is Plasma's highlight colour too. The core's amber stays only as a fallback value (`DialTint::hand`), unused by the wallpaper. The gradient, ring and marks keep the day and night tint (interpretation: the decision names the dial's accent; the tint is rule 5.4's).
 - **Tests:** `e2e.dial` and `e2e.desktops` still pass; neither reads colours from the screen, so the colours were not checked by eye.
 
-## The Table's settings in ticktockrc (decision 18, 2026-12-01): in review
+## The Table's settings in ticktockrc (decision 18, 2026-12-01): done, merged (#39)
 
 - **Decision 18:** settings are KConfigXT-generated classes, all in one `~/.config/ticktockrc`, one group per component; each component ships its own `.kcfg` and the shell ships none (integration session, 2026-12-01). The Table's group is `[Table]`.
 - **`src/host/settings/table.kcfg`** (installed to the kcfg folder): `WallpaperPerDesktop` (Bool, default false), the shell settings list's Wallpaper scope. The class `TableConfig` is generated in the host layer; the QML singleton `TableSettings` (`org.ticktock.table.host`) exposes it, saves at once with `KConfig::Notify`, and follows changes other processes write with notification (`KConfigWatcher`).
@@ -52,7 +57,7 @@ Branches `m5-pie-keyboard` (#34, merged: the retries) and `m5-pie-keyboard-focus
 - **Test:** `e2e.table`'s Lock in place step checks that Esc reaches the widget pie and closes it. It records whether the pie's window became active, but does not check it.
 - **Upstream?** Not the Timepiece's KWin issue (tick-tock-timepiece `patches/kwin`): that one is a layer surface that gives up the keyboard and keeps it. Here the surface takes the keyboard (`keyboard_interactivity` none to exclusive while mapped), which KWin answers by activating it (`handleAcceptsFocusChanged`). The loss looks like an ordering race with the press's own activation. No KWin report until it is reproduced in a nested session with a `WAYLAND_DEBUG` trace (PLACEHOLDER: open question).
 
-## The ambiance mutes under playing media, with fades (decisions 39 and 40, 2026-12-01): in review
+## The ambiance mutes under playing media, with fades (decisions 39 and 40, 2026-12-01): done, merged (#36)
 
 - **Decision 39:** while other media plays, the ambient loop mutes completely, with a quick fade out, and fades back in when the media stops. No quarter-volume ducking, no abrupt stop or start. The core's rule (`ambiance.h`) now gives volume 0 with the reason "media playing"; the player (`AmbiancePlayer.qml`) fades to every new level instead of jumping, and pauses once it has faded to silence. The fades also apply to the other silences (fullscreen, Do not disturb, the switch), so every change is smooth (interpretation).
 - **PLACEHOLDER durations:** 400 ms out, 1500 ms in (`AmbianceFadeOutMs`, `AmbianceFadeInMs`); no document gives them.
@@ -326,7 +331,7 @@ Questions the design documents do not answer, and technical findings; each has a
 - **tick-tock-context-pies** (maintainer decision, `docs/decisions.md`): a dynamic pie built from any element's own context menu (an app's DBusMenu or Qt menu) where no case-specific pie exists. The Table builds only the applet part (a widget's `contextualActions` in its widget pie).
 - **tick-tock-pie-engine (through the context pies thread, its task 3)**: the hollow ring around a small widget (rule 2.39, ed. 5.13: at most 2 × 2 cells, 200 px each way; the hub's text on a plate below the ring). The Table would then ask for it when the widget fits.
 - **tick-tock-pie-engine (routed by the integration session)**: an application-wide guard against Qt 6.11's crash on a context-menu event at (0, 0) with no active focus item, for every host. Done in tick-tock-pie-engine#15; the Table's own copy is removed on `m5-drop-guard`, which needs the shell's engine pin at c8e9211 or later.
-- **tick-tock-notifications** (not requested yet): a `DoNotDisturbChanged(bool)` signal on `org.ticktock.Notifications`. The Table reads the `DoNotDisturb` property every 5 s for the ambiance until then.
+- **tick-tock-notifications**: the `DoNotDisturbChanged(bool)` signal on `org.ticktock.Notifications`: done in tick-tock-notifications#13; the Table follows it on `m5-dnd-signal` (no more 5 s poll).
 - **tick-tock-shell** (settings): the sound settings (shell settings list, "Sound": Ambiance volume, All sounds, the one switch) for the Table to read; on and at full level until they exist.
 - **tick-tock-pie-engine**: `PieController.setEnabled(path, enabled)`: done in tick-tock-pie-engine#22; the Table uses it on `m5-live-dim`.
 - **tick-tock-input**: the pie mode for an input in QML, `modeFor(input)`: tick-tock-input#15 (in review); the Table uses it on `m5-widget-pie-mode` (#31).
