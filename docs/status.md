@@ -18,7 +18,7 @@ Still to check on the Linux machine (checklist below): Meta+Space with IBus and 
 - **Fix:** the card is added once only, ever. The applet's config records it (`tableCardAdded`; a `tableCard` id from before counts too, so existing Tables, the Dell's included, do not add it again). After a removal, New, Paste and drops still land their files in ~/Desktop, and New leaves the placeholder name (no card to rename in). The card comes back only when the user adds a folder view widget (Add widget).
 - **Other widgets the Table adds itself:** only the overlay containment's widget (`ensureOverlay`, and the shell's `layout.js`), which is the overlay itself, not a user widget. Kept as is.
 - **Test:** `e2e.card` now removes the card through its widget pie (pulled past the rim), restarts plasmashell, and checks that the card stays gone, then that New ▸ Folder and a drop land in ~/Desktop without adding it.
-- **Open (recommended default):** whether a removed card should come back some other way than Add widget, for example a "Show the Table card" slice. Recommended: no, until the artbook says so.
+- **Decided** (maintainer, 2026-12-01, "when a widget is removed, it stays removed"): a removed card comes back only through Add widget.
 
 ## The widget pie opens in the mouse row's mode (tick-tock-input#15): in review (input#15 merged)
 
