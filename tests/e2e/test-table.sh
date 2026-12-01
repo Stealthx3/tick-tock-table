@@ -47,6 +47,10 @@ else
     trap keep_logs EXIT
 fi
 mkdir -p "$home/config" "$home/data" "$home/cache" "$home/state" "$home/runtime" "$home/share/plasma/shells"
+# The corner step below needs the pointer on the very top-left pixel, as a
+# real mouse gets there: no hot corner there (KWin's default opens the
+# Overview) and no 1 px pushback from it.
+printf '[Windows]\nElectricBorderPushbackPixels=0\n\n[ElectricBorders]\nTopLeft=None\n\n[Effect-overview]\nBorderActivate=9\n' >"$home/config/kwinrc"
 chmod 700 "$home/runtime"
 
 # The shell package under test: tick-tock-shell's, with this project's
@@ -253,6 +257,21 @@ a=$(echo "${sub#*:}" | tr ',' '\n' | head -n 1 | sed 's/.*@//')
     move $(along "$sx" "$sy" "${a:-0}" 220) sleep 60 move $(along "$sx" "$sy" "${a:-0}" 245) sleep 400 up left sleep 1500
 echo "table_remove=$(script 'print(desktops()[0].widgets("org.ticktock.test.storewidget").length)') $(grep -c 'removing widget' "$log")" >>"$r"
 
+# The screen's top-left pixel: Qt takes a context-menu event at (0, 0) for a
+# keyboard one and crashed plasmashell there (2026-11-30, ContextMenuGuard).
+# Pressed there, the Table pie opens in its corner and plasmashell lives on;
+# Esc closes it. This press is accepted by the input surface, so Qt sends no
+# context-menu event and this step does not reproduce the crash by itself
+# (checked by an A/B run); renderer.context-menu-guard does.
+"$TT_FAKE" move 0 0 sleep 400 click right sleep 700 key 1 sleep 500
+echo "corner=$(kill -0 $pid 2>/dev/null && echo alive || echo dead) $(grep 'Table pie open at' "$log" | tail -n 1 | sed 's/.*open at \([0-9]*,[0-9]*\):.*/\1/')" >>"$r"
+
+# The theme's ambiance (rule 1.18): on by default, Ember's room tone at its
+# own volume (1: Ember sets its loudness in the file, -42 LUFS), played by the first screen's Table. (Nothing here is
+# fullscreen, in Do not disturb or playing; the core test covers those.)
+echo "ambiance=$(grep 'tick-tock-table: ambiance' "$log" | tail -n 1 | sed 's/.*ambiance //')" >>"$r"
+echo "ambiance_log=$(grep 'tick-tock-table: ambiance' "$log" | sed 's/.*ambiance //' | tr '\n' '|')" >>"$r"
+
 kill $pid 2>/dev/null
 wait $pid 2>/dev/null
 exit 0
@@ -305,6 +324,8 @@ check '^remove_menu=widget$' "Widgets ▸ Remove did not list the Table's one wi
 check '^table_remove= ?0 1$' "Widgets ▸ Remove did not remove the widget pulled past the rim"
 check '^zoom_table=(1.5 key table|1 key -)$' "the Table pie did not open at the zoom stored under its key, table"
 check '^zoom_widget=(0.8 key widget|1 key -)$' "the widget pie did not open at the zoom stored under its key, widget"
+check '^ambiance=playing (1|0?\.[0-9]+) warm-room-tone.wav$' "the Table did not start the theme's ambiance (Ember's room tone, at its own volume)"
+check '^corner=alive 0,0$' "a right-press on the top-left pixel did not open the Table pie there, or plasmashell died (ContextMenuGuard)"
 if [ "$ok" = 1 ]; then
     echo "ok: the empty Table loaded, the Table pie opened on right-click and chose Widgets, the overlay lifted a third-party widget"
     exit 0
