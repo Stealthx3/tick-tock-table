@@ -143,14 +143,29 @@ echo "own_actions=${sub#*:}" | sed 's/@[0-9]*//g' >>"$r"
 angle=$(echo "${sub#*:}" | tr ',' '\n' | sed -n 's/^action:ping@//p')
 "$TT_FAKE" move "$sx" "$sy" sleep 200 $(flick "$sx" "$sy" "${angle:-0}") sleep 200 click left sleep 900
 echo "pinged=$(grep -c 'tick-tock-test-widget: pinged' "$log")" >>"$r"
-# The same in one stroke (rule 1.10): the right button pressed on the widget
-# opens its pie held; dragged out through Widget actions (9 o'clock), past the
-# commit distance, the stroke opens the submenu where it is (260 px out), and
-# on along Ping, let go there, it runs it. The widget's right-button catcher
-# passes the stroke on.
+# The same with the right button held (the pie navigation rule, maintainer
+# decision 2026-12-01: movement alone never selects; the release of a held
+# summon does): pressed on the widget, the pie opens held; moved onto Widget
+# actions (9 o'clock) it only aims; let go there, the submenu opens as a new
+# pie, and a click on Ping runs it. The widget's right-button catcher passes
+# the stroke on.
+# aim X Y ANGLE: moves from (X, Y) 100 px out along ANGLE, in steps, aiming.
+aim() {
+    p=""
+    for d in 30 60 100; do
+        p="$p move $(awk -v x="$1" -v y="$2" -v a="$3" -v d="$d" 'BEGIN { r = a * 3.14159265 / 180; printf "%d %d", x + d * sin(r), y - d * cos(r) }') sleep 60"
+    done
+    echo "$p"
+}
 held_before=$(grep -c 'widget pie opened held' "$log")
-"$TT_FAKE" move "$wx" "$wy" sleep 400 down right sleep 600 $(flick "$wx" "$wy" 270) sleep 200 \
-    $(flick $((wx - 260)) "$wy" "${angle:-0}") sleep 200 up right sleep 900
+subs_before=$(grep -c 'submenu Widget actions open at' "$log")
+"$TT_FAKE" move "$wx" "$wy" sleep 400 down right sleep 600 $(aim "$wx" "$wy" 270) sleep 300 up right sleep 900
+if [ "$(grep -c 'submenu Widget actions open at' "$log")" -gt "$subs_before" ]; then
+    sub=$(grep 'submenu Widget actions open at' "$log" | tail -n 1 | sed 's/.*open at //')
+    at=${sub%%:*}; sx=${at%,*}; sy=${at#*,}
+    angle=$(echo "${sub#*:}" | tr ',' '\n' | sed -n 's/^action:ping@//p')
+    "$TT_FAKE" move "$sx" "$sy" sleep 200 $(flick "$sx" "$sy" "${angle:-0}") sleep 200 click left sleep 900
+fi
 echo "widget_stroke=$(( $(grep -c 'widget pie opened held' "$log") - held_before )) $(grep -c 'tick-tock-test-widget: pinged' "$log")" >>"$r"
 # The widget pie opens in the input matrix's mouse row's mode (tick-tock-input's
 # modeFor): a node chain (0), also with an input module that has no modeFor.
@@ -187,15 +202,21 @@ echo "overlay_only=$(grep -c 'widget [0-9]* overlayOnlyWidgets true' "$log")" >>
 "$TT_FAKE" move "$wx" "$wy" sleep 400 click right sleep 600 key 1 sleep 500
 echo "pie_where_widget_was=$(grep 'pie open at' "$log" | tail -n 1 | sed 's/.*pie open at [0-9,]*:\([a-z-]*\)@.*/\1/')" >>"$r"
 
-# One stroke on bare wallpaper (away from the widget, which Plasma places in
-# the middle; rule 1.10): the right button pressed opens the Table pie at the
-# pointer; dragged out through Widgets (12 o'clock), past the rim and the
-# commit distance (150 + 60 px), the stroke opens the Widgets category where
-# it is (320,340), and on along Manage widgets (120°), let go there, it
-# chooses it. Manage widgets opens the overlay, which lifts the widget
-# (overlay-only ones too).
+# The right button held on bare wallpaper (away from the widget, which
+# Plasma places in the middle; rule 1.10 under the pie navigation rule): the
+# press opens the Table pie at the pointer; moved onto Widgets (12 o'clock)
+# it only aims; let go there, the Widgets category opens as a new pie, and a
+# click on Manage widgets (120°) chooses it. Manage widgets opens the
+# overlay, which lifts the widget (overlay-only ones too).
 held_before=$(grep -c 'Table pie opened held' "$log")
-"$TT_FAKE" move 320 600 sleep 400 down right sleep 600 $(flick 320 600 0) sleep 200 $(flick 320 340 120) sleep 200 up right sleep 1200
+subs_before=$(grep -c 'submenu Widgets open at' "$log")
+"$TT_FAKE" move 320 600 sleep 400 down right sleep 600 $(aim 320 600 0) sleep 300 up right sleep 900
+if [ "$(grep -c 'submenu Widgets open at' "$log")" -gt "$subs_before" ]; then
+    sub=$(grep 'submenu Widgets open at' "$log" | tail -n 1 | sed 's/.*open at //')
+    at=${sub%%:*}; sx=${at%,*}; sy=${at#*,}
+    a2=$(echo "${sub#*:}" | tr ',' '\n' | sed -n 's/^manage@//p')
+    "$TT_FAKE" move "$sx" "$sy" sleep 200 $(flick "$sx" "$sy" "${a2:-120}") sleep 200 click left sleep 1200
+fi
 echo "stroke=$(( $(grep -c 'Table pie opened held' "$log") - held_before )) $(grep -c 'chose widgets/manage table.overlay.toggle' "$log")" >>"$r"
 echo "pie=$(grep 'Table pie open at' "$log" | tail -n 1 | sed 's/.*open at //')" >>"$r"
 echo "category=$(grep 'submenu Widgets open at' "$log" | tail -n 1 | sed 's/.*open at //')" >>"$r"
@@ -343,7 +364,7 @@ check '^widget_running=[1-9]' "the third-party widget did not run on the Table"
 check '^widget_took_left=1$' "a left click did not reach the widget"
 check '^own_actions=action:ping$' "the widget pie's Widget actions did not list the widget's own action by its key"
 check '^pinged=1$' "choosing the widget's own action did not run it"
-check '^widget_stroke=1 2$' "one stroke on the widget (right press, through Widget actions to Ping, release) did not run Ping"
+check '^widget_stroke=1 2$' "the held right press on the widget (aim Widget actions, release, click Ping) did not run Ping"
 check '^refused=0$' "a pie was refused (the widget's separator or action with no text must be left out)"
 check '^widget_took_right=0$' "the widget kept a right-click for itself (the pie must win)"
 check '^widget_pie=[0-9]+,[0-9]+:configure@(0|360),resize@45,lock@90,other-screen@135,remove@180,add-widget@225,widget-actions@270,overlay-only@315 hub Tick-Tock Test Widget$' "a right-click on the widget did not open its widget pie"
@@ -354,7 +375,7 @@ check '^pie_where_widget_was=widgets$' "an overlay-only widget stayed on the Tab
 check '^widget_pie_in_overlay=1$' "the widget pie did not open in the overlay"
 check '^config=.*locked= ?[0-9]+.*overlayOnly= ?[0-9]+' "the flips were not saved in the Table's settings"
 check '^pie=320,600:widgets@(0|360),open@45,paste@90,new@135,screens@180,desktops@225,settings@270,wallpaper@315 hub The Table$' "the Table pie did not open at the pointer with its eight slices in order"
-check '^stroke=1 1$' "one stroke (right press, through Widgets to Manage widgets, release) did not choose Manage widgets"
+check '^stroke=1 1$' "the held right press on the Table (aim Widgets, release, click Manage widgets) did not choose Manage widgets"
 check '^category=[0-9]+,[0-9]+:add-widget@(0|360),manage@120,remove@240$' "the Widgets category did not open with Add widget… in line, Manage widgets and Remove (nothing facing back)"
 check '^chosen=1$' "the stroke to Manage widgets did not choose it"
 check '^overlay_shown=.*lifting 1 widget' "the overlay did not open with the widget lifted into it"
