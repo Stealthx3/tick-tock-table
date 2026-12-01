@@ -13,16 +13,10 @@ import org.ticktock.pieengine
 import org.ticktock.input
 import org.ticktock.controls
 import org.ticktock.themes
-import org.ticktock.table as Table
 
 Window {
     id: win
     color: "transparent"
-
-    // Qt 6.11 crashes on a context-menu event at (0, 0) (ContextMenuGuard).
-    Table.ContextMenuGuard {
-        window: win
-    }
     flags: Qt.FramelessWindowHint
     visible: false
 
@@ -67,6 +61,39 @@ Window {
         ringShown = desktopRing !== null;
     }
 
+    /// Asks KWin for the keyboard (rule 1.11: an open pie holds every input)
+    /// until the window is active, or the pie closes or a second passes.
+    /// One request can be lost: a pie opened by a held press on a widget
+    /// switches to exclusive keyboard only when the stroke ends, and KWin's
+    /// activation of the window that was pressed can land after that one
+    /// request (seen on a CI runner: Esc never reached the widget pie).
+    function takeKeyboard() {
+        activateRetry.tries = 0;
+        win.requestActivate();
+        activateRetry.restart();
+    }
+    Timer {
+        id: activateRetry
+        property int tries: 0
+        interval: 100
+        repeat: true
+        onTriggered: {
+            if (win.active || !win.visible || win.strokeHeld || ++tries > 10) {
+                stop();
+                return;
+            }
+            win.requestActivate();
+        }
+    }
+    onActiveChanged: {
+        console.info("tick-tock-table: pie window", active ? "active" : "inactive");
+        // Lost while the pie is open and not held: ask again, within the
+        // same ten tries.
+        if (!active && visible && !strokeHeld && pie.open && activateRetry.tries <= 10) {
+            activateRetry.start();
+        }
+    }
+
     PieController {
         id: pie
         screen: Qt.rect(0, 0, win.width, win.height)
@@ -81,7 +108,7 @@ Window {
                 win.strokeHeld = false;
                 console.info("tick-tock-table: stroke released, pie", open ? "open" : "closed");
                 if (open) {
-                    win.requestActivate();
+                    win.takeKeyboard();
                 }
             }
         }

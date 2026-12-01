@@ -3,16 +3,17 @@
 //
 // The Table's settings page. PLACEHOLDER look and wording: "Wallpaper scope"
 // from the shell settings list (rules 5.8, 5.9), one wallpaper by default.
+// It is a user setting in ticktockrc's [Table] group (decision 18), saved
+// as soon as it is flipped, not on Apply.
 
 import QtQuick
 import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
 import org.kde.kcmutils as KCM
+import org.ticktock.table.host as Host
 
 KCM.SimpleKCM {
-    property alias cfg_wallpaperPerDesktop: perDesktop.checked
-    property bool cfg_wallpaperPerDesktopDefault: false
-    // Kept by the Table itself; listed so the settings dialog has a place for them.
+    // Kept by the Table itself (wallpaperPerDesktop only to carry it over); listed so the settings dialog has a place for them.
     property var cfg_lockedWidgets: []
     property var cfg_lockedWidgetsDefault: []
     property var cfg_overlayOnlyWidgets: []
@@ -23,12 +24,16 @@ KCM.SimpleKCM {
     property int cfg_tableCardDefault: -1
     property var cfg_desktopWallpapers: []
     property var cfg_desktopWallpapersDefault: []
+    property bool cfg_wallpaperPerDesktop: false
+    property bool cfg_wallpaperPerDesktopDefault: false
 
     Kirigami.FormLayout {
         QQC2.CheckBox {
             id: perDesktop
             Kirigami.FormData.label: "Wallpaper scope:"
             text: "A wallpaper for each virtual desktop"
+            checked: Host.TableSettings.wallpaperPerDesktop
+            onToggled: Host.TableSettings.wallpaperPerDesktop = checked
         }
     }
 }

@@ -25,7 +25,8 @@ struct DialTint {
     Rgb top; ///< The gradient's top.
     Rgb bottom; ///< The gradient's bottom.
     Rgb dial; ///< The dial's ring and hour marks.
-    Rgb hand; ///< The amber hand.
+    Rgb hand; ///< The hand's fallback colour, amber: the wallpaper draws it in
+              ///< Plasma's highlight colour (decision 44).
     double dialOpacity = 0; ///< The ring is quiet: mostly see-through.
     double handOpacity = 0; ///< The hand is faint.
 };

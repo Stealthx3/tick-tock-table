@@ -158,12 +158,25 @@ echo "refused=$(grep -c 'pie was refused' "$log")" >>"$r"
 # naming the widget; Lock in place (3 o'clock) is a switch: a click flips it
 # on and the pie stays open (rule 2.26) until Esc.
 closed_before=$(grep -c 'pie closed, reason' "$log")
+active_before=$(grep -c 'pie window active' "$log")
 "$TT_FAKE" move "$wx" "$wy" sleep 400 click right sleep 600 $(flick "$wx" "$wy" 90) sleep 200 click left sleep 900
 echo "widget_pie=$(grep 'widget pie open at' "$log" | tail -n 1 | sed 's/.*open at //')" >>"$r"
 echo "widget_took_right=$(grep -c 'took a right press' "$log")" >>"$r"
 echo "locked=$(grep -c 'widget [0-9]* lockedWidgets true' "$log")" >>"$r"
 echo "open_after_flip=$(( $(grep -c 'pie closed, reason' "$log") - closed_before ))" >>"$r"
+# Locked with the pie still open, Resize dims at once (tick-tock-pie-engine's
+# setEnabled; an engine without it logs nothing and dims on the next open).
+echo "resize_dim=$(grep 'widget pie resize' "$log" | tail -n 1 | sed 's/.*widget pie resize //')" >>"$r"
+# The widget pie, opened by the right press on the widget, takes every key
+# once the stroke ends (rule 1.11), so Esc closes it (cancel, reason 1). On a
+# CI runner KWin never activated the pie's window here, and Esc went to the
+# widget the press had focused; the Table's input surface now takes the focus
+# when a pie opens, so Esc reaches the pie either way. Whether the pie's
+# window became active is recorded, not checked (KWin's choice).
+echo "widget_pie_active=$(( $(grep -c 'pie window active' "$log") - active_before ))" >>"$r"
+esc_before=$(grep -c 'keyboard key Esc' "$log"); cancel_before=$(grep -c 'pie closed, reason 1' "$log")
 "$TT_FAKE" key 1 sleep 500
+echo "widget_pie_esc=$(( $(grep -c 'keyboard key Esc' "$log") - esc_before )) $(( $(grep -c 'pie closed, reason 1' "$log") - cancel_before ))" >>"$r"
 # Overlay only (10:30) flips on: the widget leaves the Table...
 "$TT_FAKE" move "$wx" "$wy" sleep 400 click right sleep 600 $(flick "$wx" "$wy" 315) sleep 200 click left sleep 900 key 1 sleep 500
 echo "overlay_only=$(grep -c 'widget [0-9]* overlayOnlyWidgets true' "$log")" >>"$r"
@@ -239,6 +252,19 @@ before=$(grep -c 'widget pie open at' "$log")
 "$TT_FAKE" move "$wx" "$wy" sleep 400 click right sleep 700 key 1 sleep 500
 echo "widget_pie_after_resize=$(( $(grep -c 'widget pie open at' "$log") - before ))" >>"$r"
 
+# The remembered zoom (tick-tock-pie-engine docs/zoom.md), an accessibility
+# setting: each pie has its own key, "table" and "widget", and opens at the
+# zoom stored under it. (Zooming and saving are the engine's, tested there.)
+# An engine from before the remembered zoom (tick-tock-pie-engine#10) has no
+# keys: every pie opens at 1 and the log says "key -"; that passes too, until
+# the shell's pins move past it.
+printf '[Pie][Zoom]\ntable=1.5\nwidget=0.8\n' >"$XDG_CONFIG_HOME/ticktockrc"
+"$TT_FAKE" move 320 600 sleep 400 click right sleep 700 key 1 sleep 500
+echo "zoom_table=$(grep 'Table pie zoom' "$log" | tail -n 1 | sed 's/.*pie zoom //')" >>"$r"
+"$TT_FAKE" move "$wx" "$wy" sleep 400 click right sleep 700 key 1 sleep 500
+echo "zoom_widget=$(grep 'widget pie zoom' "$log" | tail -n 1 | sed 's/.*pie zoom //')" >>"$r"
+rm -f "$XDG_CONFIG_HOME/ticktockrc"
+
 # Remove is pulled past the rim (rule 2.14): a click on it only aims it and
 # the widget stays; pressed on the slice and pulled straight out past the
 # rim to the notch (pie radius 150 px plus 72 px), let go there, it runs.
@@ -275,11 +301,12 @@ a=$(echo "${sub#*:}" | tr ',' '\n' | head -n 1 | sed 's/.*@//')
 echo "table_remove=$(script 'print(desktops()[0].widgets("org.ticktock.test.storewidget").length)') $(grep -c 'removing widget' "$log")" >>"$r"
 
 # The screen's top-left pixel: Qt takes a context-menu event at (0, 0) for a
-# keyboard one and crashed plasmashell there (2026-11-30, ContextMenuGuard).
+# keyboard one and crashed plasmashell there (2026-11-30; tick-tock-pie-engine's
+# ContextMenuGuard, installed when the Table imports the engine).
 # Pressed there, the Table pie opens in its corner and plasmashell lives on;
 # Esc closes it. This press is accepted by the input surface, so Qt sends no
 # context-menu event and this step does not reproduce the crash by itself
-# (checked by an A/B run); renderer.context-menu-guard does.
+# (checked by an A/B run); the engine's context-menu-guard test does.
 "$TT_FAKE" move 0 0 sleep 400 click right sleep 700 key 1 sleep 500
 echo "corner=$(kill -0 $pid 2>/dev/null && echo alive || echo dead) $(grep 'Table pie open at' "$log" | tail -n 1 | sed 's/.*open at \([0-9]*,[0-9]*\):.*/\1/')" >>"$r"
 
@@ -336,12 +363,16 @@ check '^widget_after= ?1' "the widget did not survive the overlay"
 check '^resize_chosen=1$' "Resize on the widget pie was not chosen"
 check '^widget_move=moved back$' "the widget in its Resize edit state did not move with a drag of its body, or did not move back"
 check '^widget_pie_after_resize=1$' "a click on bare wallpaper did not end the widget's edit state (no widget pie on a right-click after it)"
+check '^resize_dim=(dimmed true)?$' "Lock in place flipped on did not dim Resize in the open widget pie"
+check '^widget_pie_esc=1 1$' "Esc did not reach the widget pie, or did not close it"
 check '^remove_click= ?1 widget$' "a click on Remove removed the widget, or no widget pie opened (it must be pulled past the rim)"
 check '^remove_pull= ?0' "pulling Remove past the rim did not remove the widget"
 check '^remove_chosen=1$' "Remove did not run exactly once"
 check '^added= ?1$' "the second test widget was not added"
 check '^remove_menu=widget$' "Widgets ▸ Remove did not list the Table's one widget"
 check '^table_remove= ?0 1$' "Widgets ▸ Remove did not remove the widget pulled past the rim"
+check '^zoom_table=(1.5 key table|1 key -)$' "the Table pie did not open at the zoom stored under its key, table"
+check '^zoom_widget=(0.8 key widget|1 key -)$' "the widget pie did not open at the zoom stored under its key, widget"
 check '^ambiance=playing (1|0?\.[0-9]+) warm-room-tone.wav$' "the Table did not start the theme's ambiance (Ember's room tone, at its own volume)"
 check '^corner=alive 0,0$' "a right-press on the top-left pixel did not open the Table pie there, or plasmashell died (ContextMenuGuard)"
 if [ "$ok" = 1 ]; then
@@ -349,7 +380,10 @@ if [ "$ok" = 1 ]; then
     exit 0
 fi
 echo "--- plasmashell (tick-tock lines and errors)"
-grep -E "tick-tock|PieInputArea|qml|QML|error|Error|warn" "$home/plasmashell.log" 2>/dev/null | grep -v "^$" | tail -n 40
+# Every Table line and every warning, in order, so a CI failure shows the
+# steps before it (the input layer's hover and move debug lines left out).
+grep -E "tick-tock|PieInputArea|qml|QML|error|Error|warn" "$home/plasmashell.log" 2>/dev/null \
+    | grep -v -E "^$|org.ticktock.input: (event QEvent::Hover|mouse move)" | tail -n 400
 echo "--- kwin"; grep -v '^dbus-daemon' "$home/kwin.log" | tail -n 10
 failed=1
 exit 1

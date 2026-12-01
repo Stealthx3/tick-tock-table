@@ -15,8 +15,9 @@
     <entry name="overlayOnlyWidgets" type="StringList">
       <default></default>
     </entry>
-    <!-- Wallpaper scope (shell settings list; rules 5.8, 5.9): each screen's
-         Table has its own wallpaper; with this on, each virtual desktop too. -->
+    <!-- Before decision 18 (2026-12-01), the wallpaper scope. It is now
+         ticktockrc's [Table] WallpaperPerDesktop (table.kcfg); kept only so
+         an old value is carried over once. -->
     <entry name="wallpaperPerDesktop" type="Bool">
       <default>false</default>
     </entry>

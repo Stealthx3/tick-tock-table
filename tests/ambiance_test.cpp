@@ -42,11 +42,13 @@ int main()
     s.allSounds = 0.8;
     CHECK(near(ambianceLevel(s).volume, 0.1));
 
-    // Ducks under playing media.
+    // Mutes completely under other playing media (decision 39), and fades:
+    // out quickly, back in more slowly.
     s = on;
     s.mediaPlaying = true;
     l = ambianceLevel(s);
-    CHECK(near(l.volume, 0.25 * AmbianceDuck) && l.reason == "ducked");
+    CHECK(l.volume == 0 && l.reason == "media playing");
+    CHECK(AmbianceFadeOutMs > 0 && AmbianceFadeOutMs < AmbianceFadeInMs);
 
     // Silent: no ambiance, the one switch, fullscreen, Do not disturb, level 0.
     s = on;
