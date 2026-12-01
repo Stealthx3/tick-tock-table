@@ -5,8 +5,9 @@
 // active theme's quiet bed, looped on the Table. On by default. Its volume is
 // the theme's, times the Ambiance volume and the All sounds master. One
 // switch turns all sound off. The shell goes silent behind fullscreen apps
-// and in Do not disturb, and ducks under playing media. C++ standard library
-// only; the host says what is going on.
+// and in Do not disturb. Under playing media it mutes completely, fading out
+// quickly and back in when the media stops (maintainer decision 39,
+// 2026-12-01). C++ standard library only; the host says what is going on.
 
 #pragma once
 
@@ -15,10 +16,12 @@
 namespace ticktock::table
 {
 
-/// How far the ambiance ducks under playing media: a share of its volume.
-/// PLACEHOLDER: rule 1.18 says it ducks, no document says how far
-/// (docs/status.md, open points).
-inline constexpr double AmbianceDuck = 0.25;
+/// How long the ambiance fades out when it goes quieter (media starts, a
+/// fullscreen app, ...), and back in when it comes back, in milliseconds.
+/// Decision 39 asks for a quick fade out and a fade back in, no abrupt stop
+/// or start. PLACEHOLDER durations: no document gives them (motion studies).
+inline constexpr int AmbianceFadeOutMs = 400;
+inline constexpr int AmbianceFadeInMs = 1500;
 
 struct AmbianceState {
     bool hasSound = false; ///< The active theme has an ambiance (Theme.ambiance).
@@ -28,13 +31,14 @@ struct AmbianceState {
     bool soundOn = true; ///< The one switch for all sound.
     bool fullscreen = false; ///< A fullscreen app or game is in front on this screen.
     bool doNotDisturb = false; ///< Do not disturb is on.
-    bool mediaPlaying = false; ///< Media is playing (ducks, rule 1.18).
+    bool mediaPlaying = false; ///< Other media is playing (mutes, decision 39).
 };
 
 struct AmbianceLevel {
     double volume = 0; ///< What to play at, 0 to 1; 0 is silent (paused).
-    /// Why: "playing", "ducked", or what silences it: "no sound", "sound
-    /// off", "fullscreen", "do not disturb", "volume 0". For the host's log.
+    /// Why: "playing", or what silences it: "no sound", "sound off",
+    /// "fullscreen", "do not disturb", "volume 0", "media playing". For the
+    /// host's log.
     std::string reason;
 };
 
