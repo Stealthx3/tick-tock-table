@@ -27,6 +27,11 @@ add_executable(table_clockdial_test clockdial_test.cpp)
 target_link_libraries(table_clockdial_test PRIVATE TickTock::TableCore)
 add_test(NAME tick-tock-table.core.clockdial COMMAND table_clockdial_test)
 
+# The Table's ambiance volume (rule 1.18).
+add_executable(table_ambiance_test ambiance_test.cpp)
+target_link_libraries(table_ambiance_test PRIVATE TickTock::TableCore)
+add_test(NAME tick-tock-table.core.ambiance COMMAND table_ambiance_test)
+
 # Mirror, Extend and Only this (rule 5.9), and Other screen in the widget pie.
 add_executable(table_screens_test screens_test.cpp)
 target_link_libraries(table_screens_test PRIVATE TickTock::TableCore)
