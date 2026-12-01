@@ -221,6 +221,36 @@ echo "config=$(script 'var d = desktops()[0]; d.currentConfigGroup = ["General"]
 # The widget back on the Table: Overlay only off again (the Table's settings).
 script 'var d = desktops()[0]; d.currentConfigGroup = ["General"]; d.writeConfig("overlayOnlyWidgets", []); d.reloadConfig()' >/dev/null
 sleep 1
+# Resize (1:30 on the widget pie) turns on Plasma's own edit state for the
+# widget (open point 10). Lock in place is off again first (it dims Resize).
+# Dragged by its body, the widget moves (Plasma snaps it to its 16 px grid);
+# dragged back, it returns; a left click on bare wallpaper ends the edit
+# state, and a right-click on the widget opens its pie again.
+script 'var d = desktops()[0]; d.currentConfigGroup = ["General"]; d.writeConfig("lockedWidgets", []); d.reloadConfig()' >/dev/null
+sleep 1
+center() {
+    script 'var g = desktops()[0].widgets("org.ticktock.test.storewidget")[0].geometry; print(Math.round(g.x + g.width / 2) + " " + Math.round(g.y + g.height / 2))'
+}
+drag() { # X Y DX DY: the left button pressed at (X, Y), moved by (DX, DY) in steps
+    p="move $1 $2 sleep 300 down left sleep 300"
+    for i in 1 2 3 4 5 6 7 8; do
+        p="$p move $(( $1 + $3 * i / 8 )) $(( $2 + $4 * i / 8 )) sleep 50"
+    done
+    echo "$p sleep 300 up left sleep 800"
+}
+"$TT_FAKE" move "$wx" "$wy" sleep 400 click right sleep 600 $(flick "$wx" "$wy" 45) sleep 200 click left sleep 900
+echo "resize_chosen=$(grep -c 'chose resize widget.resize' "$log")" >>"$r"
+"$TT_FAKE" $(drag "$wx" "$wy" 160 96)
+moved=$(center)
+"$TT_FAKE" $(drag $((wx + 160)) $((wy + 96)) -160 -96)
+back=$(center)
+echo "widget_move=$(echo "$wx $wy $moved $back" | awk '{ dx = $3 - $1; dy = $4 - $2; bx = $5 - $1; by = $6 - $2
+    printf "%s %s", (dx >= 136 && dx <= 184 && dy >= 72 && dy <= 120) ? "moved" : "stayed(" dx "," dy ")",
+        (bx >= -16 && bx <= 16 && by >= -16 && by <= 16) ? "back" : "off(" bx "," by ")" }')" >>"$r"
+"$TT_FAKE" move 320 600 sleep 300 click left sleep 600
+before=$(grep -c 'widget pie open at' "$log")
+"$TT_FAKE" move "$wx" "$wy" sleep 400 click right sleep 700 key 1 sleep 500
+echo "widget_pie_after_resize=$(( $(grep -c 'widget pie open at' "$log") - before ))" >>"$r"
 
 # The remembered zoom (tick-tock-pie-engine docs/zoom.md), an accessibility
 # setting: each pie has its own key, "table" and "widget", and opens at the
@@ -330,6 +360,9 @@ check '^overlay_hidden_esc=1$' "Esc did not close the overlay"
 check '^overlay_shown_again=2$' "the overlay did not open a second time"
 check '^overlay_hidden_click=2$' "a click on empty space did not close the overlay"
 check '^widget_after= ?1' "the widget did not survive the overlay"
+check '^resize_chosen=1$' "Resize on the widget pie was not chosen"
+check '^widget_move=moved back$' "the widget in its Resize edit state did not move with a drag of its body, or did not move back"
+check '^widget_pie_after_resize=1$' "a click on bare wallpaper did not end the widget's edit state (no widget pie on a right-click after it)"
 check '^resize_dim=(dimmed true)?$' "Lock in place flipped on did not dim Resize in the open widget pie"
 check '^widget_pie_esc=1 1$' "Esc did not reach the widget pie, or did not close it"
 check '^remove_click= ?1 widget$' "a click on Remove removed the widget, or no widget pie opened (it must be pulled past the rim)"
