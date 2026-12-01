@@ -12,6 +12,10 @@
 
 Still to check on the Linux machine (checklist below): Meta+Space with IBus and with Fcitx 5 selected as the virtual keyboard in System Settings, and with `grp:win_space_toggle` set, to see whether KWin's global shortcut or the input method wins.
 
+## Remembered zoom: the Table's keys (tick-tock-pie-engine#10): in review
+
+Branch `m5-zoom-keys`. Each pie remembers its own zoom, an accessibility setting (maintainer decision; tick-tock-pie-engine `docs/zoom.md`). The Table pie uses the key `table` and every widget's pie `widget`, set as the controller's `zoomKey` before each summon. Engines from before #10 have no `zoomKey`, and the Table then summons as before. The log line "pie zoom Z key K" shows what opened. `e2e.table` stores `table=1.5` and `widget=0.8` in the test session's `ticktockrc` and checks that each pie opens at its own. Against an older engine, 1 with no key passes, until the shell's pins move. Lab (Arch): against pie-engine main (56d7c1e), the 11 Table tests pass; against the shell's current pin, they pass too.
+
 ## The theme's ambiance on the Table (rule 1.18): in review
 
 Branch `m5-ambiance`. Themes' status lists this for the Table: play `Theme.ambiance` (Ember: `warm-room-tone.wav`, loudness -42 LUFS, volume 1).
