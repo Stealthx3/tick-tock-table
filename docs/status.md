@@ -12,6 +12,13 @@
 
 Still to check on the Linux machine (checklist below): Meta+Space with IBus and with Fcitx 5 selected as the virtual keyboard in System Settings, and with `grp:win_space_toggle` set, to see whether KWin's global shortcut or the input method wins.
 
+## The context-menu guard moves to the pie engine (tick-tock-pie-engine#15): in review
+
+Branch `m5-drop-guard`. The engine now guards every Qt Quick window of a process against the crash below. It uses one application-wide event filter, installed when the `org.ticktock.pieengine` plugin loads. So the Table's own `ContextMenuGuard` is gone: its three uses, the renderer files and `renderer.context-menu-guard`. The engine's test covers the same cases, including `--unguarded`.
+- The Table's and the overlay's `main.qml` now import `org.ticktock.pieengine` themselves. The pie window is loaded only on first use, so without the import the desktop window would have no guard until the first pie opens, and the crash came on exactly such a first press.
+- `e2e.table`'s corner step stays.
+- **Needs the shell's pin of tick-tock-pie-engine at c8e9211 or later.** The current pin, 26801b3, predates #15. Merged before the pin moves, a shell build would have no guard at all.
+
 ## The theme's ambiance on the Table (rule 1.18): in review
 
 Branch `m5-ambiance`. Themes' status lists this for the Table: play `Theme.ambiance` (Ember: `warm-room-tone.wav`, loudness -42 LUFS, volume 1).
@@ -277,7 +284,7 @@ Questions the design documents do not answer, and technical findings; each has a
 - **tick-tock-input** (on its list, tick-tock-shell docs/status.md, Follow-ups): `keydown K` / `keyup K` in `ticktock-fake-input`, after which the Table's TEMPORARY `tests/e2e/fakeinput.c` goes; and the four-finger pinch out in matrix v3, calling the Table's `Summon("")` (see Interfaces).
 - **tick-tock-context-pies** (maintainer decision, `docs/decisions.md`): a dynamic pie built from any element's own context menu (an app's DBusMenu or Qt menu) where no case-specific pie exists. The Table builds only the applet part (a widget's `contextualActions` in its widget pie).
 - **tick-tock-pie-engine (through the context pies thread, its task 3)**: the hollow ring around a small widget (rule 2.39, ed. 5.13: at most 2 × 2 cells, 200 px each way; the hub's text on a plate below the ring). The Table would then ask for it when the widget fits.
-- **tick-tock-pie-engine (routed by the integration session)**: an application-wide guard against Qt 6.11's crash on a context-menu event at (0, 0) with no active focus item, for every host. See "A right-press on the top-left pixel crashed plasmashell" above; the Table's own `ContextMenuGuard` goes when the engine's is in.
+- **tick-tock-pie-engine (routed by the integration session)**: an application-wide guard against Qt 6.11's crash on a context-menu event at (0, 0) with no active focus item, for every host. Done in tick-tock-pie-engine#15; the Table's own copy is removed on `m5-drop-guard`, which needs the shell's engine pin at c8e9211 or later.
 - **tick-tock-notifications** (not requested yet): a `DoNotDisturbChanged(bool)` signal on `org.ticktock.Notifications`. The Table reads the `DoNotDisturb` property every 5 s for the ambiance until then.
 - **tick-tock-shell** (settings): the sound settings (shell settings list, "Sound": Ambiance volume, All sounds, the one switch) for the Table to read; on and at full level until they exist.
 - **tick-tock-pie-engine / tick-tock-input** (no change requested yet): open point 1 (one-stroke choice when the pie's surface maps under a held button). The engine's `levels` slice maps carry no `id`; the Table maps slices to items by `index`, which is enough.

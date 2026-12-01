@@ -244,11 +244,12 @@ a=$(echo "${sub#*:}" | tr ',' '\n' | head -n 1 | sed 's/.*@//')
 echo "table_remove=$(script 'print(desktops()[0].widgets("org.ticktock.test.storewidget").length)') $(grep -c 'removing widget' "$log")" >>"$r"
 
 # The screen's top-left pixel: Qt takes a context-menu event at (0, 0) for a
-# keyboard one and crashed plasmashell there (2026-11-30, ContextMenuGuard).
+# keyboard one and crashed plasmashell there (2026-11-30; tick-tock-pie-engine's
+# ContextMenuGuard, installed when the Table imports the engine).
 # Pressed there, the Table pie opens in its corner and plasmashell lives on;
 # Esc closes it. This press is accepted by the input surface, so Qt sends no
 # context-menu event and this step does not reproduce the crash by itself
-# (checked by an A/B run); renderer.context-menu-guard does.
+# (checked by an A/B run); the engine's context-menu-guard test does.
 "$TT_FAKE" move 0 0 sleep 400 click right sleep 700 key 1 sleep 500
 echo "corner=$(kill -0 $pid 2>/dev/null && echo alive || echo dead) $(grep 'Table pie open at' "$log" | tail -n 1 | sed 's/.*open at \([0-9]*,[0-9]*\):.*/\1/')" >>"$r"
 

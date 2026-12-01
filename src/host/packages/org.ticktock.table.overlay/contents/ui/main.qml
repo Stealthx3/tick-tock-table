@@ -24,8 +24,10 @@ import QtQuick.Window
 import org.kde.plasma.plasmoid
 import org.kde.layershell as LayerShell
 
-import org.ticktock.table as Table
 import org.ticktock.table.host as Host
+// Installs its context-menu guard for this process when it loads (Qt 6.11 and
+// 6.12 crash on a right-press at (0, 0) with no active focus item).
+import org.ticktock.pieengine as PieEngine
 
 ContainmentItem {
     id: root
@@ -101,10 +103,6 @@ ContainmentItem {
     Window {
         id: overlayWindow
         visible: false
-        // Qt 6.11 crashes on a context-menu event at (0, 0) (ContextMenuGuard).
-        Table.ContextMenuGuard {
-            window: overlayWindow
-        }
         // This containment's item is in no window (the Table holds it but
         // never draws it); without this the window would wait for one.
         transientParent: null
