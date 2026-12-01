@@ -12,6 +12,12 @@
 
 Still to check on the Linux machine (checklist below): Meta+Space with IBus and with Fcitx 5 selected as the virtual keyboard in System Settings, and with `grp:win_space_toggle` set, to see whether KWin's global shortcut or the input method wins.
 
+## The pie navigation rule in e2e.table (maintainer decision, 2026-12-01): in review
+
+- **The rule** (Decisions-answered-2026-12-01, "Pie navigation rule"; tick-tock-pie-engine branch `movement-never-selects`): movement alone never selects or opens a slice; only the activate input (left click, tap, Enter) or the release of a held activate does, and the held summon button counts. Hover only aims.
+- **The Table's code needs no change:** the widget catcher and the Table's input surface pass the press, moves and release to the controller, which applies the rule.
+- **`e2e.table`'s two held-press steps** relied on a stroke opening a submenu at the commit distance. Now: the right button pressed on the widget (or on bare wallpaper), moved 100 px onto Widget actions (Widgets) to aim, released there to open the submenu as a new pie, then a click on Ping (Manage widgets). Passes in the lab against the engine branch (ddc50bc) and against the shell's current engine pin.
+
 ## The overlay's applet is never a card on the Table (Dell test, 2026-12-01): in review
 
 - **Bug:** after a login the Dell's Table showed a dark grey 96 × 96 square at its top left; removed, it came back on the next start. It was the overlay containment's own applet (`org.ticktock.table.overlay`), not the folder card #40 dealt with.
