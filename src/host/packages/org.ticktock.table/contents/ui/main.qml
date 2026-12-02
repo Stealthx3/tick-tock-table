@@ -585,6 +585,70 @@ ContainmentItem {
         return true;
     }
 
+    /// The card's folder view (plasma-desktop's folder package: its root's
+    /// folderViewLayer holds the FolderView, with `model` and `view`, the
+    /// GridView), or null.
+    function cardView(applet) {
+        const item = applet ? root.itemFor(applet) : null;
+        const layer = item && item.folderViewLayer ? item.folderViewLayer.item : null;
+        const view = layer ? layer.view : null;
+        return view && view.model && view.view ? view : null;
+    }
+    // FolderModel's UrlRole (Qt.UserRole + 6; plasma-desktop's foldermodel.h,
+    // the same in Plasma 6.6 and 6.8).
+    readonly property int folderUrlRole: 256 + 6
+
+    /// The row of the card's item at (x, y) on the Table, or -1.
+    function cardRowAt(view, x, y) {
+        const gv = view.view;
+        const q = gv.mapFromItem(root, x, y);
+        if (q.x < 0 || q.y < 0 || q.x >= gv.width || q.y >= gv.height) {
+            return -1;
+        }
+        return gv.indexAt(q.x + gv.contentX, q.y + gv.contentY);
+    }
+
+    /// A right-press on a file or folder in the Table card: context pies'
+    /// file pie (or folder pie) for it, or for the selection it is part of,
+    /// at the item's middle (rule 2.32 asks for a hollow ring around the
+    /// icon: PLACEHOLDER until context pies takes the icon's rectangle).
+    /// It opens as clicked: a held press cannot drive a pie in another
+    /// process. False when the press is not on an item, or context pies is
+    /// not running: the widget pie opens instead.
+    function openFilePie(container, x, y) {
+        const applet = container.applet ? container.applet.plasmoid : null;
+        if (!applet || applet.pluginName !== root.cardPlugin) {
+            return false;
+        }
+        const view = root.cardView(applet);
+        const row = view ? root.cardRowAt(view, x, y) : -1;
+        if (row < 0) {
+            return false;
+        }
+        const model = view.model;
+        if (!model.isSelected(row)) {
+            model.setSelected(row);
+        }
+        const urls = [];
+        for (let r = 0; r < model.rowCount(); ++r) {
+            if (model.isSelected(r)) {
+                urls.push(Host.TableCard.localUrl(String(model.data(model.index(r, 0), root.folderUrlRole))));
+            }
+        }
+        const cell = view.view.itemAtIndex(row);
+        const mid = cell ? cell.mapToItem(root, cell.width / 2, cell.height / 2) : Qt.point(x, y);
+        const at = root.mapToGlobal(mid.x, mid.y);
+        if (!Host.TableCard.showFileActions(urls, at)) {
+            return false;
+        }
+        root.filePieFallback = Qt.point(x, y);
+        root.filePieContainer = container;
+        console.info("tick-tock-table: file pie asked for", urls.length, "item(s) at", Math.round(at.x) + "," + Math.round(at.y) + ":", urls.map(u => root.fileName(u)).join(", "));
+        return true;
+    }
+    property point filePieFallback
+    property Item filePieContainer: null
+
     /// Test and debugging aid: where the card's container landed, once laid out.
     Timer {
         id: cardPlaced
@@ -596,6 +660,7 @@ ContainmentItem {
                 if (k.applet && k.applet.plasmoid && k.applet.plasmoid.id === Plasmoid.configuration.tableCard) {
                     const p = k.mapToItem(root, 0, 0);
                     console.info("tick-tock-table: Table card at " + Math.round(p.x) + "," + Math.round(p.y) + " " + Math.round(k.width) + "x" + Math.round(k.height));
+                    root.logCardItems();
                 }
             }
         }
@@ -682,10 +747,42 @@ ContainmentItem {
         return true;
     }
 
+    /// Test and debugging aid: each item the card shows, with its middle on
+    /// the Table, as "name@x,y".
+    function logCardItems() {
+        const view = root.cardView(root.tableCard());
+        if (!view) {
+            return;
+        }
+        const out = [];
+        for (let r = 0; r < view.model.rowCount(); ++r) {
+            const cell = view.view.itemAtIndex(r);
+            if (cell) {
+                const m = cell.mapToItem(root, cell.width / 2, cell.height / 2);
+                out.push(root.fileName(String(view.model.data(view.model.index(r, 0), root.folderUrlRole))) + "@" + Math.round(m.x) + "," + Math.round(m.y));
+            }
+        }
+        console.info("tick-tock-table: card items:", out.join("; "));
+    }
+    Timer {
+        id: cardItemsLog
+        interval: 1200
+        onTriggered: root.logCardItems()
+    }
+
     Connections {
         target: Host.TableCard
+        function onFilePieShown(opened, error) {
+            console.info("tick-tock-table: file pie", opened ? "opened" : "not opened", error);
+            // Context pies could not read the item: the widget pie instead.
+            if (!opened && root.filePieContainer) {
+                root.openWidgetPie(root.filePieContainer, root.filePieFallback.x, root.filePieFallback.y, false, root.widgetPieMode());
+            }
+            root.filePieContainer = null;
+        }
         function onLanded(url) {
             console.info("tick-tock-table: landed in the Table card:", url);
+            cardItemsLog.restart();
             if (root.renameWhenLanded) {
                 root.renameWhenLanded = false;
                 root.renameInCard(String(url));
@@ -931,6 +1028,11 @@ ContainmentItem {
                         // wallpaper.
                         onPressed: mouse => {
                             const p = mapToItem(root, mouse.x, mouse.y);
+                            // A file or folder in the Table card opens its
+                            // file pie (context pies), as in Dolphin.
+                            if (root.openFilePie(container, p.x, p.y)) {
+                                return;
+                            }
                             root.openWidgetPie(container, p.x, p.y, true, root.widgetPieMode());
                         }
                         onPositionChanged: mouse => root.pieStroke("move", mapToItem(root, mouse.x, mouse.y))
