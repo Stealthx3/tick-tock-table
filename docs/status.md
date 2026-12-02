@@ -12,6 +12,13 @@
 
 Still to check on the Linux machine (checklist below): Meta+Space with IBus and with Fcitx 5 selected as the virtual keyboard in System Settings, and with `grp:win_space_toggle` set, to see whether KWin's global shortcut or the input method wins.
 
+## Pin ▸ Add to Table: AddLauncher (exit check 5.5): in review
+
+- **Call** (proposed to tick-tock-context-pies for the app-icon pie's Pin ▸ Add to Table): on plasmashell's connection, `org.kde.plasmashell /org/ticktock/Table org.ticktock.Table AddLauncher(s app) → b`; `app` is a desktop file id, `.desktop` optional (`src/host/qml/tablelaunchers.h`).
+- It adds Plasma's own launcher widget (`org.kde.plasma.icon`, `[General] url` = the app's desktop file) to the Table on the screen in use (KWin's active output), where Plasma places a new widget (PLACEHOLDER: no document says where a pinned launcher lands).
+- False when no such app is installed (KService), when that Table already has a launcher for the app (no duplicates), or when no Table is there.
+- **Test:** `e2e.card` writes a test app's desktop file, then calls AddLauncher three times: the app (true), the app again as `<id>.desktop` (false, duplicate), and an app that is not installed (false). The Table then holds one launcher for the app, and shows it.
+
 ## The controls in the pie follow the animation speed (tick-tock-controls#24): in review
 
 - `TablePieWindow.qml`'s `ControlLayer` binds `motionScale: AnimationSpeed.motionScale` (`org.ticktock.controls.desktop`, host layer): `[Controls] ControlsSpeed`, else `[Animation] AllEffects` in ticktockrc, Standard being today's feel. The pie's own effects follow the engine's reading of the same setting (tick-tock-pie-engine `docs/animation-speed.md`). The ambiance's audio fades (400 ms out, 1500 ms in) keep their fixed durations and do not follow `[Animation] AllEffects`: they are sound, not motion, and Off would bring back the abrupt cut decision 39 forbids (integration call, 2026-12-01; the maintainer can overrule it).
@@ -350,6 +357,7 @@ Questions the design documents do not answer, and technical findings; each has a
 
 ## Interfaces (what other projects call)
 
+- **Adding an app's launcher** (exit check 5.5), on plasmashell's D-Bus connection: `org.kde.plasmashell /org/ticktock/Table org.ticktock.Table AddLauncher(s app) → b` (see the section above). Caller: tick-tock-context-pies' app-icon pie, Pin ▸ Add to Table.
 - **The widget overlay's summon**, on plasmashell's D-Bus connection: service `org.kde.plasmashell`, path `/org/ticktock/Table/Overlay`, interface `org.ticktock.Table.Overlay` (`src/host/qml/overlayrouter.h`). Agreed with the integration session, 2026-11-30.
   - `Summon(s output)`: a tap. Opens the overlay on `output` (a screen's connector name, such as `DP-1`), or on the screen in use (KWin's active output) when `output` is empty; when any overlay is up, closes them all instead.
   - `Press(s output)` then `Release()`: a press that may be held. Opens as `Summon` does; if `Release()` comes 400 ms or more later (placeholder), the overlay has spread to every screen at 400 ms.
@@ -366,6 +374,7 @@ Questions the design documents do not answer, and technical findings; each has a
 - **tick-tock-pie-engine (through the context pies thread, its task 3)**: the hollow ring around a small widget (rule 2.39, ed. 5.13: at most 2 × 2 cells, 200 px each way; the hub's text on a plate below the ring). The Table would then ask for it when the widget fits.
 - **tick-tock-pie-engine (routed by the integration session)**: an application-wide guard against Qt 6.11's crash on a context-menu event at (0, 0) with no active focus item, for every host. Done in tick-tock-pie-engine#15; the Table's own copy is removed on `m5-drop-guard`, which needs the shell's engine pin at c8e9211 or later.
 - **tick-tock-notifications**: the `DoNotDisturbChanged(bool)` signal on `org.ticktock.Notifications`: done in tick-tock-notifications#13; the Table follows it on `m5-dnd-signal` (no more 5 s poll).
+- **tick-tock-context-pies**: the app-icon pie's Pin ▸ Add to Table calls `org.ticktock.Table AddLauncher(s app)` (proposed, on `m5-add-launcher`). The file pie as a ring around a card icon needs a `ShowFileActions` variant with the icon's rectangle (asked).
 - **tick-tock-shell** (settings): the sound settings (shell settings list, "Sound": Ambiance volume, All sounds, the one switch) for the Table to read; on and at full level until they exist.
 - **tick-tock-pie-engine**: `PieController.setEnabled(path, enabled)`: done in tick-tock-pie-engine#22; the Table uses it on `m5-live-dim`.
 - **tick-tock-input**: the pie mode for an input in QML, `modeFor(input)`: tick-tock-input#15 (in review); the Table uses it on `m5-widget-pie-mode` (#31).

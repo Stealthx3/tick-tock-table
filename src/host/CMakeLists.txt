@@ -20,7 +20,7 @@ install(FILES ticktock_table_host.h DESTINATION "${KDE_INSTALL_INCLUDEDIR}/TickT
 # The Table card's drops on KIO.
 find_package(Qt6 ${QT_MIN_VERSION} REQUIRED COMPONENTS Qml Gui DBus)
 find_package(KF6Screen 6 QUIET)
-find_package(KF6 ${KF_MIN_VERSION} REQUIRED COMPONENTS KIO GuiAddons Package WindowSystem Config)
+find_package(KF6 ${KF_MIN_VERSION} REQUIRED COMPONENTS KIO GuiAddons Package WindowSystem Config Service)
 # The Table's package draws its pies in the active theme (org.ticktock.themes).
 ecm_add_qml_module(TickTockTableHostQml URI "org.ticktock.table.host" VERSION 0.1 GENERATE_PLUGIN_SOURCE
     DEPENDENCIES "QtQuick" "org.ticktock.themes")
@@ -28,13 +28,13 @@ target_include_directories(TickTockTableHostQml PRIVATE "${CMAKE_CURRENT_SOURCE_
 target_sources(TickTockTableHostQml PRIVATE qml/screenlayout.cpp qml/screenlayout.h qml/tablescreens.cpp qml/tablescreens.h
     qml/tablecard.cpp qml/tablecard.h qml/tablepackages.cpp qml/tablepackages.h
     qml/overlayrouter.cpp qml/overlayrouter.h qml/tableeffects.cpp qml/tableeffects.h
-    qml/tablesettings.cpp qml/tablesettings.h)
+    qml/tablesettings.cpp qml/tablesettings.h qml/tablelaunchers.cpp qml/tablelaunchers.h)
 # The Table's user settings: the [Table] group of ticktockrc (decision 18),
 # a KConfigXT class generated from table.kcfg. The .kcfg is installed so a
 # settings app can read its entries.
 kconfig_add_kcfg_files(TickTockTableHostQml settings/tableconfig.kcfgc)
 install(FILES settings/table.kcfg DESTINATION ${KDE_INSTALL_KCFGDIR})
-target_link_libraries(TickTockTableHostQml PRIVATE Qt6::Qml Qt6::Gui Plasma::Plasma KF6::KIOWidgets KF6::GuiAddons KF6::Package KF6::WindowSystem KF6::ConfigCore KF6::ConfigGui Qt6::DBus TickTock::TableCore)
+target_link_libraries(TickTockTableHostQml PRIVATE Qt6::Qml Qt6::Gui Plasma::Plasma KF6::KIOWidgets KF6::GuiAddons KF6::Package KF6::WindowSystem KF6::ConfigCore KF6::ConfigGui KF6::Service Qt6::DBus TickTock::TableCore)
 if(KF6Screen_FOUND)
     target_link_libraries(TickTockTableHostQml PRIVATE KF6::Screen)
     target_compile_definitions(TickTockTableHostQml PRIVATE TICKTOCK_WITH_KSCREEN)

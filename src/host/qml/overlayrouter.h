@@ -57,6 +57,9 @@ public:
     /// press was already seen through kglobalaccel.
     Q_INVOKABLE void activated(int appletId);
 
+    /// KWin's active output, by name: the screen in use.
+    QString screenInUse() const;
+
 public Q_SLOTS:
     Q_SCRIPTABLE void Summon(const QString &output);
     Q_SCRIPTABLE void Press(const QString &output);
@@ -75,7 +78,6 @@ private:
     /// told from a tap. Otherwise the press is a tap.
     void press(const QString &output, bool releaseWillCome);
     void release();
-    QString screenInUse() const;
     QObject *overlayOn(const QString &output) const;
 
     struct Entry {
