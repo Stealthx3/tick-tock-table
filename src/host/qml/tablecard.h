@@ -50,9 +50,21 @@ public:
     Q_INVOKABLE bool createFolder();
     Q_INVOKABLE bool createFile();
 
+    /// The card's own URL for an item (desktop:/<name>) as a local file URL
+    /// in the folder; other URLs unchanged.
+    Q_INVOKABLE QString localUrl(const QString &url) const;
+
+    /// Context pies' file pie (or folder pie) for `urls`, at `globalPos`
+    /// (tick-tock-context-pies, org.ticktock.ContextPies ShowFileActions).
+    /// False at once when its service is not on the session bus; otherwise
+    /// true, and filePieShown reports the answer.
+    Q_INVOKABLE bool showFileActions(const QStringList &urls, const QPointF &globalPos);
+
 Q_SIGNALS:
     /// A file or folder landed in the card's folder.
     void landed(const QUrl &url);
     /// The drop is over: done, cancelled or failed.
     void finished(bool ok, const QString &error);
+    /// The answer of showFileActions: whether context pies opened a pie.
+    void filePieShown(bool opened, const QString &error);
 };

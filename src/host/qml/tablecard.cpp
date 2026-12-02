@@ -13,6 +13,11 @@
 #include <KJobWindows>
 
 #include <QClipboard>
+#include <QDBusConnection>
+#include <QDBusConnectionInterface>
+#include <QDBusMessage>
+#include <QDBusPendingCallWatcher>
+#include <QDBusPendingReply>
 #include <QDebug>
 #include <QDir>
 #include <QFileInfo>
@@ -148,6 +153,41 @@ bool TableCard::createFile()
             Q_EMIT landed(url);
         }
         Q_EMIT finished(j->error() == 0, j->errorString());
+    });
+    return true;
+}
+
+QString TableCard::localUrl(const QString &url) const
+{
+    const QUrl u(url);
+    if (u.scheme() != QLatin1String("desktop")) {
+        return url;
+    }
+    QString path = u.path();
+    while (path.startsWith(QLatin1Char('/'))) {
+        path.remove(0, 1);
+    }
+    return QUrl::fromLocalFile(QDir(folder().toLocalFile()).filePath(path)).toString();
+}
+
+bool TableCard::showFileActions(const QStringList &urls, const QPointF &globalPos)
+{
+    const QString service = QStringLiteral("org.ticktock.ContextPies");
+    QDBusConnection bus = QDBusConnection::sessionBus();
+    if (urls.isEmpty() || !bus.interface() || !bus.interface()->isServiceRegistered(service)) {
+        return false;
+    }
+    QDBusMessage call = QDBusMessage::createMethodCall(service, QStringLiteral("/ContextPies"), service, QStringLiteral("ShowFileActions"));
+    call << urls << int(qRound(globalPos.x())) << int(qRound(globalPos.y()));
+    auto *watcher = new QDBusPendingCallWatcher(bus.asyncCall(call), this);
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *w) {
+        const QDBusPendingReply<bool> reply = *w;
+        w->deleteLater();
+        if (reply.isError()) {
+            Q_EMIT filePieShown(false, reply.error().message());
+        } else {
+            Q_EMIT filePieShown(reply.value(), QString());
+        }
     });
     return true;
 }
