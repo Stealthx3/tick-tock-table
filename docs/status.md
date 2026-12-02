@@ -12,11 +12,12 @@
 
 Still to check on the Linux machine (checklist below): Meta+Space with IBus and with Fcitx 5 selected as the virtual keyboard in System Settings, and with `grp:win_space_toggle` set, to see whether KWin's global shortcut or the input method wins.
 
-## Files in the Table card open the file pie (exit check 5.5): in review
+## Files in the Table card open the file pie (exit check 5.5): done, merged (#45); the ring: in review
 
 - A right-press on a file or folder in the Table card opens tick-tock-context-pies' file pie (or folder pie), as in Dolphin: `org.ticktock.ContextPies ShowFileActions(as urls, i x, i y)`, called from C++ (`TableCard.showFileActions`). It is for the item under the pointer, or for the whole selection when that item is selected. The card's `desktop:/` URLs go as local file URLs.
 - Blank space in the card keeps the card's widget pie, as does everything when context pies is not on the bus, or when it answers that it opened no pie.
-- **PLACEHOLDERS:** the pie opens at the icon's middle, not yet as the hollow ring around it (rule 2.32), as `ShowFileActions` takes no rectangle (asked of context pies: a variant with the icon's rectangle). It opens as clicked: a held right press cannot drive a pie in another process.
+- **The ring** (rule 2.32; branch `m5-card-file-ring`): the Table now calls `ShowFileActionsAround(as urls, i x, i y, i w, i h)` with the item's cell (tick-tock-context-pies#54): a hollow ring around an icon of at most 200 px each way. A context pies without that call answers UnknownMethod, and the Table then calls `ShowFileActions` at the cell's middle. Tested both ways: with the pinned context pies (`file_pie_how=at the middle`) and with #54 (`around`).
+- **PLACEHOLDER:** it opens as clicked: a held right press cannot drive a pie in another process.
 - The Table has no other file or folder icons: files live only in the card (rule 5.6).
 - **Test:** `e2e.card` starts context pies' host in the integration build (an optional argument), right-clicks `hello.txt` in the card, and reads context pies' test properties: the pie is open with hub "hello.txt · Plain text document", and no widget pie opened. Without the host the step reports a skip. The Table logs the card's items with their places (`card items:`).
 

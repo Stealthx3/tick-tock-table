@@ -11,6 +11,7 @@
 
 #include <QObject>
 #include <QPointF>
+#include <QRectF>
 #include <QStringList>
 #include <QUrl>
 #include <qqmlregistration.h>
@@ -54,11 +55,17 @@ public:
     /// in the folder; other URLs unchanged.
     Q_INVOKABLE QString localUrl(const QString &url) const;
 
-    /// Context pies' file pie (or folder pie) for `urls`, at `globalPos`
-    /// (tick-tock-context-pies, org.ticktock.ContextPies ShowFileActions).
-    /// False at once when its service is not on the session bus; otherwise
-    /// true, and filePieShown reports the answer.
-    Q_INVOKABLE bool showFileActions(const QStringList &urls, const QPointF &globalPos);
+    /// Context pies' file pie (or folder pie) for `urls`, around the icon at
+    /// `globalRect` (tick-tock-context-pies, org.ticktock.ContextPies
+    /// ShowFileActionsAround: a hollow ring around an icon of at most 200 px
+    /// each way, rule 2.32). A context pies without that call gets
+    /// ShowFileActions at the rect's middle. False at once when its service
+    /// is not on the session bus; otherwise true, and filePieShown reports
+    /// the answer.
+    Q_INVOKABLE bool showFileActions(const QStringList &urls, const QRectF &globalRect);
+
+private:
+    void showFileActionsAt(const QStringList &urls, const QPoint &globalPos);
 
 Q_SIGNALS:
     /// A file or folder landed in the card's folder.

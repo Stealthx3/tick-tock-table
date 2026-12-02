@@ -610,8 +610,8 @@ ContainmentItem {
 
     /// A right-press on a file or folder in the Table card: context pies'
     /// file pie (or folder pie) for it, or for the selection it is part of,
-    /// at the item's middle (rule 2.32 asks for a hollow ring around the
-    /// icon: PLACEHOLDER until context pies takes the icon's rectangle).
+    /// as a hollow ring around the item (rule 2.32; context pies'
+    /// ShowFileActionsAround, at the middle with an older context pies).
     /// It opens as clicked: a held press cannot drive a pie in another
     /// process. False when the press is not on an item, or context pies is
     /// not running: the widget pie opens instead.
@@ -636,14 +636,16 @@ ContainmentItem {
             }
         }
         const cell = view.view.itemAtIndex(row);
-        const mid = cell ? cell.mapToItem(root, cell.width / 2, cell.height / 2) : Qt.point(x, y);
-        const at = root.mapToGlobal(mid.x, mid.y);
-        if (!Host.TableCard.showFileActions(urls, at)) {
+        const local = cell ? cell.mapToItem(root, 0, 0) : Qt.point(x, y);
+        const tl = root.mapToGlobal(local.x, local.y);
+        const rect = Qt.rect(tl.x, tl.y, cell ? cell.width : 0, cell ? cell.height : 0);
+        const at = Qt.point(rect.x + rect.width / 2, rect.y + rect.height / 2);
+        if (!Host.TableCard.showFileActions(urls, rect)) {
             return false;
         }
         root.filePieFallback = Qt.point(x, y);
         root.filePieContainer = container;
-        console.info("tick-tock-table: file pie asked for", urls.length, "item(s) at", Math.round(at.x) + "," + Math.round(at.y) + ":", urls.map(u => root.fileName(u)).join(", "));
+        console.info("tick-tock-table: file pie asked for", urls.length, "item(s) around", Math.round(rect.x) + "," + Math.round(rect.y) + " " + Math.round(rect.width) + "x" + Math.round(rect.height) + ", middle " + Math.round(at.x) + "," + Math.round(at.y) + ":", urls.map(u => root.fileName(u)).join(", "));
         return true;
     }
     property point filePieFallback
