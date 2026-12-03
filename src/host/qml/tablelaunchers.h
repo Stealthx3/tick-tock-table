@@ -11,11 +11,18 @@
 // screen in use (KWin's active output). False when no such app is
 // installed, when that Table already has a launcher for it, or when no
 // Table could add it.
+//
+// A right-click on a Table launcher opens context pies' app-icon pie
+// (maintainer decision, 2026-12-03). Its More slice for the launcher's
+// widget pie calls ShowWidgetPie(s app) → b here: false when no Table
+// launcher of that app was right-clicked.
 
 #pragma once
 
 #include <QList>
 #include <QObject>
+#include <QPoint>
+#include <QPointF>
 #include <QPointer>
 #include <qqmlregistration.h>
 
@@ -33,8 +40,8 @@ public:
     static TableLaunchers *instance();
     static TableLaunchers *create(QQmlEngine *, QJSEngine *);
 
-    /// A Table (its root item, with `outputName` and
-    /// addLauncher(path, id) → bool).
+    /// A Table (its root item, with `outputName`,
+    /// addLauncher(path, id) → bool and showLauncherWidgetPie(id) → bool).
     Q_INVOKABLE void add(QObject *table);
     Q_INVOKABLE void remove(QObject *table);
 
@@ -42,10 +49,23 @@ public:
     /// "" when no such app is installed.
     Q_INVOKABLE QString desktopFile(const QString &app) const;
 
+    /// Context pies' app-icon pie for the launcher of `app` at `globalPos`
+    /// (ShowLauncherActions; ShowAppActions with a context pies without it).
+    /// False at once when context pies is not on the bus; otherwise true,
+    /// and appPieShown reports the answer.
+    Q_INVOKABLE bool showAppPie(const QString &app, const QPointF &globalPos);
+
 public Q_SLOTS:
     Q_SCRIPTABLE bool AddLauncher(const QString &app);
+    Q_SCRIPTABLE bool ShowWidgetPie(const QString &app);
+
+Q_SIGNALS:
+    /// The answer of showAppPie: whether context pies opened a pie, and by
+    /// which call (or the error).
+    void appPieShown(bool opened, const QString &how);
 
 private:
     explicit TableLaunchers(QObject *parent = nullptr);
+    void callAppPie(const QString &method, const QString &app, const QPoint &at);
     QList<QPointer<QObject>> m_tables;
 };
