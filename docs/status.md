@@ -1,5 +1,12 @@
 # Status
 
+## Settings keys for the overlay's summons and two speeds (check 6.4): in review
+
+All in `[Table]` of `ticktockrc`, declared in `table.kcfg`:
+
+- `OverlaySummonPieSlice`, `OverlaySummonKey`, `OverlaySummonGesture` (Bool, default true). Off: the Table pie's Widgets ▸ Manage widgets is dimmed; Meta+Space opens nothing (it stays registered); the router's `Summon` (tick-tock-input's pinch) opens nothing. A summon that is off still closes an open overlay.
+- `WidgetOverlaySpeed`, `WallpaperChangeSpeed` (values as `[Animation] AllEffects`; absent follows it). **Declared only:** the Table animates neither effect yet (no document gives their motion), so there is nothing to scale.
+
 ## Check first: who else wants Meta+Space (answered 2026-11-29, one item left for the Linux machine)
 
 **Result: on the workstation's real Plasma 6.6.7 session, nothing holds Meta+Space.** Checked read-only on the running desktop:

@@ -28,6 +28,11 @@ bool TableSettings::wallpaperPerDesktop() const
     return TableConfig::wallpaperPerDesktop();
 }
 
+bool TableSettings::overlaySummonPieSlice() const
+{
+    return TableConfig::overlaySummonPieSlice();
+}
+
 void TableSettings::setWallpaperPerDesktop(bool on)
 {
     if (on == TableConfig::wallpaperPerDesktop()) {
