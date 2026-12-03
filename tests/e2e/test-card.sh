@@ -210,6 +210,9 @@ if [ -n "$TT_CONTEXTPIES" ] && [ -x "$TT_CONTEXTPIES" ]; then
         "$TT_FAKE" move "${at%,*}" "${at#*,}" sleep 400 click right sleep 1500
     fi
     echo "file_pie=$(grep -c 'file pie opened' "$log") $(cprop PieOpen) $(cprop Hub) widget=$(( $(grep -c 'widget pie open at' "$log") - widget_before ))" >>"$r"
+    # How: as a ring around the icon (context pies' ShowFileActionsAround),
+    # or at its middle with a context pies from before it.
+    echo "file_pie_how=$(grep 'file pie opened' "$log" | tail -n 1 | sed 's/.*file pie opened *//')" >>"$r"
     dbus-send --session --dest=org.ticktock.ContextPies /ContextPies org.ticktock.ContextPies.Dismiss 2>/dev/null
     sleep 0.5
     kill $cp_pid 2>/dev/null

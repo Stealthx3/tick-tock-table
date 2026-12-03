@@ -170,26 +170,50 @@ QString TableCard::localUrl(const QString &url) const
     return QUrl::fromLocalFile(QDir(folder().toLocalFile()).filePath(path)).toString();
 }
 
-bool TableCard::showFileActions(const QStringList &urls, const QPointF &globalPos)
+namespace
 {
-    const QString service = QStringLiteral("org.ticktock.ContextPies");
+const QString ContextPies = QStringLiteral("org.ticktock.ContextPies");
+}
+
+bool TableCard::showFileActions(const QStringList &urls, const QRectF &globalRect)
+{
     QDBusConnection bus = QDBusConnection::sessionBus();
-    if (urls.isEmpty() || !bus.interface() || !bus.interface()->isServiceRegistered(service)) {
+    if (urls.isEmpty() || !bus.interface() || !bus.interface()->isServiceRegistered(ContextPies)) {
         return false;
     }
-    QDBusMessage call = QDBusMessage::createMethodCall(service, QStringLiteral("/ContextPies"), service, QStringLiteral("ShowFileActions"));
-    call << urls << int(qRound(globalPos.x())) << int(qRound(globalPos.y()));
+    const QRect r = globalRect.toRect();
+    QDBusMessage call = QDBusMessage::createMethodCall(ContextPies, QStringLiteral("/ContextPies"), ContextPies, QStringLiteral("ShowFileActionsAround"));
+    call << urls << r.x() << r.y() << r.width() << r.height();
     auto *watcher = new QDBusPendingCallWatcher(bus.asyncCall(call), this);
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, urls, r](QDBusPendingCallWatcher *w) {
+        const QDBusPendingReply<bool> reply = *w;
+        w->deleteLater();
+        if (reply.isError() && reply.error().type() == QDBusError::UnknownMethod) {
+            // A context pies from before the ring: the pie at the middle.
+            showFileActionsAt(urls, r.center());
+        } else if (reply.isError()) {
+            Q_EMIT filePieShown(false, reply.error().message());
+        } else {
+            Q_EMIT filePieShown(reply.value(), QStringLiteral("around"));
+        }
+    });
+    return true;
+}
+
+void TableCard::showFileActionsAt(const QStringList &urls, const QPoint &globalPos)
+{
+    QDBusMessage call = QDBusMessage::createMethodCall(ContextPies, QStringLiteral("/ContextPies"), ContextPies, QStringLiteral("ShowFileActions"));
+    call << urls << globalPos.x() << globalPos.y();
+    auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(call), this);
     connect(watcher, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *w) {
         const QDBusPendingReply<bool> reply = *w;
         w->deleteLater();
         if (reply.isError()) {
             Q_EMIT filePieShown(false, reply.error().message());
         } else {
-            Q_EMIT filePieShown(reply.value(), QString());
+            Q_EMIT filePieShown(reply.value(), QStringLiteral("at the middle"));
         }
     });
-    return true;
 }
 
 #include "moc_tablecard.cpp"
