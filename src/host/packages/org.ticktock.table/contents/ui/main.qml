@@ -55,6 +55,8 @@ ContainmentItem {
 
     // The screen by its number, for the hub (rule 5.5, artbook ed. 5.12).
     readonly property string screenName: "Screen " + (Plasmoid.screen + 1)
+    /// This Table's output by connector name (such as DP-1), as KWin names it.
+    readonly property string outputName: root.Screen.name
 
     TaskManager.VirtualDesktopInfo {
         id: virtualDesktops
@@ -902,6 +904,28 @@ ContainmentItem {
         }
     }
 
+    // ---- app launchers (exit check 5.5) ---------------------------------------
+
+    // Plasma's own launcher widget, set from an app's desktop file.
+    readonly property string launcherPlugin: "org.kde.plasma.icon"
+    Component.onDestruction: Host.TableLaunchers.remove(root)
+
+    /// AddLauncher (org.ticktock.Table, through Host.TableLaunchers): adds a
+    /// launcher for the app whose desktop file is `path`, unless this Table
+    /// has one for it. Where Plasma places a new widget (PLACEHOLDER: no
+    /// document says where a pinned launcher lands).
+    function addLauncher(path, id) {
+        const url = "file://" + path;
+        const out = String(Plasmoid.corona.evaluateScript("var t = desktopById(" + Plasmoid.id + "); if (t) { "
+            + "var ws = t.widgets('" + root.launcherPlugin + "'); var dup = false; "
+            + "for (var i = 0; i < ws.length; ++i) { ws[i].currentConfigGroup = ['General']; "
+            + "if (ws[i].readConfig('url') == " + JSON.stringify(url) + ") { dup = true; } } "
+            + "if (dup) { print('duplicate'); } else { var w = t.addWidget('" + root.launcherPlugin + "'); "
+            + "w.currentConfigGroup = ['General']; w.writeConfig('url', " + JSON.stringify(url) + "); w.reloadConfig(); print('added ' + w.id); } }")).trim();
+        console.info("tick-tock-table: AddLauncher", id, "on", root.screenName + ":", out || "no Table");
+        return out.indexOf("added") === 0;
+    }
+
     /// Test and debugging aid: every widget container the Table shows, as
     /// "plugin@x,y wxh", once laid out after start and after any change.
     function logShownWidgets() {
@@ -1169,6 +1193,7 @@ ContainmentItem {
     Component.onCompleted: {
         root.defaultToDial();
         root.carryOverWallpaperScope();
+        Host.TableLaunchers.add(root);
         console.info("tick-tock-table: the Table is ready on", root.screenName);
     }
 }

@@ -68,6 +68,10 @@ echo hello >"$home/files/hello.txt"
 echo second >"$home/files/second.txt"
 echo third >"$home/files/third.txt"
 echo fourth >"$home/files/fourth.txt"
+# An app for AddLauncher, found by KService (its cache is built at the first
+# start, in this home).
+mkdir -p "$home/data/applications"
+printf '[Desktop Entry]\nType=Application\nName=TT Test App\nExec=true\nIcon=utilities-terminal\n' >"$home/data/applications/tt-test-app.desktop"
 
 cat >"$home/session.sh" <<'SESSION'
 #!/bin/sh
@@ -269,6 +273,16 @@ sleep 1.5
 drop fourth.txt 150
 echo "cards_after_new_drop=$(script 'print(desktops()[0].widgets("org.kde.plasma.folder").length)') $(ls "$h/Desktop" | grep -c '^New Folder') $(ls "$h/Desktop" | grep -c '^fourth.txt$')" >>"$r"
 
+# Pin ▸ Add to Table (exit check 5.5): context pies' app-icon pie calls
+# org.ticktock.Table AddLauncher(app) on plasmashell's connection. The first
+# call adds Plasma's launcher widget for the app; the same app again, and an
+# app that is not installed, add nothing.
+addl() { dbus-send --session --print-reply=literal --dest=org.kde.plasmashell /org/ticktock/Table org.ticktock.Table.AddLauncher "string:$1" 2>&1 | tr -s ' \n' ' ' | sed 's/^ *//; s/ *$//'; }
+echo "launcher_add=$(addl tt-test-app) $(addl tt-test-app.desktop) $(addl no-such-app)" >>"$r"
+sleep 2
+echo "launchers=$(script 'var ws = desktops()[0].widgets("org.kde.plasma.icon"); var u = ""; for (var i = 0; i < ws.length; ++i) { ws[i].currentConfigGroup = ["General"]; u += " " + ws[i].readConfig("url"); } print(ws.length + u)')" >>"$r"
+echo "launcher_shown=$(grep 'widgets shown' "$log" | tail -n 1 | grep -c 'org.kde.plasma.icon@')" >>"$r"
+
 kill $pid 2>/dev/null
 wait $pid 2>/dev/null
 exit 0
@@ -311,6 +325,9 @@ check '^shown_after_restart=none$' "after a restart the Table shows a widget it 
 check '^corner_pie=1 0$' "a right-click at 48,48 after a restart did not open the Table pie (a hidden widget there?)"
 check '^overlay_readded= ?1 1$' "the overlay's applet, removed, did not come back"
 check '^shown_after_readd=none$' "the overlay's applet came back as a visible card"
+check '^launcher_add=boolean true boolean false boolean false$' "AddLauncher did not add the app's launcher once, or added a duplicate or an app that is not installed"
+check '^launchers= ?1 file://.*/tt-test-app\.desktop' "the Table does not hold exactly one launcher for the app"
+check '^launcher_shown=1$' "the launcher is not shown on the Table"
 check '^cards_after_new_drop= ?0 1 1$' "New or a drop added the removed Table card back, or New made no folder in ~/Desktop"
 if [ "$ok" = 1 ]; then
     echo "ok: the first dropped file added the Table card and landed in ~/Desktop; the second landed in the same card"
