@@ -11,9 +11,12 @@
 #
 # Usage: test-card.sh <qml import path> <staged share dir> <shell package dir>
 #                     <table shell files dir> <table-drag-source>
-#                     <ticktock-fake-input> <input matrix>
+#                     <ticktock-fake-input> <input matrix> [<tick-tock-context-pies>]
+# The last, optional: context pies' host, in the integration build; with it,
+# a right-click on a file in the card opens its file pie.
 set -u
 QMLPATH="$1"; STAGE="$2"; SHELLPKG="$3"; SHELLFILES="$4"; WIDGET="$5"; FAKE="$6"; MATRIX="$7" # WIDGET: here the drag source
+CONTEXTPIES="${8:-}"
 SHELL_ID=org.ticktock.desktop
 
 if [ -n "${TICKTOCK_TEST_KEEP:-}" ]; then
@@ -193,6 +196,34 @@ echo "cards=$(script 'print(desktops()[0].widgets("org.kde.plasma.folder").lengt
 echo "card_url=$(script 'var w = desktops()[0].widgets("org.kde.plasma.folder")[0]; w.currentConfigGroup = ["General"]; print(w.readConfig("url"))')" >>"$r"
 echo "card_id=$(script 'var d = desktops()[0]; var w = d.widgets("org.kde.plasma.folder")[0]; d.currentConfigGroup = ["General"]; print(d.readConfig("tableCard") == w.id)')" >>"$r"
 
+# A right-click on a file in the card opens context pies' file pie for it
+# (exit check 5.5), not the card's widget pie; on blank space in the card the
+# widget pie stays (the removal below). Needs context pies' host.
+if [ -n "$TT_CONTEXTPIES" ] && [ -x "$TT_CONTEXTPIES" ]; then
+    QML_IMPORT_PATH="$TT_QMLPATH" "$TT_CONTEXTPIES" >"$h/contextpies.log" 2>&1 &
+    cp_pid=$!
+    for i in $(seq 1 50); do
+        dbus-send --session --print-reply --dest=org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus.NameHasOwner string:org.ticktock.ContextPies 2>/dev/null | grep -q true && break
+        sleep 0.2
+    done
+    cprop() { dbus-send --session --print-reply=literal --dest=org.ticktock.ContextPies /ContextPies org.freedesktop.DBus.Properties.Get string:org.ticktock.ContextPies "string:$1" 2>&1 | tr -s ' \n' ' ' | sed 's/^ *variant *//; s/^[a-z]* //; s/ *$//'; }
+    items=$(grep 'card items:' "$log" | tail -n 1 | sed 's/.*card items: //')
+    at=$(echo "$items" | tr ';' '\n' | sed -n 's/^ *hello.txt@//p' | head -n 1)
+    widget_before=$(grep -c 'widget pie open at' "$log")
+    if [ -n "$at" ]; then
+        "$TT_FAKE" move "${at%,*}" "${at#*,}" sleep 400 click right sleep 1500
+    fi
+    echo "file_pie=$(grep -c 'file pie opened' "$log") $(cprop PieOpen) $(cprop Hub) widget=$(( $(grep -c 'widget pie open at' "$log") - widget_before ))" >>"$r"
+    # How: as a ring around the icon (context pies' ShowFileActionsAround),
+    # or at its middle with a context pies from before it.
+    echo "file_pie_how=$(grep 'file pie opened' "$log" | tail -n 1 | sed 's/.*file pie opened *//')" >>"$r"
+    dbus-send --session --dest=org.ticktock.ContextPies /ContextPies org.ticktock.ContextPies.Dismiss 2>/dev/null
+    sleep 0.5
+    kill $cp_pid 2>/dev/null
+else
+    echo "file_pie=skipped (no context pies host)" >>"$r"
+fi
+
 # A removed card stays removed (Dell test, 2026-12-01): Remove on its widget
 # pie, pulled past the rim (rule 2.14), as in e2e.table; then plasmashell
 # starts again, and New and a drop land their files in ~/Desktop without
@@ -258,7 +289,7 @@ exit 0
 SESSION
 chmod +x "$home/session.sh"
 
-TT_HOME="$home" TT_QMLPATH="$QMLPATH" TT_MATRIX="$MATRIX" TT_FAKE="$FAKE" TT_WIDGET="$WIDGET" \
+TT_HOME="$home" TT_QMLPATH="$QMLPATH" TT_MATRIX="$MATRIX" TT_FAKE="$FAKE" TT_WIDGET="$WIDGET" TT_CONTEXTPIES="$CONTEXTPIES" \
 XDG_CONFIG_HOME="$home/config" XDG_DATA_HOME="$home/data" XDG_CACHE_HOME="$home/cache" XDG_STATE_HOME="$home/state" \
 XDG_RUNTIME_DIR="$home/runtime" XDG_DATA_DIRS="$home/share:$STAGE:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}" \
 KWIN_WAYLAND_NO_PERMISSION_CHECKS=1 LIBGL_ALWAYS_SOFTWARE=1 \
@@ -287,6 +318,7 @@ check '^pasted=ab cd.txt hello.txt second.txt third.txt $' "Paste did not land t
 check '^cards= ?1$' "there is not exactly one Table card"
 check '^card_url= ?desktop:/' "the card does not show the desktop folder"
 check '^card_id= ?true' "the Table does not know its card"
+check '^file_pie=(skipped|1 true .*hello\.txt.* widget=0)' "a right-click on a file in the Table card did not open its file pie (context pies)"
 check '^card_removed=1 +0$' "Remove on the card's widget pie did not remove the card"
 check '^cards_after_restart= ?0$' "the removed Table card came back when plasmashell started again"
 check '^shown_after_restart=none$' "after a restart the Table shows a widget it should not (the overlay's applet as a card?)"
