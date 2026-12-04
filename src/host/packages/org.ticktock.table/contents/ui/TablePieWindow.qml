@@ -18,7 +18,10 @@ import org.ticktock.themes
 Window {
     id: win
     color: "transparent"
-    flags: Qt.FramelessWindowHint
+    // While the closed pie's look plays out (pie engine docs/looks.md,
+    // "Closing") the surface only draws: clicks and keys go past it, to the
+    // Table or to what the chosen action opened.
+    flags: view.closing ? Qt.FramelessWindowHint | Qt.WindowTransparentForInput : Qt.FramelessWindowHint
     visible: false
 
     LayerShell.Window.scope: "tick-tock-table-pie"
@@ -28,7 +31,7 @@ Window {
     // While a held stroke from the Table goes on, the pie takes no keyboard:
     // taking it would deactivate the Table's window, and Qt then cancels the
     // press's grab there, so the release would reach no one (open point 1).
-    LayerShell.Window.keyboardInteractivity: strokeHeld ? LayerShell.Window.KeyboardInteractivityNone : LayerShell.Window.KeyboardInteractivityExclusive
+    LayerShell.Window.keyboardInteractivity: strokeHeld || view.closing ? LayerShell.Window.KeyboardInteractivityNone : LayerShell.Window.KeyboardInteractivityExclusive
 
     /// The pie was opened by a held press on the Table, whose surface keeps
     /// the stroke; false once the stroke ends.
@@ -80,7 +83,7 @@ Window {
         interval: 100
         repeat: true
         onTriggered: {
-            if (win.active || !win.visible || win.strokeHeld || ++tries > 10) {
+            if (win.active || !win.visible || view.closing || win.strokeHeld || ++tries > 10) {
                 stop();
                 return;
             }
@@ -91,7 +94,7 @@ Window {
         console.info("tick-tock-table: pie window", active ? "active" : "inactive");
         // Lost while the pie is open and not held: ask again, within the
         // same ten tries.
-        if (!active && visible && !strokeHeld && pie.open && activateRetry.tries <= 10) {
+        if (!active && visible && !view.closing && !strokeHeld && pie.open && activateRetry.tries <= 10) {
             activateRetry.start();
         }
     }
@@ -99,10 +102,7 @@ Window {
     PieController {
         id: pie
         screen: Qt.rect(0, 0, win.width, win.height)
-        onClosed: {
-            win.strokeHeld = false;
-            win.visible = false;
-        }
+        onClosed: win.strokeHeld = false
         onChanged: {
             if (win.strokeHeld && !held) {
                 // Released on the pie: it stays open as clicked and now
@@ -122,7 +122,14 @@ Window {
         pie: pie
     }
     PieView {
+        id: view
         anchors.fill: parent
+        // After the close motion and the selection's flash; not sent when the
+        // pie is summoned again first.
+        onCloseFinished: {
+            win.visible = false;
+            console.info("tick-tock-table: pie window hidden");
+        }
         controller: pie
         look: ActiveTheme.look
     }

@@ -121,7 +121,9 @@ ring() {
 a="file://$h/a.png"; b="file://$h/b.png"
 # Wallpaper scope "per virtual desktop" on: ticktockrc's [Table] group
 # (decision 18), written as a settings app would, with change notification.
-kwriteconfig6 --file ticktockrc --group Table --key WallpaperPerDesktop --notify true
+kwriteconfig6 --file ticktockrc --group Table --key WallpaperPerDesktop true
+# Sent by hand: kwriteconfig6 --notify can lose its signal.
+gdbus emit --session --object-path /ticktockrc --signal org.kde.kconfig.notify.ConfigChanged "{'Table': [b'WallpaperPerDesktop']}"
 sleep 1
 set_image "$a"
 echo "desktops_start=$(kwin_count)" >>"$r"
