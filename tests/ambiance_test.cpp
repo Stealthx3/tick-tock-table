@@ -3,6 +3,7 @@
 //
 // The Table's ambiance volume (artbook rule 1.18).
 
+#include <animationspeed.h>
 #include <ambiance.h>
 
 #include <cmath>
@@ -26,8 +27,17 @@ static bool near(double a, double b)
     return std::fabs(a - b) < 1e-9;
 }
 
+static bool speedsFollow()
+{
+    using ticktock::table::speedFactor;
+    return speedFactor("", "") == 1.0 && speedFactor("", "off") == 0.0 && speedFactor("slow", "off") == 1.5 && speedFactor("nonsense", "faster") == 0.5;
+}
+
 int main()
 {
+    if (!speedsFollow()) {
+        return 1;
+    }
     AmbianceState on;
     on.hasSound = true;
     on.themeVolume = 0.25;

@@ -34,7 +34,10 @@ ContainmentItem {
 
     /// The Table that holds this overlay; set by the Table.
     property Item table: null
-    readonly property bool shown: overlayWindow.visible
+    readonly property bool shown: overlayWindow.visible && !root.closing
+    property bool closing: false
+    /// How far the overlay has risen, 0 to 1 (rule 5.7).
+    property real rise: 0
     /// The screen of its Table, by name: where a summon on that screen opens it.
     readonly property string screenName: root.table ? root.table.Screen.name : ""
 
@@ -47,10 +50,41 @@ ContainmentItem {
     }
     Component.onDestruction: Host.OverlayRouter.remove(root)
 
+    // The motion studies' guesses, doubled for the default speed: the dim and
+    // the widgets come in 140 ms, and sink and fade faster, in 120 ms. Scaled
+    // by [Table] WidgetOverlaySpeed, else [Animation] AllEffects.
+    readonly property int riseMs: 280
+    readonly property int fallMs: 240
+
+    NumberAnimation {
+        id: motion
+        target: root
+        property: "rise"
+        easing.type: Easing.OutCubic // PLACEHOLDER: no document gives the curve
+        onFinished: {
+            if (root.closing) {
+                root.hide();
+            }
+        }
+    }
+    function moveTo(to, ms) {
+        motion.stop();
+        motion.duration = Math.round(ms * Host.TableSettings.speedFactor("WidgetOverlaySpeed"));
+        console.info("tick-tock-table: widget overlay", to > 0 ? "rises in" : "falls in", motion.duration, "ms");
+        motion.to = to;
+        motion.start();
+    }
+
     function open() {
-        if (overlayWindow.visible || !root.table) {
+        if (root.shown || !root.table) {
             return;
         }
+        if (root.closing) { // summoned again on its way down
+            root.closing = false;
+            root.moveTo(1, root.riseMs);
+            return;
+        }
+        root.rise = 0;
         overlayWindow.width = root.table.width;
         overlayWindow.height = root.table.height;
         // On its Table's screen (rule 5.9).
@@ -67,13 +101,20 @@ ContainmentItem {
         console.info("tick-tock-table: overlay blur behind requested, KWin blur", Host.TableEffects.blurAvailable() ? "available" : "not available");
         overlayWindow.requestActivate();
         liftArea.forceActiveFocus();
+        root.moveTo(1, root.riseMs);
         console.info("tick-tock-table: widget overlay shown, lifting " + root.table.widgetCount() + " widget(s)");
     }
 
     function close() {
-        if (!overlayWindow.visible) {
+        if (!root.shown) {
             return;
         }
+        root.closing = true;
+        root.moveTo(0, root.fallMs);
+    }
+
+    function hide() {
+        root.closing = false;
         overlayWindow.visible = false;
         if (root.table) {
             root.table.putBack();
@@ -82,7 +123,7 @@ ContainmentItem {
     }
 
     function toggle() {
-        if (overlayWindow.visible) {
+        if (root.shown) {
             root.close();
         } else {
             root.open();
@@ -124,12 +165,17 @@ ContainmentItem {
         Rectangle {
             anchors.fill: parent
             color: Qt.rgba(6 / 255, 8 / 255, 12 / 255, 0.62)
+            opacity: root.rise
         }
 
         Item {
             id: liftArea
             anchors.fill: parent
             focus: true
+            enabled: !root.closing
+            opacity: root.rise
+            // PLACEHOLDER distance: the widgets rise to the front.
+            transform: Translate { y: (1 - root.rise) * 24 }
             Keys.onEscapePressed: root.close()
         }
 

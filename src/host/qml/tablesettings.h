@@ -30,6 +30,10 @@ public:
 
     bool overlaySummonPieSlice() const;
 
+    /// The factor for the effect with this [Table] speed key
+    /// (WidgetOverlaySpeed, WallpaperChangeSpeed), read afresh.
+    Q_INVOKABLE double speedFactor(const QString &key) const;
+
 Q_SIGNALS:
     void changed();
 

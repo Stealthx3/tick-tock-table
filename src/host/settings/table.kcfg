@@ -36,7 +36,7 @@
     </entry>
     <!-- Per-effect animation speeds (themes' settings-conventions.md): off,
          faster, fast, standard, slow or slower; absent follows [Animation]
-         AllEffects. PLACEHOLDER: neither effect is animated yet. -->
+         AllEffects. -->
     <entry name="WidgetOverlaySpeed" type="String">
       <label>Animation speed of the widget overlay</label>
     </entry>
