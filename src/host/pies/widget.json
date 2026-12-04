@@ -1,0 +1,18 @@
+{
+  "format": "org.ticktock.pie-descriptor",
+  "version": 1,
+  "id": "widget",
+  "name": "Widget",
+  "maxSlices": 8,
+  "items": [
+    {"id": "configure", "label": "Configure…", "icon": "configure"},
+    {"id": "resize", "label": "Resize", "icon": "transform-scale"},
+    {"id": "lock", "label": "Lock in place", "icon": "object-locked"},
+    {"id": "other-screen", "label": "Other screen", "icon": "video-display"},
+    {"id": "remove", "label": "Remove", "icon": "edit-delete"},
+    {"id": "add-widget", "label": "Add widget", "icon": "list-add"},
+    {"id": "widget-actions", "label": "Widget actions", "icon": "view-more-symbolic"},
+    {"id": "overlay-only", "label": "Overlay only", "icon": "view-grid"}
+  ],
+  "layout": ["item:configure", "item:resize", "item:lock", "item:other-screen", "item:remove", "item:add-widget", "item:widget-actions", "item:overlay-only"]
+}

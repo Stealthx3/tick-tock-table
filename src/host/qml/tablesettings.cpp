@@ -48,6 +48,13 @@ double TableSettings::speedFactor(const QString &key) const
                                         config->group(QStringLiteral("Animation")).readEntry("AllEffects", QString()).toStdString());
 }
 
+QStringList TableSettings::pieLayout(const QString &pie) const
+{
+    const KSharedConfig::Ptr config = KSharedConfig::openConfig(QStringLiteral("ticktockrc"));
+    config->reparseConfiguration();
+    return config->group(QStringLiteral("Layouts")).readEntry(pie, QStringList());
+}
+
 void TableSettings::setWallpaperPerDesktop(bool on)
 {
     if (on == TableConfig::wallpaperPerDesktop()) {

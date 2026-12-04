@@ -289,6 +289,12 @@ echo "zoom_table=$(grep 'Table pie zoom' "$log" | tail -n 1 | sed 's/.*pie zoom 
 echo "zoom_widget=$(grep 'widget pie zoom' "$log" | tail -n 1 | sed 's/.*pie zoom //')" >>"$r"
 rm -f "$XDG_CONFIG_HOME/ticktockrc"
 
+# A layout stored by System Settings ([Layouts]) applies to the next pie.
+printf '[Layouts]\ntable=item:settings,item:wallpaper,empty,item:paste\n' >"$XDG_CONFIG_HOME/ticktockrc"
+"$TT_FAKE" move 320 600 sleep 400 click right sleep 700 key 1 sleep 500
+echo "layout_pie=$(grep 'Table pie open at' "$log" | tail -n 1 | sed 's/.*open at [0-9,]*://; s/@[0-9]*//g')" >>"$r"
+rm -f "$XDG_CONFIG_HOME/ticktockrc"
+
 # Remove is pulled past the rim (rule 2.14): a click on it only aims it and
 # the widget stays; pressed on the slice and pulled straight out past the
 # rim to the notch (pie radius 150 px plus 72 px), let go there, it runs.
@@ -396,6 +402,7 @@ check '^remove_chosen=1$' "Remove did not run exactly once"
 check '^added= ?1$' "the second test widget was not added"
 check '^remove_menu=widget$' "Widgets ▸ Remove did not list the Table's one widget"
 check '^table_remove= ?0 1$' "Widgets ▸ Remove did not remove the widget pulled past the rim"
+check '^layout_pie=settings,wallpaper,gap-1,paste( hub|$)' "a stored [Layouts] table did not arrange the Table pie"
 check '^zoom_table=(1.5 key table|1 key -)$' "the Table pie did not open at the zoom stored under its key, table"
 check '^zoom_widget=(0.8 key widget|1 key -)$' "the widget pie did not open at the zoom stored under its key, widget"
 check '^ambiance=playing (1|0?\.[0-9]+) warm-room-tone.wav$' "the Table did not start the theme's ambiance (Ember's room tone, at its own volume)"

@@ -1,5 +1,12 @@
 # Status
 
+## The Table and widget pies are editable: in review
+
+- **Decision (maintainer, 2026-12-04):** every static pie is edited in System Settings (tick-tock-themes `docs/pie-layouts.md`).
+- The Table installs `share/tick-tock/pies/table.json` and `widget.json`, and applies `ticktockrc [Layouts] table` / `widget` at each summon; no key, no slice left, or a missing fixed slice gives the default.
+- **Proposed fixed slices:** Table: Settings. Widget: none. **PLACEHOLDER:** a gap is a dimmed "(empty)" slice (the engine has no true gap).
+- No submenu is editable yet; `table.screens`, `table.wallpaper`, `table.new` and `table.widgets` have fixed contents and could be added.
+
 ## The overlay's rise and fall, and the wallpaper cross-fade's speed: in review
 
 - **Overlay** (rule 5.7): the dim and the widgets come in 280 ms and leave in 240 ms (the motion studies' 140 and 120 ms guesses, doubled). **PLACEHOLDERS:** the easing and the 24 px the widgets travel.

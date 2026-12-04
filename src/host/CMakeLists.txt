@@ -45,6 +45,10 @@ endif()
 set(TICKTOCK_TABLE_WITH_KSCREEN ${KF6Screen_FOUND} CACHE INTERNAL "")
 ecm_finalize_qml_module(TickTockTableHostQml DESTINATION ${KDE_INSTALL_QMLDIR})
 
+# The static pies' descriptors, which System Settings edits them from
+# (tick-tock-themes docs/pie-layouts.md).
+install(FILES pies/table.json pies/widget.json DESTINATION ${KDE_INSTALL_DATADIR}/tick-tock/pies)
+
 # The Table and the widget overlay: two Plasma containment packages, pure QML.
 # They import org.ticktock.table (this project's renderer), org.ticktock.pieengine
 # and org.ticktock.input at run time.
@@ -72,6 +76,8 @@ list(APPEND _stage_commands
     COMMAND ${CMAKE_COMMAND} -E rm -rf "${TICKTOCK_TABLE_STAGE_DIR}/plasma/wallpapers/org.ticktock.table.dial"
     COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/packages/org.ticktock.table.dial"
         "${TICKTOCK_TABLE_STAGE_DIR}/plasma/wallpapers/org.ticktock.table.dial")
+list(APPEND _stage_commands
+    COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/pies" "${TICKTOCK_TABLE_STAGE_DIR}/tick-tock/pies")
 add_custom_target(ticktock_table_stage_packages ALL ${_stage_commands}
     COMMENT "Staging the Table packages in ${TICKTOCK_TABLE_STAGE_DIR}")
 

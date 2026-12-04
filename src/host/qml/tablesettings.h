@@ -9,6 +9,7 @@
 #pragma once
 
 #include <QObject>
+#include <QStringList>
 #include <qqmlregistration.h>
 
 #include <KConfigWatcher>
@@ -33,6 +34,11 @@ public:
     /// The factor for the effect with this [Table] speed key
     /// (WidgetOverlaySpeed, WallpaperChangeSpeed), read afresh.
     Q_INVOKABLE double speedFactor(const QString &key) const;
+
+    /// ticktockrc [Layouts] <pie>: the slices as System Settings arranged them,
+    /// empty for the default. Read afresh each time, so a change applies to
+    /// the next pie.
+    Q_INVOKABLE QStringList pieLayout(const QString &pie) const;
 
 Q_SIGNALS:
     void changed();
