@@ -653,6 +653,67 @@ ContainmentItem {
     property point filePieFallback
     property Item filePieContainer: null
 
+    /// The desktop file id of the app a launcher widget starts, or "" when it
+    /// starts something else.
+    function launcherApp(container) {
+        const applet = container && container.applet ? container.applet.plasmoid : null;
+        if (!applet || applet.pluginName !== root.launcherPlugin) {
+            return "";
+        }
+        const name = root.fileName(String(applet.configuration.url || ""));
+        if (!name.endsWith(".desktop")) {
+            return "";
+        }
+        const id = name.slice(0, -8);
+        return Host.TableLaunchers.desktopFile(id) !== "" ? id : "";
+    }
+
+    /// A right-press on an app's launcher (maintainer decision, 2026-12-03):
+    /// context pies' app-icon pie, whose More has the launcher's widget pie
+    /// (ShowWidgetPie). It opens as clicked, like the file pie. False when
+    /// this is no app launcher, or context pies is not running: the widget
+    /// pie opens instead.
+    function openAppPie(container, x, y) {
+        const app = root.launcherApp(container);
+        if (app === "") {
+            return false;
+        }
+        const at = root.mapToGlobal(x, y);
+        if (!Host.TableLaunchers.showAppPie(app, at)) {
+            return false;
+        }
+        root.appPieContainer = container;
+        root.appPieAt = Qt.point(x, y);
+        console.info("tick-tock-table: app pie asked for", app, "at", Math.round(x) + "," + Math.round(y));
+        return true;
+    }
+    property Item appPieContainer: null
+    property point appPieAt
+
+    /// ShowWidgetPie: the widget pie of the launcher of `app` last
+    /// right-clicked here.
+    function showLauncherWidgetPie(app) {
+        if (!root.appPieContainer || root.launcherApp(root.appPieContainer) !== app) {
+            return false;
+        }
+        root.openWidgetPie(root.appPieContainer, root.appPieAt.x, root.appPieAt.y, false, root.widgetPieMode());
+        return true;
+    }
+
+    Connections {
+        target: Host.TableLaunchers
+        function onAppPieShown(opened, how) {
+            // Every Table hears this; only the one that asked has a container.
+            if (!root.appPieContainer) {
+                return;
+            }
+            console.info("tick-tock-table: app pie", opened ? "opened by" : "not opened:", how);
+            if (!opened) {
+                root.openWidgetPie(root.appPieContainer, root.appPieAt.x, root.appPieAt.y, false, root.widgetPieMode());
+            }
+        }
+    }
+
     /// Test and debugging aid: where the card's container landed, once laid out.
     Timer {
         id: cardPlaced
@@ -1057,6 +1118,10 @@ ContainmentItem {
                             // A file or folder in the Table card opens its
                             // file pie (context pies), as in Dolphin.
                             if (root.openFilePie(container, p.x, p.y)) {
+                                return;
+                            }
+                            // A launcher opens its app-icon pie.
+                            if (root.openAppPie(container, p.x, p.y)) {
                                 return;
                             }
                             root.openWidgetPie(container, p.x, p.y, true, root.widgetPieMode());
