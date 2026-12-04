@@ -23,7 +23,7 @@ public:
     /// The hour hand at `time` (local), degrees clockwise from 12 o'clock.
     Q_INVOKABLE double handAngle(const QDateTime &time) const;
 
-    /// The colours at `time` (local): top, bottom, dial and hand (colors),
-    /// dialOpacity and handOpacity (numbers).
+    /// The colours at `time` (local): the fields of the core's DialTint,
+    /// by name.
     Q_INVOKABLE QVariantMap tint(const QDateTime &time) const;
 };

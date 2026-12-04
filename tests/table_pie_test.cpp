@@ -220,7 +220,7 @@ static void testWidgetPie()
     CHECK(child(pie, "lock")->actionArgs.at("widget") == "42");
     CHECK(child(pie, "overlay-only")->flip && !child(pie, "overlay-only")->checked);
     CHECK(!child(pie, "remove")->flip && child(pie, "remove")->pull);
-    CHECK(widgetPieDocument(st).find("\"id\":\"remove\",\"label\":\"Remove\",\"icon\":\"edit-delete\",\"control\":{\"type\":\"pull\"}") != std::string::npos);
+    CHECK(widgetPieDocument(st).find("\"id\":\"remove\",\"label\":\"Remove\",\"icon\":\"tt-delete\",\"control\":{\"type\":\"pull\"}") != std::string::npos);
     CHECK(!child(pie, "other-screen")->enabled);
     const Slice *own = child(pie, "widget-actions");
     CHECK(own && own->items.size() == 2 && own->items[0].label == "Refresh" && own->items[0].actionArgs.at("action") == "Refresh");

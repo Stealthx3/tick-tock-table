@@ -1,5 +1,13 @@
 # Status
 
+## The artbook walk (plan task 7.5): in review
+
+- `docs/artbook-walk.md`: one row per Table plate, and the motions.
+- Fixed: the clock-dial wallpaper is drawn as the plates draw it (tints, off-centre 60-tick dial, faint hand); slices name the artbook icons themes ships.
+- **Interface need (themes):** `tt-addwidget` and glyphs for Lock, Widget actions and Overlay only; the shell's themes pin must carry the glyphs.
+- **Needs a decision:** plate dk-pie shows an older slice set and order than rule 5.5 as decided on 2026-11-30.
+- Not compared: wdg-add (Plasma's widget explorer), two screens by eye, a file drag.
+
 ## The Table and widget pies are editable: in review
 
 - **Decision (maintainer, 2026-12-04):** every static pie is edited in System Settings (tick-tock-themes `docs/pie-layouts.md`).
