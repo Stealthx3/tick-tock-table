@@ -28,10 +28,15 @@ QVariantMap ClockDial::tint(const QDateTime &time) const
     const ticktock::table::DialTint d = ticktock::table::dialTint(t.hour(), t.minute());
     return {
         {u"top"_s, color(d.top)},
+        {u"middle"_s, color(d.middle)},
         {u"bottom"_s, color(d.bottom)},
+        {u"glow"_s, color(d.glow)},
+        {u"glowOpacity"_s, d.glowOpacity},
         {u"dial"_s, color(d.dial)},
         {u"hand"_s, color(d.hand)},
-        {u"dialOpacity"_s, d.dialOpacity},
+        {u"ringOpacity"_s, d.ringOpacity},
+        {u"tickOpacity"_s, d.tickOpacity},
+        {u"markOpacity"_s, d.markOpacity},
         {u"handOpacity"_s, d.handOpacity},
     };
 }

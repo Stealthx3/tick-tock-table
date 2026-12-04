@@ -1,14 +1,16 @@
 // SPDX-FileCopyrightText: Tick-Tock contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// The strip of previews below the ring of desktops (rule 5.8): one miniature
-// per virtual desktop, in the ring's order, with that desktop's windows on
-// this screen drawn as outlines, as Plasma's pager draws them. The current
-// desktop has an outline in Plasma's highlight colour (decision 43, 2026-12-01), the one the pie aims at a
-// white one. PLACEHOLDER look (tick-tock-themes); the
-// atlas does not draw the strip, so its size and place are guesses.
+// The strip of previews below the ring of desktops (rule 5.8, plate
+// dk-desktops): one miniature per virtual desktop, in the ring's order, with
+// that desktop's windows on this screen drawn as outlines, as Plasma's pager
+// draws them, then a dashed "New" tile. Names stand below the tiles. The
+// current desktop has its outline and name in Plasma's highlight colour
+// (decision 43, 2026-12-01), the one the pie aims at a white outline. Sizes are
+// the plate's, as shares of the screen's width.
 
 import QtQuick
+import QtQuick.Shapes
 import org.kde.kirigami as Kirigami
 import org.kde.taskmanager as TaskManager
 
@@ -22,10 +24,17 @@ Row {
     /// This screen, in global coordinates (window geometries are global).
     property rect screenGeometry: Qt.rect(0, 0, 1, 1)
 
-    readonly property real previewWidth: 144
+    /// The pie aims at New.
+    property bool aimedNew: false
+    /// A desktop can be added; else the New tile is dimmed, as its slice is.
+    property bool canCreate: true
+
+    // 300 of 1920 wide, 60 apart; narrower when many desktops need the room.
+    readonly property real previewWidth: Math.min(screenGeometry.width * 300 / 1920,
+                                                  (screenGeometry.width - 16 - desktops.length * spacing) / (desktops.length + 1))
     readonly property real previewHeight: previewWidth * screenGeometry.height / Math.max(1, screenGeometry.width)
 
-    spacing: 12
+    spacing: screenGeometry.width * (desktops.length > 4 ? 24 : 60) / 1920
 
     /// "Desktop 1 (2 windows), Desktop 2 (0 windows)": logs and tests.
     function summary() {
@@ -41,29 +50,33 @@ Row {
         id: repeater
         model: strip.desktops
 
-        delegate: Rectangle {
-            id: preview
+        delegate: Column {
+            id: entry
             required property var modelData
             readonly property string name: modelData.name
             readonly property int windows: tasks.count
+            readonly property bool current: modelData.id === strip.currentDesktop
+            spacing: 8
+
+            Rectangle {
+            id: preview
             width: strip.previewWidth
             height: strip.previewHeight
-            radius: 4
+            radius: 10
             color: Qt.rgba(0.1, 0.1, 0.12, 0.85)
             // The current desktop: an outline in Plasma's highlight colour (rule
             // 5.8; decision 43, 2026-12-01, which accepts the overlap with rule
             // 1.17's aim accent); the aimed one: white.
-            readonly property bool current: modelData.id === strip.currentDesktop
-            border.width: modelData.id === strip.aimedDesktop || current ? 3 : 1
-            border.color: modelData.id === strip.aimedDesktop ? "white"
-                        : current ? Kirigami.Theme.highlightColor : Qt.rgba(1, 1, 1, 0.25)
+            border.width: entry.modelData.id === strip.aimedDesktop || entry.current ? 3 : 1
+            border.color: entry.modelData.id === strip.aimedDesktop ? "white"
+                        : entry.current ? Kirigami.Theme.highlightColor : Qt.rgba(1, 1, 1, 0.25)
             clip: true
 
             TaskManager.TasksModel {
                 id: tasks
                 groupMode: TaskManager.TasksModel.GroupDisabled
                 filterByVirtualDesktop: true
-                virtualDesktop: preview.modelData.id
+                virtualDesktop: entry.modelData.id
                 filterByScreen: true
                 screenGeometry: strip.screenGeometry
                 filterHidden: true
@@ -87,14 +100,60 @@ Row {
                 }
             }
 
-            Text {
-                anchors.horizontalCenter: parent.horizontalCenter
-                anchors.bottom: parent.bottom
-                anchors.bottomMargin: 4
-                text: preview.name
-                color: "white"
-                font.pixelSize: 11
             }
+
+            Text {
+                width: strip.previewWidth
+                horizontalAlignment: Text.AlignHCenter
+                elide: Text.ElideRight
+                text: entry.name
+                color: entry.current ? Kirigami.Theme.highlightColor : "white"
+                font.pixelSize: 13
+                font.weight: Font.DemiBold
+            }
+        }
+    }
+
+    Column {
+        spacing: 8
+        opacity: strip.canCreate ? 1 : 0.4
+
+        Item {
+            width: strip.previewWidth
+            height: strip.previewHeight
+            Shape {
+                anchors.fill: parent
+                preferredRendererType: Shape.CurveRenderer
+                ShapePath {
+                    fillColor: Qt.rgba(1, 1, 1, 0.03)
+                    strokeColor: strip.aimedNew ? "white" : Qt.rgba(1, 1, 1, 0.25)
+                    strokeWidth: strip.aimedNew ? 3 : 2
+                    strokeStyle: ShapePath.DashLine
+                    dashPattern: [5, 4]
+                    PathRectangle {
+                        x: 1
+                        y: 1
+                        width: strip.previewWidth - 2
+                        height: strip.previewHeight - 2
+                        radius: 10
+                    }
+                }
+            }
+            Text {
+                anchors.centerIn: parent
+                text: "+"
+                color: Qt.rgba(1, 1, 1, 0.6)
+                font.pixelSize: parent.height * 0.35
+                font.weight: Font.Light
+            }
+        }
+        Text {
+            width: strip.previewWidth
+            horizontalAlignment: Text.AlignHCenter
+            text: "New"
+            color: "white"
+            font.pixelSize: 13
+            font.weight: Font.DemiBold
         }
     }
 }

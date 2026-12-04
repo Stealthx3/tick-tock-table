@@ -220,7 +220,7 @@ static void testWidgetPie()
     CHECK(child(pie, "lock")->actionArgs.at("widget") == "42");
     CHECK(child(pie, "overlay-only")->flip && !child(pie, "overlay-only")->checked);
     CHECK(!child(pie, "remove")->flip && child(pie, "remove")->pull);
-    CHECK(widgetPieDocument(st).find("\"id\":\"remove\",\"label\":\"Remove\",\"icon\":\"edit-delete\",\"control\":{\"type\":\"pull\"}") != std::string::npos);
+    CHECK(widgetPieDocument(st).find("\"id\":\"remove\",\"label\":\"Remove\",\"icon\":\"tt-delete\",\"control\":{\"type\":\"pull\"}") != std::string::npos);
     CHECK(!child(pie, "other-screen")->enabled);
     const Slice *own = child(pie, "widget-actions");
     CHECK(own && own->items.size() == 2 && own->items[0].label == "Refresh" && own->items[0].actionArgs.at("action") == "Refresh");
@@ -247,7 +247,7 @@ static void testWidgetPie()
     CHECK(!child(locked, "resize")->enabled);
     CHECK(child(locked, "lock")->checked && child(locked, "overlay-only")->checked);
     const std::string lockedDoc = widgetPieDocument(st);
-    CHECK(lockedDoc.find("\"id\":\"lock\",\"label\":\"Lock in place\",\"icon\":\"object-locked\",\"checked\":true,\"control\":{\"type\":\"flip\"}") != std::string::npos);
+    CHECK(lockedDoc.find("\"id\":\"lock\",\"label\":\"Lock in place\",\"icon\":\"tt-lock\",\"checked\":true,\"control\":{\"type\":\"flip\"}") != std::string::npos);
     CHECK(!child(locked, "widget-actions")->enabled && child(locked, "widget-actions")->items.empty());
 
     // A locked Table: only Configure… and Widget actions can run.

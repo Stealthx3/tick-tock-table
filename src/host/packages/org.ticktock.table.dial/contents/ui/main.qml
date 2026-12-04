@@ -7,8 +7,7 @@
 // night. The hand is in Plasma's highlight colour (decision 44, 2026-12-01). The numbers come from org.ticktock.table's ClockDial (the
 // core's clockdial.h). It ticks on the minute, aligned to the wall clock.
 //
-// PLACEHOLDER look: sizes, the ring, the marks and the colours wait for
-// tick-tock-themes and a measured plate. The tint changes in steps once a
+// Sizes and colours are the artbook's plates'. The tint changes in steps once a
 // minute, too small to see; the cross-fade of a wallpaper change (shell
 // settings list, rule 5.5) is not drawn.
 
@@ -25,9 +24,13 @@ WallpaperItem {
     readonly property var tint: Table.ClockDial.tint(root.now)
     readonly property real handAngle: Table.ClockDial.handAngle(root.now)
 
-    /// "Oversized": wider than the screen is tall, so the ring runs off the
-    /// top and bottom edges of a landscape screen.
-    readonly property real dialSize: Math.min(width, height) * 1.25
+    // As the artbook draws it (plates dk-empty, dk-wallpaper): the dial's
+    // centre right of and above the middle, its radius 0.78 of the height, so
+    // the ring runs off the edges.
+    readonly property real centreX: width * 0.74
+    readonly property real centreY: height * 0.3
+    readonly property real radius: height * 0.78
+    readonly property real unit: height / 1080
 
     function tick() {
         root.now = new Date();
@@ -45,72 +48,87 @@ WallpaperItem {
 
     Component.onCompleted: root.tick()
 
-    Rectangle {
+    // The diagonal gradient, and the glow around the dial's centre.
+    Shape {
         anchors.fill: parent
-        gradient: Gradient {
-            GradientStop { position: 0; color: root.tint.top }
-            GradientStop { position: 1; color: root.tint.bottom }
+        preferredRendererType: Shape.CurveRenderer
+        ShapePath {
+            strokeWidth: -1
+            fillGradient: LinearGradient {
+                x1: 0; y1: 0; x2: root.width; y2: root.height
+                GradientStop { position: 0; color: root.tint.top }
+                GradientStop { position: 0.55; color: root.tint.middle }
+                GradientStop { position: 1; color: root.tint.bottom }
+            }
+            PathRectangle { width: root.width; height: root.height }
+        }
+        ShapePath {
+            strokeWidth: -1
+            fillGradient: RadialGradient {
+                centerX: root.centreX; centerY: root.centreY
+                focalX: centerX; focalY: centerY
+                centerRadius: root.width * 0.7
+                GradientStop { position: 0; color: Qt.alpha(root.tint.glow, root.tint.glowOpacity) }
+                GradientStop { position: 1; color: Qt.alpha(root.tint.glow, 0) }
+            }
+            PathRectangle { width: root.width; height: root.height }
+        }
+        ShapePath {
+            fillColor: "transparent"
+            strokeColor: Qt.alpha(root.tint.dial, root.tint.ringOpacity)
+            strokeWidth: Math.max(1, 2 * root.unit)
+            PathAngleArc {
+                centerX: root.centreX; centerY: root.centreY
+                radiusX: root.radius; radiusY: root.radius
+                startAngle: 0; sweepAngle: 360
+            }
         }
     }
 
-    Item {
-        id: dial
-        width: root.dialSize
-        height: root.dialSize
-        anchors.centerIn: parent
-
-        Shape {
-            anchors.fill: parent
-            opacity: root.tint.dialOpacity
-            preferredRendererType: Shape.CurveRenderer
-            ShapePath {
-                strokeColor: root.tint.dial
-                strokeWidth: Math.max(2, root.dialSize / 400)
-                fillColor: "transparent"
-                PathAngleArc {
-                    centerX: dial.width / 2
-                    centerY: dial.height / 2
-                    radiusX: dial.width / 2 - 4
-                    radiusY: dial.height / 2 - 4
-                    startAngle: 0
-                    sweepAngle: 360
-                }
-            }
-        }
-
-        // Twelve hour marks.
-        Repeater {
-            model: 12
-            delegate: Item {
-                required property int index
-                anchors.fill: parent
-                rotation: index * 30
-                opacity: root.tint.dialOpacity
-                Rectangle {
-                    x: (parent.width - width) / 2
-                    y: 12
-                    width: Math.max(2, root.dialSize / 300)
-                    height: root.dialSize * (index % 3 === 0 ? 0.05 : 0.03)
-                    radius: width / 2
-                    color: root.tint.dial
-                }
-            }
-        }
-
-        // The hour hand: faint, in Plasma's highlight colour, from the centre.
-        Item {
-            anchors.fill: parent
-            rotation: root.handAngle
+    // Sixty ticks, every fifth long.
+    Repeater {
+        model: 60
+        delegate: Item {
+            id: tickItem
+            required property int index
+            readonly property bool mark: index % 5 === 0
+            x: root.centreX
+            y: root.centreY
+            rotation: index * 6
             Rectangle {
-                width: Math.max(4, root.dialSize / 120)
-                height: root.dialSize * 0.36
-                radius: width / 2
-                x: (parent.width - width) / 2
-                y: parent.height / 2 - height
-                color: Kirigami.Theme.highlightColor
-                opacity: root.tint.handOpacity
+                width: Math.max(1, (tickItem.mark ? 3 : 1.5) * root.unit)
+                height: root.radius * (tickItem.mark ? 0.06 : 0.025)
+                x: -width / 2
+                y: -root.radius
                 antialiasing: true
+                color: Qt.alpha(root.tint.dial, tickItem.mark ? root.tint.markOpacity : root.tint.tickOpacity)
             }
         }
+    }
+
+    // The hour hand: very faint, in Plasma's highlight colour.
+    Item {
+        x: root.centreX
+        y: root.centreY
+        rotation: root.handAngle
+        Rectangle {
+            width: Math.max(3, root.radius * 0.012)
+            height: root.radius * 0.92
+            radius: width / 2
+            x: -width / 2
+            y: -height
+            antialiasing: true
+            color: Kirigami.Theme.highlightColor
+            opacity: root.tint.handOpacity
+        }
+    }
+    Rectangle {
+        width: root.radius * 0.04
+        height: width
+        radius: width / 2
+        x: root.centreX - radius
+        y: root.centreY - radius
+        color: Kirigami.Theme.highlightColor
+        opacity: root.tint.handOpacity * 1.6
     }
 }

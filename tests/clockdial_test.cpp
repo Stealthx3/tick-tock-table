@@ -42,29 +42,23 @@ int main()
     CHECK(near(hourHandAngle(24, 0), 0)); // wraps
     CHECK(near(hourHandAngle(-1, 0), 330));
 
-    // Warm by day, cool at night, smoothly.
-    CHECK(near(dialWarmth(1, 0), 0));
-    CHECK(near(dialWarmth(13, 0), 1));
-    CHECK(near(dialWarmth(7, 0), 0.5) && near(dialWarmth(19, 0), 0.5));
-    double last = -1;
-    bool rising = true;
-    for (int m = 60; m <= 13 * 60; m += 15) {
-        const double w = dialWarmth(m / 60, m % 60);
-        rising = rising && w >= last;
-        last = w;
-    }
-    CHECK(rising);
-
+    // The artbook's tints at their hours: day, morning and night.
     const DialTint noon = dialTint(13, 0);
     const DialTint night = dialTint(1, 0);
-    // The day tint is warm (more red than blue) and light; the night cool and dark.
-    CHECK(noon.top.r > noon.top.b && night.top.b > night.top.r);
-    CHECK(luminance(noon.top) > luminance(night.top));
-    // A quiet gradient: the top a little lighter than the bottom.
-    CHECK(luminance(noon.top) > luminance(noon.bottom) && luminance(night.top) > luminance(night.bottom));
-    // The hand is amber and faint at any hour; the dial quieter still.
+    CHECK(near(noon.top.r, 0x16 / 255.0) && near(noon.bottom.b, 0x30 / 255.0));
+    CHECK(near(dialTint(7, 30).bottom.r, 0x4a / 255.0));
+    CHECK(near(night.top.b, 0x22 / 255.0) && near(dialTint(0, 0).top.b, night.top.b));
+    // Dark at every hour, with the day warmer than the night.
+    bool dark = true;
+    for (int m = 0; m < 24 * 60; m += 15) {
+        const DialTint t = dialTint(m / 60, m % 60);
+        dark = dark && luminance(t.top) < 0.3 && luminance(t.middle) < 0.3 && luminance(t.bottom) < 0.3;
+    }
+    CHECK(dark);
+    CHECK(noon.glow.r > noon.glow.b && night.glow.b > night.glow.r);
+    // The hand is amber and faint at any hour; the ticks fainter still.
     CHECK(noon.hand.r > noon.hand.g && noon.hand.g > noon.hand.b);
-    CHECK(noon.handOpacity > 0 && noon.handOpacity < 0.6 && noon.dialOpacity < noon.handOpacity);
+    CHECK(noon.handOpacity > 0 && noon.handOpacity < 0.6 && noon.tickOpacity < noon.handOpacity);
 
     if (failures) {
         std::fprintf(stderr, "%d check(s) failed\n", failures);

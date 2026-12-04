@@ -20,15 +20,21 @@ struct Rgb {
     double b = 0;
 };
 
-/// The colours of the dial wallpaper at one time of day.
+/// The colours of the dial wallpaper at one time of day, as the artbook draws
+/// them (plates dk-empty and dk-wallpaper).
 struct DialTint {
-    Rgb top; ///< The gradient's top.
-    Rgb bottom; ///< The gradient's bottom.
-    Rgb dial; ///< The dial's ring and hour marks.
+    Rgb top; ///< The diagonal gradient: its top left corner,
+    Rgb middle; ///< 55 % along it,
+    Rgb bottom; ///< and its bottom right corner.
+    Rgb glow; ///< The glow around the dial's centre, fading out,
+    double glowOpacity = 0; ///< and how strong it is at the centre.
+    Rgb dial; ///< The dial's ring and ticks.
     Rgb hand; ///< The hand's fallback colour, amber: the wallpaper draws it in
               ///< Plasma's highlight colour (decision 44).
-    double dialOpacity = 0; ///< The ring is quiet: mostly see-through.
-    double handOpacity = 0; ///< The hand is faint.
+    double ringOpacity = 0;
+    double tickOpacity = 0; ///< The 48 short ticks.
+    double markOpacity = 0; ///< The 12 long ones.
+    double handOpacity = 0; ///< The hand is very faint.
 };
 
 /// The hour hand on a twelve-hour dial, in degrees clockwise from 12
@@ -36,11 +42,9 @@ struct DialTint {
 /// 0 to 59; out-of-range values wrap.
 double hourHandAngle(int hour, int minute);
 
-/// How warm the tint is: 0 at 1:00 (the coolest, deep night) to 1 at 13:00
-/// (the warmest, early afternoon), along a smooth day curve.
-double dialWarmth(int hour, int minute);
-
-/// The colours for that time: night and day colours mixed by dialWarmth.
+/// The colours for that time: the artbook's night, morning and day tints,
+/// blended in a straight line between 1:00 (night), 7:30 (morning), 13:00
+/// (day) and 22:25 (night again, which holds until 1:00).
 DialTint dialTint(int hour, int minute);
 
 } // namespace ticktock::table

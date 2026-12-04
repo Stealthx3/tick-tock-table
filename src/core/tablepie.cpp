@@ -266,17 +266,9 @@ Slice tablePie(const TableState &state)
         std::move(wallpaper),
     };
 
-    // PLACEHOLDER icons (freedesktop names from Breeze): the default icon set
-    // is tick-tock-themes' (artbook section 1.2). Submenu items use their
-    // labels (rule 1.14) until it exists.
-    const char *icons[] = {"view-grid",
-                           "",
-                           "edit-paste",
-                           "document-new",
-                           "video-display",
-                           "virtual-desktops",
-                           "configure",
-                           "preferences-desktop-wallpaper"};
+    // The artbook's icons, from tick-tock-themes (its docs/icons.md), as plate
+    // dk-pie draws them. Submenu items use their labels (rule 1.14).
+    const char *icons[] = {"tt-addwidget", "", "tt-copy", "tt-files", "tt-desktop", "tt-nextdesk", "tt-settings", "tt-picture"};
     for (std::size_t i = 0; i < root.items.size(); ++i) {
         root.items[i].icon = icons[i];
     }
@@ -417,8 +409,8 @@ Slice widgetPie(const WidgetState &state)
         std::move(own),
         std::move(overlayOnly),
     };
-    // PLACEHOLDER icons (Breeze), as for the Table pie.
-    const char *icons[] = {"configure", "transform-scale", "object-locked", "video-display", "edit-delete", "list-add", "view-more-symbolic", "view-grid"};
+    // Themes' icons (its docs/icons.md).
+    const char *icons[] = {"tt-settings", "tt-resize", "tt-lock", "tt-desktop", "tt-delete", "tt-addwidget", "tt-widgetactions", "tt-overlayonly"};
     for (std::size_t i = 0; i < root.items.size(); ++i) {
         root.items[i].icon = icons[i];
     }
