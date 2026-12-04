@@ -152,6 +152,8 @@ ring 2
 echo "previews_two=$(grep 'desktop previews:' "$log" | tail -n 1 | sed 's/.*previews: //')" >>"$r"
 echo "chose_desktop=$(grep -c 'chose desktops/desktop:.* table.desktop.activate' "$log")" >>"$r"
 set_image "$b"
+# The image wallpaper's cross-fade is Plasma's, scaled by the speed keys.
+echo "fade=$(grep -c 'wallpaper cross-fade [1-9][0-9]* ms' "$log" | sed 's/^[1-9][0-9]*/scaled/')" >>"$r"
 echo "recorded=$(grep 'wallpaper of desktop' "$log" | sed 's/.*is .*\///' | tr '\n' ' ')" >>"$r"
 
 # Back to the first desktop: its image comes back; then the second's.
@@ -177,6 +179,7 @@ KWIN_WAYLAND_NO_PERMISSION_CHECKS=1 LIBGL_ALWAYS_SOFTWARE=1 \
 echo "--- result"; cat "$home/result" 2>/dev/null
 ok=1
 check() { grep -Eq "$1" "$home/result" 2>/dev/null || { echo "FAIL: $2"; ok=0; }; }
+check '^fade=scaled$' "the image wallpaper's cross-fade was not found to scale"
 check '^desktops_start= ?1$' "the nested session did not start with one virtual desktop"
 check '^ring=desktop,new-desktop@[0-9]+$' "Desktops did not open a ring of the desktop plus New"
 check '^previews_one=Desktop 1 \([0-9]+ windows\)$' "the ring had no strip of previews"

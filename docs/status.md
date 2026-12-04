@@ -1,5 +1,11 @@
 # Status
 
+## The overlay's rise and fall, and the wallpaper cross-fade's speed: in review
+
+- **Overlay** (rule 5.7): the dim and the widgets come in 280 ms and leave in 240 ms (the motion studies' 140 and 120 ms guesses, doubled). **PLACEHOLDERS:** the easing and the 24 px the widgets travel.
+- **Wallpaper change:** Plasma's own cross-fade in the image and slideshow wallpapers, its duration scaled by the Table. **PLACEHOLDER:** no motion study, so standard is Plasma's duration. The clock dial and other plugins are not scaled.
+- Both follow `[Table] WidgetOverlaySpeed` / `WallpaperChangeSpeed`, else `[Animation] AllEffects`.
+
 ## Settings keys for the overlay's summons and two speeds (check 6.4): in review
 
 All in `[Table]` of `ticktockrc`, declared in `table.kcfg`:
