@@ -267,10 +267,8 @@ Slice tablePie(const TableState &state)
     };
 
     // The artbook's icons, from tick-tock-themes (its docs/icons.md), as plate
-    // dk-pie draws them. PLACEHOLDER: Widgets keeps a Breeze name until
-    // themes ships the artbook's "add widget" glyph. Submenu items use their
-    // labels (rule 1.14).
-    const char *icons[] = {"view-grid", "", "tt-copy", "tt-files", "tt-desktop", "tt-nextdesk", "tt-settings", "tt-picture"};
+    // dk-pie draws them. Submenu items use their labels (rule 1.14).
+    const char *icons[] = {"tt-addwidget", "", "tt-copy", "tt-files", "tt-desktop", "tt-nextdesk", "tt-settings", "tt-picture"};
     for (std::size_t i = 0; i < root.items.size(); ++i) {
         root.items[i].icon = icons[i];
     }
@@ -411,9 +409,8 @@ Slice widgetPie(const WidgetState &state)
         std::move(own),
         std::move(overlayOnly),
     };
-    // The artbook's icons where themes has them; the rest are PLACEHOLDER
-    // Breeze names.
-    const char *icons[] = {"tt-settings", "tt-resize", "object-locked", "tt-desktop", "tt-delete", "list-add", "view-more-symbolic", "view-grid"};
+    // Themes' icons (its docs/icons.md).
+    const char *icons[] = {"tt-settings", "tt-resize", "tt-lock", "tt-desktop", "tt-delete", "tt-addwidget", "tt-widgetactions", "tt-overlayonly"};
     for (std::size_t i = 0; i < root.items.size(); ++i) {
         root.items[i].icon = icons[i];
     }

@@ -9,8 +9,8 @@ Plates from artbook ed. 5.13, compared with screenshots of a headless nested Pla
 |---|---|
 | dk-empty | Matches after this change: dark gradient, glow, off-centre 60-tick dial, faint hour hand. |
 | dk-wallpaper | Matches after this change: night, morning and day tints, blended through the day. |
-| dk-pie | Differs: slice order and set follow rule 5.5 and the 2026-11-30 decision, the plate is older (decision: redraw the plate?). Hub reads "The Table" on one screen, the plate "Next / Table". Submenus open as a node chain, the plate draws an outer child ring (pie engine). Slices now name the artbook icons (Widgets excepted: themes has no `addwidget` glyph); the walk build carried an older themes without the glyphs, so it showed labels, and "Wallpaper" wraps mid-word there (pie engine). "(open)" is a placeholder. |
-| dk-desktops | Differs: the preview strip sits tight under the pie, previews carry no window thumbnails, and "New" has no dashed tile. Child ring as above. |
+| dk-pie | Differs by rule 5.5: set and order follow the written rule, which wins over the plate. Hub reads "The Table" on one screen, the plate "Next / Table". Submenus open as a node chain, the plate draws an outer child ring (pie engine). Slices name the artbook's icons. "(open)" is a placeholder. |
+| dk-desktops | Matches in the strip: tiles, names below, current in the highlight colour, dashed "New" tile. Differs: previews draw window outlines, not their contents; the child ring as above. |
 | dk-screens | Matches in content (Mirror, Extend, Arrange, Only this; dimmed on one screen). Child ring as above. Two screens are covered by e2e only, not compared by eye. |
 | dk-files | Differs: the card is Plasma's folder view, titled "Desktop Folder", with no item count (theme and widget look). Not compared during a drag. |
 | dk-summon | Pie slice, key and gesture exist. The plate's Widgets slice is now Widgets ▸ Manage widgets. Gesture not tried on hardware. |
@@ -19,7 +19,7 @@ Plates from artbook ed. 5.13, compared with screenshots of a headless nested Pla
 | dial-desk | Not the Table's: the volume dial inside a pie (controls). |
 | dk-handheld, dk-tv-xr | Later releases; not compared. |
 
-Widget pie (atlas, not a plate here): drawn as a full pie, not the hollow ring (known placeholder); the hub shows the switch count ("0 on") under the widget's name, the engine's rule for pies with flip slices (pie engine to confirm for mixed pies). Lock, Add widget, Widget actions and Overlay only keep Breeze icons (no artbook glyph).
+Widget pie (atlas, not a plate here): drawn as a full pie, not the hollow ring (known placeholder); the hub shows the switch count ("0 on") under the widget's name, the engine's rule for pies with flip slices (pie engine to confirm for mixed pies). Lock, Widget actions and Overlay only use themes' placeholder glyphs.
 
 ## Motion
 

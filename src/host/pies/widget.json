@@ -7,12 +7,12 @@
   "items": [
     {"id": "configure", "label": "Configure…", "icon": "tt-settings"},
     {"id": "resize", "label": "Resize", "icon": "tt-resize"},
-    {"id": "lock", "label": "Lock in place", "icon": "object-locked"},
+    {"id": "lock", "label": "Lock in place", "icon": "tt-lock"},
     {"id": "other-screen", "label": "Other screen", "icon": "tt-desktop"},
     {"id": "remove", "label": "Remove", "icon": "tt-delete"},
-    {"id": "add-widget", "label": "Add widget", "icon": "list-add"},
-    {"id": "widget-actions", "label": "Widget actions", "icon": "view-more-symbolic"},
-    {"id": "overlay-only", "label": "Overlay only", "icon": "view-grid"}
+    {"id": "add-widget", "label": "Add widget", "icon": "tt-addwidget"},
+    {"id": "widget-actions", "label": "Widget actions", "icon": "tt-widgetactions"},
+    {"id": "overlay-only", "label": "Overlay only", "icon": "tt-overlayonly"}
   ],
   "layout": ["item:configure", "item:resize", "item:lock", "item:other-screen", "item:remove", "item:add-widget", "item:widget-actions", "item:overlay-only"]
 }

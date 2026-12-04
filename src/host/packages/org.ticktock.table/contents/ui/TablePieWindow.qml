@@ -54,6 +54,7 @@ Window {
         const aimed = desktopRing.slices.find(s => s.aimed);
         return aimed && String(aimed.id).startsWith("desktop:") ? String(aimed.id).slice(8) : "";
     }
+    readonly property var newDesktopSlice: desktopRing ? desktopRing.slices.find(s => s.id === "new-desktop") ?? null : null
     property bool ringShown: false
     onDesktopRingChanged: {
         if (desktopRing && !ringShown) {
@@ -140,12 +141,15 @@ Window {
         currentDesktop: win.currentDesktop
         aimedDesktop: win.aimedDesktop
         screenGeometry: win.screenGeometry
+        aimedNew: win.newDesktopSlice?.aimed ?? false
+        canCreate: win.newDesktopSlice?.enabled ?? false
         // Below the ring, or above it when there is no room below.
         readonly property real ringX: win.desktopRing ? win.desktopRing.x : 0
         readonly property real ringY: win.desktopRing ? win.desktopRing.y : 0
         readonly property real ringRadius: win.desktopRing ? win.desktopRing.radius : 0
         x: Math.max(8, Math.min(win.width - width - 8, ringX - width / 2))
-        y: ringY + ringRadius + 16 + height <= win.height - 8 ? ringY + ringRadius + 16 : Math.max(8, ringY - ringRadius - 16 - height)
+        readonly property real gap: Math.max(24, win.height * 35 / 1080)
+        y: ringY + ringRadius + gap + height <= win.height - 8 ? ringY + ringRadius + gap : Math.max(8, ringY - ringRadius - gap - height)
     }
     PieInputArea {
         anchors.fill: parent

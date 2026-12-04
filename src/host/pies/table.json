@@ -5,7 +5,7 @@
   "name": "Table",
   "maxSlices": 8,
   "items": [
-    {"id": "widgets", "label": "Widgets", "icon": "view-grid"},
+    {"id": "widgets", "label": "Widgets", "icon": "tt-addwidget"},
     {"id": "paste", "label": "Paste", "icon": "tt-copy"},
     {"id": "new", "label": "New", "icon": "tt-files"},
     {"id": "screens", "label": "Screens", "icon": "tt-desktop"},

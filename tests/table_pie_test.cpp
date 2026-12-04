@@ -247,7 +247,7 @@ static void testWidgetPie()
     CHECK(!child(locked, "resize")->enabled);
     CHECK(child(locked, "lock")->checked && child(locked, "overlay-only")->checked);
     const std::string lockedDoc = widgetPieDocument(st);
-    CHECK(lockedDoc.find("\"id\":\"lock\",\"label\":\"Lock in place\",\"icon\":\"object-locked\",\"checked\":true,\"control\":{\"type\":\"flip\"}") != std::string::npos);
+    CHECK(lockedDoc.find("\"id\":\"lock\",\"label\":\"Lock in place\",\"icon\":\"tt-lock\",\"checked\":true,\"control\":{\"type\":\"flip\"}") != std::string::npos);
     CHECK(!child(locked, "widget-actions")->enabled && child(locked, "widget-actions")->items.empty());
 
     // A locked Table: only Configure… and Widget actions can run.

@@ -4,8 +4,9 @@
 
 - `docs/artbook-walk.md`: one row per Table plate, and the motions.
 - Fixed: the clock-dial wallpaper is drawn as the plates draw it (tints, off-centre 60-tick dial, faint hand); slices name the artbook icons themes ships.
-- **Interface need (themes):** `tt-addwidget` and glyphs for Lock, Widget actions and Overlay only; the shell's themes pin must carry the glyphs.
-- **Needs a decision:** plate dk-pie shows an older slice set and order than rule 5.5 as decided on 2026-11-30.
+- **Interface need (themes):** the shell's themes pin must carry themes#73's glyphs.
+- Plate dk-pie differs by rule 5.5, which wins.
+- The desktop strip follows dk-desktops, with the dashed "New" tile.
 - Not compared: wdg-add (Plasma's widget explorer), two screens by eye, a file drag.
 
 ## The Table and widget pies are editable: in review
