@@ -875,10 +875,19 @@ ContainmentItem {
 
     /// Test and debugging aid: each item the card shows, with its middle on
     /// the Table, as "name@x,y".
+    property var loggedModel: null
     function logCardItems() {
         const view = root.cardView(root.tableCard());
         if (!view) {
             return;
+        }
+        // Log again when the card's items change or move (a rename sorts
+        // them anew), or the places logged go stale.
+        if (view.model !== root.loggedModel) {
+            root.loggedModel = view.model;
+            for (const signal of [view.model.layoutChanged, view.model.rowsInserted, view.model.rowsRemoved, view.model.rowsMoved, view.model.dataChanged, view.model.modelReset]) {
+                signal.connect(() => cardItemsLog.restart());
+            }
         }
         const out = [];
         for (let r = 0; r < view.model.rowCount(); ++r) {
