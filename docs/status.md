@@ -7,6 +7,13 @@ All in `[Table]` of `ticktockrc`, declared in `table.kcfg`:
 - `OverlaySummonPieSlice`, `OverlaySummonKey`, `OverlaySummonGesture` (Bool, default true). Off: the Table pie's Widgets ▸ Manage widgets is dimmed; Meta+Space opens nothing (it stays registered); the router's `Summon` (tick-tock-input's pinch) opens nothing. A summon that is off still closes an open overlay.
 - `WidgetOverlaySpeed`, `WallpaperChangeSpeed` (values as `[Animation] AllEffects`; absent follows it). **Declared only:** the Table animates neither effect yet (no document gives their motion), so there is nothing to scale.
 
+## A launcher's right-click opens the app-icon pie: in review
+
+- **Decision (maintainer, 2026-12-03), option (a):** a right-click on an app launcher on the Table opens context pies' app-icon pie, with a slice in its More that opens the launcher's widget pie (so rule 2.39 stays reachable).
+- **Interface** (with tick-tock-context-pies): the Table calls `org.ticktock.ContextPies ShowLauncherActions(s app, i x, i y)`; its slice calls `org.kde.plasmashell /org/ticktock/Table org.ticktock.Table ShowWidgetPie(s app) → b`. Without that call the Table uses `ShowAppActions` (no slice); without context pies, or for a launcher that starts no app, the widget pie opens as before.
+- **PLACEHOLDER:** the slice's label ("Widget actions") and the pie opening as clicked.
+- **Test:** `e2e.card` right-clicks the launcher, clicks More, then the widget-pie slice, and gets the widget pie (passes with tick-tock-context-pies#57; with an older context pies that part is skipped).
+
 ## Check first: who else wants Meta+Space (answered 2026-11-29, one item left for the Linux machine)
 
 **Result: on the workstation's real Plasma 6.6.7 session, nothing holds Meta+Space.** Checked read-only on the running desktop:

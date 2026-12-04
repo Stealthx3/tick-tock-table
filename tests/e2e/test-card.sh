@@ -283,6 +283,35 @@ sleep 2
 echo "launchers=$(script 'var ws = desktops()[0].widgets("org.kde.plasma.icon"); var u = ""; for (var i = 0; i < ws.length; ++i) { ws[i].currentConfigGroup = ["General"]; u += " " + ws[i].readConfig("url"); } print(ws.length + u)')" >>"$r"
 echo "launcher_shown=$(grep 'widgets shown' "$log" | tail -n 1 | grep -c 'org.kde.plasma.icon@')" >>"$r"
 
+# A right-click on that launcher opens context pies' app-icon pie, not its
+# widget pie; More's slice there opens the widget pie (maintainer decision,
+# 2026-12-03). Needs context pies' ShowLauncherActions.
+at=$(grep 'widgets shown' "$log" | tail -n 1 | sed -n 's/.*org\.kde\.plasma\.icon@\([0-9]*,[0-9]*\) \([0-9]*x[0-9]*\).*/\1 \2/p')
+if [ -n "$TT_CONTEXTPIES" ] && [ -x "$TT_CONTEXTPIES" ] && [ -n "$at" ]; then
+    TICKTOCK_INPUT_MATRIX="$TT_MATRIX" QML_IMPORT_PATH="$TT_QMLPATH" "$TT_CONTEXTPIES" >"$h/contextpies2.log" 2>&1 &
+    cp_pid=$!
+    for i in $(seq 1 50); do
+        dbus-send --session --print-reply --dest=org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus.NameHasOwner string:org.ticktock.ContextPies 2>/dev/null | grep -q true && break
+        sleep 0.2
+    done
+    slice() { dbus-send --session --print-reply=literal --dest=org.ticktock.ContextPies /ContextPies org.ticktock.ContextPies.SlicePoint "string:$1" 2>/dev/null | tr -d ' \n'; }
+    pos=${at% *}; size=${at#* }
+    wp=$(grep -c 'widget pie open at' "$log")
+    "$TT_FAKE" move $(( ${pos%,*} + ${size%x*} / 2 )) $(( ${pos#*,} + ${size#*x} / 2 )) sleep 400 click right sleep 1500
+    how=$(grep 'app pie opened by' "$log" | tail -n 1 | sed 's/.*app pie opened by *//')
+    echo "app_pie=$how $(( $(grep -c 'widget pie open at' "$log") - wp ))" >>"$r"
+    # More, then its widget-pie slice (each a click on the slice).
+    for label in More 'Widget actions'; do
+        p=$(slice "$label")
+        [ -n "$p" ] && "$TT_FAKE" move "${p%,*}" "${p#*,}" sleep 300 click left sleep 1500
+    done
+    echo "app_pie_widget=$(( $(grep -c 'widget pie open at' "$log") - wp ))" >>"$r"
+    "$TT_FAKE" key 1 sleep 300
+    kill $cp_pid 2>/dev/null
+else
+    echo "app_pie=skipped (no context pies host)" >>"$r"
+fi
+
 kill $pid 2>/dev/null
 wait $pid 2>/dev/null
 exit 0
@@ -328,6 +357,14 @@ check '^shown_after_readd=none$' "the overlay's applet came back as a visible ca
 check '^launcher_add=boolean true boolean false boolean false$' "AddLauncher did not add the app's launcher once, or added a duplicate or an app that is not installed"
 check '^launchers= ?1 file://.*/tt-test-app\.desktop' "the Table does not hold exactly one launcher for the app"
 check '^launcher_shown=1$' "the launcher is not shown on the Table"
+if grep -q '^app_pie=ShowAppActions ' "$home/result"; then
+    echo "note: this context pies has no ShowLauncherActions: the widget-pie slice is not checked"
+else
+    check '^app_pie=(skipped|ShowLauncherActions 0$)' "a right-click on a launcher did not open the app-icon pie alone"
+    if ! grep -q '^app_pie=skipped' "$home/result"; then
+        check '^app_pie_widget=1$' "More's slice did not open the launcher's widget pie"
+    fi
+fi
 check '^cards_after_new_drop= ?0 1 1$' "New or a drop added the removed Table card back, or New made no folder in ~/Desktop"
 if [ "$ok" = 1 ]; then
     echo "ok: the first dropped file added the Table card and landed in ~/Desktop; the second landed in the same card"

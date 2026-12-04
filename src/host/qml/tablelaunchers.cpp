@@ -8,11 +8,29 @@
 #include <KService>
 
 #include <QDBusConnection>
+#include <QDBusConnectionInterface>
+#include <QDBusMessage>
+#include <QDBusPendingCallWatcher>
+#include <QDBusPendingReply>
 #include <QDebug>
 #include <QJSEngine>
 #include <QVariant>
 
 using namespace Qt::StringLiterals;
+
+namespace
+{
+const QString ContextPies = u"org.ticktock.ContextPies"_s;
+
+QString appId(const QString &app)
+{
+    QString id = app.trimmed();
+    if (id.endsWith(u".desktop"_s)) {
+        id.chop(8);
+    }
+    return id;
+}
+}
 
 TableLaunchers::TableLaunchers(QObject *parent)
     : QObject(parent)
@@ -52,10 +70,7 @@ void TableLaunchers::remove(QObject *table)
 
 QString TableLaunchers::desktopFile(const QString &app) const
 {
-    QString id = app.trimmed();
-    if (id.endsWith(u".desktop"_s)) {
-        id.chop(8);
-    }
+    const QString id = appId(app);
     if (id.isEmpty()) {
         return QString();
     }
@@ -89,12 +104,49 @@ bool TableLaunchers::AddLauncher(const QString &app)
         return false;
     }
     QVariant added;
-    QString id = app.trimmed();
-    if (id.endsWith(u".desktop"_s)) {
-        id.chop(8);
-    }
-    QMetaObject::invokeMethod(target, "addLauncher", Q_RETURN_ARG(QVariant, added), Q_ARG(QVariant, path), Q_ARG(QVariant, id));
+    QMetaObject::invokeMethod(target, "addLauncher", Q_RETURN_ARG(QVariant, added), Q_ARG(QVariant, path), Q_ARG(QVariant, appId(app)));
     return added.toBool();
+}
+
+bool TableLaunchers::ShowWidgetPie(const QString &app)
+{
+    for (const QPointer<QObject> &t : std::as_const(m_tables)) {
+        QVariant shown;
+        if (t && QMetaObject::invokeMethod(t, "showLauncherWidgetPie", Q_RETURN_ARG(QVariant, shown), Q_ARG(QVariant, appId(app))) && shown.toBool()) {
+            return true;
+        }
+    }
+    qInfo() << "tick-tock-table: ShowWidgetPie: no right-clicked launcher for" << app;
+    return false;
+}
+
+bool TableLaunchers::showAppPie(const QString &app, const QPointF &globalPos)
+{
+    QDBusConnection bus = QDBusConnection::sessionBus();
+    if (!bus.interface() || !bus.interface()->isServiceRegistered(ContextPies)) {
+        return false;
+    }
+    callAppPie(u"ShowLauncherActions"_s, appId(app), globalPos.toPoint());
+    return true;
+}
+
+void TableLaunchers::callAppPie(const QString &method, const QString &app, const QPoint &at)
+{
+    QDBusMessage call = QDBusMessage::createMethodCall(ContextPies, u"/ContextPies"_s, ContextPies, method);
+    call << app << at.x() << at.y();
+    auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(call), this);
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, method, app, at](QDBusPendingCallWatcher *w) {
+        const QDBusPendingReply<bool> reply = *w;
+        w->deleteLater();
+        if (reply.isError() && reply.error().type() == QDBusError::UnknownMethod && method == u"ShowLauncherActions"_s) {
+            // A context pies without the widget-pie slice.
+            callAppPie(u"ShowAppActions"_s, app, at);
+        } else if (reply.isError()) {
+            Q_EMIT appPieShown(false, reply.error().message());
+        } else {
+            Q_EMIT appPieShown(reply.value(), method);
+        }
+    });
 }
 
 #include "moc_tablelaunchers.cpp"
