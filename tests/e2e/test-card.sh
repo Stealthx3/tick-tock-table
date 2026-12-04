@@ -115,8 +115,8 @@ drop() {
         move "$2" 600 sleep 80 move "$2" 700 sleep 80 move "$2" 740 sleep 600 up left sleep 1200
     echo "menu_$1=$(grep -c 'landing' "$log")" >>"$r"
     n=$(grep -c 'KIO asks' "$log")
-    for i in $(seq 1 25); do [ "$(grep -c 'KIO asks' "$log")" -gt "$n" ] && break; sleep 0.2; done
-    sleep 0.8
+    for i in $(seq 1 50); do [ "$(grep -c 'KIO asks' "$log")" -gt "$n" ] && break; sleep 0.2; done
+    sleep 2 # a slow machine: the menu takes keys a while after KIO asks
     "$TT_FAKE" key 108 sleep 300 key 28 sleep 1500
     kill $src 2>/dev/null
 }
