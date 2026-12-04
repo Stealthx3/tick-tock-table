@@ -70,7 +70,15 @@ echo third >"$home/files/third.txt"
 echo fourth >"$home/files/fourth.txt"
 # An app for AddLauncher, found by KService (its cache is built at the first
 # start, in this home).
-mkdir -p "$home/data/applications"
+mkdir -p "$home/data/applications" "$home/config/menus"
+# KService indexes apps only through an applications menu, and a container may
+# have none (CI's Ubuntu): the test brings its own, under either name.
+for menu in applications.menu "${XDG_MENU_PREFIX:-plasma-}applications.menu"; do
+    cat >"$home/config/menus/$menu" <<'MENU'
+<!DOCTYPE Menu PUBLIC "-//freedesktop//DTD Menu 1.0//EN" "http://www.freedesktop.org/standards/menu-spec/1.0/menu.dtd">
+<Menu><Name>Applications</Name><DefaultAppDirs/><Include><All/></Include></Menu>
+MENU
+done
 printf '[Desktop Entry]\nType=Application\nName=TT Test App\nExec=true\nIcon=utilities-terminal\n' >"$home/data/applications/tt-test-app.desktop"
 
 cat >"$home/session.sh" <<'SESSION'
@@ -217,8 +225,15 @@ if [ -n "$TT_CONTEXTPIES" ] && [ -x "$TT_CONTEXTPIES" ]; then
     # Idle, the hub shows the pie's title (the file). Only once the pointer has
     # left the hub and come back is it aimed, and reads "Home".
     echo "file_pie_for=$(grep 'file pie asked for' "$log" | tail -n 1 | sed 's/.*: //')" >>"$r"
+    # Far past the rim and back, until the hub reads as aimed: a slow machine
+    # may not have the pie's surface under the pointer yet.
     if [ -n "$at" ]; then
-        "$TT_FAKE" move $(( ${at%,*} - 250 )) "${at#*,}" sleep 400 move "${at%,*}" "${at#*,}" sleep 600
+        x=${at%,*}; y=${at#*,}
+        for i in $(seq 1 8); do
+            "$TT_FAKE" move $(( x - 200 )) "$y" sleep 300 move $(( x - 350 )) "$y" sleep 500 \
+                move $(( x - 120 )) "$y" sleep 300 move "$x" "$y" sleep 800
+            case "$(cprop Hub)" in Home*) break ;; esac
+        done
     fi
     echo "file_pie_hub_back=$(cprop Hub)" >>"$r"
     # How: as a ring around the icon (context pies' ShowFileActionsAround),
