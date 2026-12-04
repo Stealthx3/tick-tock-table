@@ -121,6 +121,41 @@ void appendItem(std::string &out, const Slice &s)
 
 } // namespace
 
+void applyLayout(Slice &root, const std::vector<std::string> &layout, const std::string &fixed)
+{
+    std::vector<Slice> out;
+    std::vector<std::string> used;
+    bool hasFixed = fixed.empty();
+    int gaps = 0;
+    for (const std::string &entry : layout) {
+        if (out.size() == 8) {
+            break;
+        }
+        if (entry == "empty") {
+            // PLACEHOLDER: the engine has no true gap yet, so an empty,
+            // dimmed slice.
+            out.push_back(leaf("gap-" + std::to_string(++gaps), "(empty)", actions::None, {}, false));
+            continue;
+        }
+        if (entry.rfind("item:", 0) != 0) {
+            continue;
+        }
+        const std::string id = entry.substr(5);
+        const auto it = std::find_if(root.items.begin(), root.items.end(), [&id](const Slice &s) {
+            return s.id == id;
+        });
+        if (it == root.items.end() || std::find(used.begin(), used.end(), id) != used.end()) {
+            continue;
+        }
+        used.push_back(id);
+        hasFixed = hasFixed || id == fixed;
+        out.push_back(*it);
+    }
+    if (!used.empty() && hasFixed) {
+        root.items = std::move(out);
+    }
+}
+
 Slice tablePie(const TableState &state)
 {
     std::string desktopName;
@@ -245,6 +280,7 @@ Slice tablePie(const TableState &state)
     for (std::size_t i = 0; i < root.items.size(); ++i) {
         root.items[i].icon = icons[i];
     }
+    applyLayout(root, state.layout, "settings");
     return root;
 }
 
@@ -386,6 +422,7 @@ Slice widgetPie(const WidgetState &state)
     for (std::size_t i = 0; i < root.items.size(); ++i) {
         root.items[i].icon = icons[i];
     }
+    applyLayout(root, state.layout);
     return root;
 }
 

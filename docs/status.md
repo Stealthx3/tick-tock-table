@@ -1,5 +1,12 @@
 # Status
 
+## The Table and widget pies are editable: in review
+
+- **Decision (maintainer, 2026-12-04):** every static pie is edited in System Settings (tick-tock-themes `docs/pie-layouts.md`).
+- The Table installs `share/tick-tock/pies/table.json` and `widget.json`, and applies `ticktockrc [Layouts] table` / `widget` at each summon; no key, no slice left, or a missing fixed slice gives the default.
+- **Proposed fixed slices:** Table: Settings. Widget: none. **PLACEHOLDER:** a gap is a dimmed "(empty)" slice (the engine has no true gap).
+- No submenu is editable yet; `table.screens`, `table.wallpaper`, `table.new` and `table.widgets` have fixed contents and could be added.
+
 ## A launcher's right-click opens the app-icon pie: in review
 
 - **Decision (maintainer, 2026-12-03), option (a):** a right-click on an app launcher on the Table opens context pies' app-icon pie, with a slice in its More that opens the launcher's widget pie (so rule 2.39 stays reachable).

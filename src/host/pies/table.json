@@ -1,0 +1,17 @@
+{
+  "format": "org.ticktock.pie-descriptor",
+  "version": 1,
+  "id": "table",
+  "name": "Table",
+  "maxSlices": 8,
+  "items": [
+    {"id": "widgets", "label": "Widgets", "icon": "view-grid"},
+    {"id": "paste", "label": "Paste", "icon": "edit-paste"},
+    {"id": "new", "label": "New", "icon": "document-new"},
+    {"id": "screens", "label": "Screens", "icon": "video-display"},
+    {"id": "desktops", "label": "Desktops", "icon": "virtual-desktops"},
+    {"id": "settings", "label": "Settings", "icon": "configure", "fixed": true},
+    {"id": "wallpaper", "label": "Wallpaper", "icon": "preferences-desktop-wallpaper"}
+  ],
+  "layout": ["item:widgets", "empty", "item:paste", "item:new", "item:screens", "item:desktops", "item:settings", "item:wallpaper"]
+}

@@ -20,6 +20,19 @@ void logChanges(const std::vector<std::string> &changes)
 }
 }
 
+namespace
+{
+std::vector<std::string> strings(const QVariant &value)
+{
+    std::vector<std::string> out;
+    const QStringList list = value.toStringList();
+    for (const QString &s : list) {
+        out.push_back(s.toStdString());
+    }
+    return out;
+}
+}
+
 QString TablePieMenu::document(const QVariantMap &state) const
 {
     using namespace Qt::StringLiterals;
@@ -50,6 +63,7 @@ QString TablePieMenu::document(const QVariantMap &state) const
     st.slideshow = flag("slideshow");
     st.dialAvailable = flag("dialAvailable");
     st.screenMode = state.value(u"screenMode"_s).toString().toStdString();
+    st.layout = strings(state.value(u"layout"_s));
     std::vector<std::string> changes;
     const std::string json = ticktock::table::tablePieDocument(st, &changes);
     logChanges(changes);
@@ -101,6 +115,7 @@ QString TablePieMenu::widgetDocument(const QVariantMap &state) const
         st.otherScreens.push_back(name.toStdString());
     }
     st.actions = ownActions(state.value(u"actions"_s).toList());
+    st.layout = strings(state.value(u"layout"_s));
     std::vector<std::string> changes;
     const std::string json = ticktock::table::widgetPieDocument(st, &changes);
     logChanges(changes);

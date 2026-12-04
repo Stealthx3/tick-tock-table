@@ -5,6 +5,9 @@
 
 #include "tableconfig.h"
 
+#include <KConfigGroup>
+#include <KSharedConfig>
+
 TableSettings::TableSettings(QObject *parent)
     : QObject(parent)
 {
@@ -26,6 +29,13 @@ TableSettings::TableSettings(QObject *parent)
 bool TableSettings::wallpaperPerDesktop() const
 {
     return TableConfig::wallpaperPerDesktop();
+}
+
+QStringList TableSettings::pieLayout(const QString &pie) const
+{
+    const KSharedConfig::Ptr config = KSharedConfig::openConfig(QStringLiteral("ticktockrc"));
+    config->reparseConfiguration();
+    return config->group(QStringLiteral("Layouts")).readEntry(pie, QStringList());
 }
 
 void TableSettings::setWallpaperPerDesktop(bool on)

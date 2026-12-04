@@ -329,8 +329,36 @@ static void testBadOwnActions()
 #endif
 }
 
+// System Settings' arrangement (tick-tock-themes docs/pie-layouts.md).
+static void testLayout()
+{
+    TableState state = everythingPossible();
+    const std::vector<std::string> normal = ids(tablePie(state));
+    state.layout = {"item:settings", "empty", "item:paste", "item:paste", "item:nothing", "app:org.kde.dolphin"};
+    const Slice arranged = tablePie(state);
+    if (ids(arranged) != std::vector<std::string>{"settings", "gap-1", "paste"} || arranged.items[1].enabled) {
+        std::fprintf(stderr, "FAIL: a stored layout is not applied\n");
+        ++failures;
+    }
+    // Without the fixed slice, or with no slice at all: the default.
+    for (const std::vector<std::string> &bad : {std::vector<std::string>{"item:paste"}, std::vector<std::string>{"empty"}}) {
+        state.layout = bad;
+        if (ids(tablePie(state)) != normal) {
+            std::fprintf(stderr, "FAIL: a layout without its fixed slice did not give the default\n");
+            ++failures;
+        }
+    }
+    WidgetState widget;
+    widget.layout = {"item:remove", "item:resize"};
+    if (ids(widgetPie(widget)) != std::vector<std::string>{"remove", "resize"}) {
+        std::fprintf(stderr, "FAIL: the widget pie's layout is not applied\n");
+        ++failures;
+    }
+}
+
 int main()
 {
+    testLayout();
     testBadOwnActions();
     testOrder();
     testDimmingKeepsSlots();

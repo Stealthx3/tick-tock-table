@@ -80,6 +80,8 @@ ContainmentItem {
             desktops.push({ id: String(ids[i]), name: names[i] || ("Desktop " + (i + 1)) });
         }
         return {
+            // System Settings' arrangement of this pie's slices.
+            layout: Host.TableSettings.pieLayout("table"),
             screenName: root.screenName,
             screenCount: Qt.application.screens.length,
             desktops: desktops,
@@ -165,6 +167,7 @@ ContainmentItem {
         root.pieWidgetActions = actions;
         const id = String(applet.id);
         return {
+            layout: Host.TableSettings.pieLayout("widget"),
             id: id,
             name: applet.title,
             widgetsLocked: Plasmoid.immutable,

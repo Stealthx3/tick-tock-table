@@ -82,6 +82,7 @@ struct TableState {
     bool canCreateDesktop = false;
     bool slideshow = false; ///< The wallpaper is a slideshow, so Next has a next image.
     bool dialAvailable = false; ///< The clock-dial wallpaper (rule 5.4) is installed.
+    std::vector<std::string> layout; ///< ticktockrc [Layouts] table; empty: the default.
 };
 
 /// One item of the menu, in the shape of the menu model's items.
@@ -121,6 +122,7 @@ struct WidgetState {
     /// One: Other screen moves it there. More: Other screen opens them.
     std::vector<std::string> otherScreens;
     std::vector<WidgetOwnAction> actions;
+    std::vector<std::string> layout; ///< ticktockrc [Layouts] widget; empty: the default.
 };
 
 /// The stable key of a widget's own action: its name, else its label;
@@ -138,6 +140,13 @@ bool ownActionShown(const WidgetOwnAction &action);
 /// sibling ids unique (a "-2", "-3" suffix), and dims a submenu left with no
 /// items. Returns a line for each change, for the host's log.
 std::vector<std::string> sanitizeMenu(Slice &root);
+
+/// Arranges `root`'s slices as the person did in System Settings
+/// (tick-tock-themes docs/pie-layouts.md): "item:<id>" is one of root's own
+/// slices, "empty" a gap. Other and repeated entries are ignored, and more than
+/// eight are cut. An empty list, one with no slice, or one without `fixed`
+/// (when given) leaves the default.
+void applyLayout(Slice &root, const std::vector<std::string> &layout, const std::string &fixed = {});
 
 /// The widget pie (rule 2.39, atlas p. 74): eight slices, clockwise from the
 /// top: Configure…, Resize, Lock in place, Other screen, Remove, Add widget,

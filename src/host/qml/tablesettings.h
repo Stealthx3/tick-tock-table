@@ -9,6 +9,7 @@
 #pragma once
 
 #include <QObject>
+#include <QStringList>
 #include <qqmlregistration.h>
 
 #include <KConfigWatcher>
@@ -26,6 +27,11 @@ public:
     bool wallpaperPerDesktop() const;
     /// Writes and saves at once, with KConfig::Notify for other processes.
     void setWallpaperPerDesktop(bool on);
+
+    /// ticktockrc [Layouts] <pie>: the slices as System Settings arranged them,
+    /// empty for the default. Read afresh each time, so a change applies to
+    /// the next pie.
+    Q_INVOKABLE QStringList pieLayout(const QString &pie) const;
 
 Q_SIGNALS:
     void changed();
