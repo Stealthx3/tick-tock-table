@@ -89,7 +89,8 @@ ContainmentItem {
             widgetsLocked: Plasmoid.immutable,
             // Widgets ▸ Remove: every widget on this Table, the card included.
             widgets: Host.TableScreens.widgets(Plasmoid),
-            overlayAvailable: root.overlay !== null,
+            // Dimmed too when this summon is off ([Table] OverlaySummonPieSlice).
+            overlayAvailable: root.overlay !== null && Host.TableSettings.overlaySummonPieSlice,
             // Paste, New folder and New file land in the Table card (rule 5.6).
             canPaste: Host.TableCard.canPaste(),
             canCreateFiles: true,
@@ -423,6 +424,63 @@ ContainmentItem {
         }
         Plasmoid.configuration.dialDefaulted = true;
         Plasmoid.configuration.writeConfig();
+    }
+
+    // The wallpaper change's cross-fade (rule 5.5; Next, Choose, Slideshow) is
+    // Plasma's own, in its image and slideshow wallpapers. The Table scales
+    // its duration by [Table] WallpaperChangeSpeed, else [Animation]
+    // AllEffects. PLACEHOLDER: no motion study times it, so standard is
+    // Plasma's duration. A wallpaper plugin built another way keeps its own.
+    property var fadeView: null
+    property int fadeStandardMs: 0
+    function wallpaperFadeView(item) {
+        if (!item) {
+            return null;
+        }
+        if (item.replaceEnter && item.replaceExit) {
+            return item;
+        }
+        for (let i = 0; i < item.children.length; ++i) {
+            const found = root.wallpaperFadeView(item.children[i]);
+            if (found) {
+                return found;
+            }
+        }
+        return null;
+    }
+    function scaleWallpaperFade() {
+        const view = root.wallpaperFadeView(root.wallpaper);
+        const fade = view && view.replaceEnter.animations[0];
+        const hold = view && view.replaceExit.animations[0];
+        if (!fade) {
+            return;
+        }
+        if (view !== root.fadeView) {
+            root.fadeView = view;
+            root.fadeStandardMs = fade.duration;
+        }
+        const ms = Math.round(root.fadeStandardMs * Host.TableSettings.speedFactor("WallpaperChangeSpeed"));
+        fade.duration = ms;
+        // Where Plasma holds the old image until the new one is in (some
+        // releases), the hold follows.
+        if (hold) {
+            hold.duration = ms + 500;
+        }
+        console.info("tick-tock-table: wallpaper cross-fade", ms, "ms");
+    }
+    readonly property var shownWallpaper: root.wallpaper
+    onShownWallpaperChanged: wallpaperFadeTimer.restart()
+    Timer {
+        id: wallpaperFadeTimer
+        interval: 1000 // the wallpaper builds its view after it is set
+        running: true
+        onTriggered: root.scaleWallpaperFade()
+    }
+    Connections {
+        target: Host.TableSettings
+        function onChanged() {
+            root.scaleWallpaperFade();
+        }
     }
 
     function wallpaperAction(what) {

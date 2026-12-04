@@ -72,6 +72,8 @@ private Q_SLOTS:
 private:
     explicit OverlayRouter(QObject *parent = nullptr);
     bool isOurs(const QString &shortcut) const;
+    /// True when this summon would open the overlay and is off ([Table]).
+    bool refused(bool (*on)(), const char *key) const;
     bool anyShown() const;
     void open(QObject *overlay, const QString &why);
     /// `releaseWillCome`: the trigger reports its release, so a hold can be

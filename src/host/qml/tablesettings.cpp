@@ -8,6 +8,8 @@
 #include <KConfigGroup>
 #include <KSharedConfig>
 
+#include <animationspeed.h>
+
 TableSettings::TableSettings(QObject *parent)
     : QObject(parent)
 {
@@ -22,6 +24,8 @@ TableSettings::TableSettings(QObject *parent)
         if (group.name() == QLatin1String("Table")) {
             TableConfig::self()->read();
             Q_EMIT changed();
+        } else if (group.name() == QLatin1String("Animation")) {
+            Q_EMIT changed();
         }
     });
 }
@@ -29,6 +33,19 @@ TableSettings::TableSettings(QObject *parent)
 bool TableSettings::wallpaperPerDesktop() const
 {
     return TableConfig::wallpaperPerDesktop();
+}
+
+bool TableSettings::overlaySummonPieSlice() const
+{
+    return TableConfig::overlaySummonPieSlice();
+}
+
+double TableSettings::speedFactor(const QString &key) const
+{
+    const KSharedConfig::Ptr config = KSharedConfig::openConfig(QStringLiteral("ticktockrc"));
+    config->reparseConfiguration();
+    return ticktock::table::speedFactor(config->group(QStringLiteral("Table")).readEntry(key, QString()).toStdString(),
+                                        config->group(QStringLiteral("Animation")).readEntry("AllEffects", QString()).toStdString());
 }
 
 QStringList TableSettings::pieLayout(const QString &pie) const

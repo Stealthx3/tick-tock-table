@@ -20,6 +20,7 @@ class TableSettings : public QObject
     QML_ELEMENT
     QML_SINGLETON
     Q_PROPERTY(bool wallpaperPerDesktop READ wallpaperPerDesktop WRITE setWallpaperPerDesktop NOTIFY changed)
+    Q_PROPERTY(bool overlaySummonPieSlice READ overlaySummonPieSlice NOTIFY changed)
 
 public:
     explicit TableSettings(QObject *parent = nullptr);
@@ -27,6 +28,12 @@ public:
     bool wallpaperPerDesktop() const;
     /// Writes and saves at once, with KConfig::Notify for other processes.
     void setWallpaperPerDesktop(bool on);
+
+    bool overlaySummonPieSlice() const;
+
+    /// The factor for the effect with this [Table] speed key
+    /// (WidgetOverlaySpeed, WallpaperChangeSpeed), read afresh.
+    Q_INVOKABLE double speedFactor(const QString &key) const;
 
     /// ticktockrc [Layouts] <pie>: the slices as System Settings arranged them,
     /// empty for the default. Read afresh each time, so a change applies to

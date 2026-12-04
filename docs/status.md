@@ -7,6 +7,19 @@
 - **Proposed fixed slices:** Table: Settings. Widget: none. **PLACEHOLDER:** a gap is a dimmed "(empty)" slice (the engine has no true gap).
 - No submenu is editable yet; `table.screens`, `table.wallpaper`, `table.new` and `table.widgets` have fixed contents and could be added.
 
+## The overlay's rise and fall, and the wallpaper cross-fade's speed: in review
+
+- **Overlay** (rule 5.7): the dim and the widgets come in 280 ms and leave in 240 ms (the motion studies' 140 and 120 ms guesses, doubled). **PLACEHOLDERS:** the easing and the 24 px the widgets travel.
+- **Wallpaper change:** Plasma's own cross-fade in the image and slideshow wallpapers, its duration scaled by the Table. **PLACEHOLDER:** no motion study, so standard is Plasma's duration. The clock dial and other plugins are not scaled.
+- Both follow `[Table] WidgetOverlaySpeed` / `WallpaperChangeSpeed`, else `[Animation] AllEffects`.
+
+## Settings keys for the overlay's summons and two speeds (check 6.4): in review
+
+All in `[Table]` of `ticktockrc`, declared in `table.kcfg`:
+
+- `OverlaySummonPieSlice`, `OverlaySummonKey`, `OverlaySummonGesture` (Bool, default true). Off: the Table pie's Widgets ▸ Manage widgets is dimmed; Meta+Space opens nothing (it stays registered); the router's `Summon` (tick-tock-input's pinch) opens nothing. A summon that is off still closes an open overlay.
+- `WidgetOverlaySpeed`, `WallpaperChangeSpeed` (values as `[Animation] AllEffects`; absent follows it). **Declared only:** the Table animates neither effect yet (no document gives their motion), so there is nothing to scale.
+
 ## A launcher's right-click opens the app-icon pie: in review
 
 - **Decision (maintainer, 2026-12-03), option (a):** a right-click on an app launcher on the Table opens context pies' app-icon pie, with a slice in its More that opens the launcher's widget pie (so rule 2.39 stays reachable).
