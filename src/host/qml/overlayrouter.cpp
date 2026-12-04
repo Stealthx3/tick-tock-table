@@ -3,6 +3,8 @@
 
 #include "overlayrouter.h"
 
+#include "tableconfig.h"
+
 #include <QDBusConnection>
 #include <QDBusInterface>
 #include <QDBusReply>
@@ -79,9 +81,21 @@ bool OverlayRouter::isOurs(const QString &shortcut) const
     return false;
 }
 
+bool OverlayRouter::refused(bool (*on)(), const char *key) const
+{
+    // Read afresh: another process may have written it. A summon that is off
+    // still closes what is up.
+    TableConfig::self()->load();
+    if (anyShown() || on()) {
+        return false;
+    }
+    qInfo() << "tick-tock-table: overlay summon ignored: off in [Table]" << key;
+    return true;
+}
+
 void OverlayRouter::shortcutPressed(const QString &, const QString &shortcut, qlonglong)
 {
-    if (!isOurs(shortcut)) {
+    if (!isOurs(shortcut) || refused(&TableConfig::overlaySummonKey, "OverlaySummonKey")) {
         return;
     }
     // The same key press also reaches the applet as its activation, in
@@ -114,6 +128,9 @@ void OverlayRouter::shortcutReleased(const QString &, const QString &shortcut, q
 
 void OverlayRouter::activated(int)
 {
+    if (refused(&TableConfig::overlaySummonKey, "OverlaySummonKey")) {
+        return;
+    }
     // The press already seen through kglobalaccel's signal, or a key repeat
     // of a held press: neither is a new tap.
     if (m_since.isValid() && (m_since.elapsed() < 300 || (m_held && m_releaseSeen))) {
@@ -125,6 +142,10 @@ void OverlayRouter::activated(int)
 
 void OverlayRouter::Summon(const QString &output)
 {
+    // tick-tock-input's pinch gesture calls this.
+    if (refused(&TableConfig::overlaySummonGesture, "OverlaySummonGesture")) {
+        return;
+    }
     press(output, false);
 }
 

@@ -20,5 +20,28 @@
       <label>A wallpaper for each virtual desktop</label>
       <default>false</default>
     </entry>
+    <!-- The widget overlay's summons, each on or off (shell settings list,
+         Input). Opening only: whatever is up can always be closed. -->
+    <entry name="OverlaySummonPieSlice" type="Bool">
+      <label>Open the widget overlay from the Table pie (Widgets, Manage widgets)</label>
+      <default>true</default>
+    </entry>
+    <entry name="OverlaySummonKey" type="Bool">
+      <label>Open the widget overlay with its keyboard shortcut</label>
+      <default>true</default>
+    </entry>
+    <entry name="OverlaySummonGesture" type="Bool">
+      <label>Open the widget overlay with the four-finger pinch out</label>
+      <default>true</default>
+    </entry>
+    <!-- Per-effect animation speeds (themes' settings-conventions.md): off,
+         faster, fast, standard, slow or slower; absent follows [Animation]
+         AllEffects. PLACEHOLDER: neither effect is animated yet. -->
+    <entry name="WidgetOverlaySpeed" type="String">
+      <label>Animation speed of the widget overlay</label>
+    </entry>
+    <entry name="WallpaperChangeSpeed" type="String">
+      <label>Animation speed of the wallpaper change</label>
+    </entry>
   </group>
 </kcfg>

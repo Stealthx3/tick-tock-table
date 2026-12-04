@@ -19,6 +19,7 @@ class TableSettings : public QObject
     QML_ELEMENT
     QML_SINGLETON
     Q_PROPERTY(bool wallpaperPerDesktop READ wallpaperPerDesktop WRITE setWallpaperPerDesktop NOTIFY changed)
+    Q_PROPERTY(bool overlaySummonPieSlice READ overlaySummonPieSlice NOTIFY changed)
 
 public:
     explicit TableSettings(QObject *parent = nullptr);
@@ -26,6 +27,8 @@ public:
     bool wallpaperPerDesktop() const;
     /// Writes and saves at once, with KConfig::Notify for other processes.
     void setWallpaperPerDesktop(bool on);
+
+    bool overlaySummonPieSlice() const;
 
 Q_SIGNALS:
     void changed();

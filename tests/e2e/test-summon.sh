@@ -168,6 +168,20 @@ before=$(hidden)
 chord 80
 echo "chord_held_closed=$(( $(hidden) - before ))" >>"$r"
 
+# Each summon can be turned off in [Table] of ticktockrc: the gesture's
+# Summon and the shortcut then open nothing; on again, they do.
+kwriteconfig6 --file ticktockrc --group Table --key OverlaySummonGesture false
+kwriteconfig6 --file ticktockrc --group Table --key OverlaySummonKey false
+before=$(shown)
+overlay Summon ""
+invoke
+echo "off=$(( $(shown) - before )) $(grep -c 'summon ignored' "$log" | sed 's/^[1-9].*/ignored/')" >>"$r"
+kwriteconfig6 --file ticktockrc --group Table --key OverlaySummonGesture true
+before=$(shown)
+overlay Summon ""
+echo "on_again=$(( $(shown) - before ))" >>"$r"
+overlay Summon ""
+
 kill $pid 2>/dev/null
 wait $pid 2>/dev/null
 exit 0
@@ -197,6 +211,8 @@ check '^release_seen=1$' "KWin did not report Meta+Space's release to plasmashel
 check '^chord_second_tap=1$' "a second tap of Meta+Space did not close the overlay"
 check '^chord_held=2 2$' "a held Meta+Space did not open the overlay on both screens"
 check '^chord_held_closed=2$' "a tap of Meta+Space did not close the overlay on every screen"
+check '^off=0 ignored$' "a summon turned off in ticktockrc still opened the overlay"
+check '^on_again=1$' "the summon turned on again did not open the overlay"
 if [ "$ok" = 1 ]; then
     echo "ok: a tap opens the overlay on the screen in use and a second closes it; held, it opens on every screen"
     exit 0

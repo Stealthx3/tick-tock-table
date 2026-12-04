@@ -87,7 +87,8 @@ ContainmentItem {
             widgetsLocked: Plasmoid.immutable,
             // Widgets ▸ Remove: every widget on this Table, the card included.
             widgets: Host.TableScreens.widgets(Plasmoid),
-            overlayAvailable: root.overlay !== null,
+            // Dimmed too when this summon is off ([Table] OverlaySummonPieSlice).
+            overlayAvailable: root.overlay !== null && Host.TableSettings.overlaySummonPieSlice,
             // Paste, New folder and New file land in the Table card (rule 5.6).
             canPaste: Host.TableCard.canPaste(),
             canCreateFiles: true,
