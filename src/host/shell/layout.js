@@ -11,7 +11,7 @@
 // containment that is never drawn on the Table itself (rule 5.2).
 // Meta+Space summons the overlay (rule 5.7) through the overlay's global
 // shortcut, set on the first screen's overlay: kglobalaccel lets one owner
-// hold a key. PLACEHOLDER until the overlay opens on the screen in use from
+// hold a key. The Table sets it again if no overlay holds one. PLACEHOLDER until the overlay opens on the screen in use from
 // any screen (rule 5.9; docs/status.md in tick-tock-table).
 var overlayPlugin = "org.ticktock.table.overlay";
 var tables = desktopsForActivity(currentActivity());
