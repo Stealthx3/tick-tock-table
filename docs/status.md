@@ -2,6 +2,7 @@
 
 ## The widget overlay and The Timepiece: in review
 
+- **Purpose (maintainer, 2026-12-04):** the overlay only brings the Table's widgets to the front so they can be used. `e2e.summon` checks it has one surface while called and none when dismissed; `home.table` does not call it.
 - **Decisions (maintainer, 2026-12-04):** the called widget overlay covers The Timepiece like any window, and widgets stay where they lie (no nudging). The script that raised The Timepiece above the overlay is removed; the overlay surface is mapped only while called.
 - **The Timepiece vanishing on `home.table` is not the overlay** (never opened, per the journal). KWin's "show desktop" hides every surface that is not a dock or desktop, The Timepiece's included (reproduced nested).
 - **Interface need (timepiece):** layer-shell scope `dock` for its surface, which KWin does not hide (or home-search stops using "show desktop"). The Table cannot fix it.
