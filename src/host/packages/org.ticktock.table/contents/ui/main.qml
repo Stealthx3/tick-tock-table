@@ -998,6 +998,27 @@ ContainmentItem {
             root.overlay = item;
             console.info("tick-tock-table: widget overlay ready on", root.screenName);
         }
+        if (item) {
+            root.ensureOverlayShortcut();
+        }
+    }
+
+    /// Meta+Space (rule 5.7) on the first screen's overlay when no overlay
+    /// holds a shortcut. layout.js sets it only when it first lays out the
+    /// Table, so an overlay added again later (one removed as a card on the
+    /// Dell) had none. A shortcut an overlay already has is left alone.
+    function ensureOverlayShortcut() {
+        if (Plasmoid.screen !== 0 || Plasmoid.immutable) {
+            return;
+        }
+        const out = String(Plasmoid.corona.evaluateScript("var p = '" + root.overlayPlugin + "'; var held = false; "
+            + "var ds = desktops(); for (var i = 0; i < ds.length; ++i) { var ws = ds[i].widgets(p); "
+            + "for (var j = 0; j < ws.length; ++j) { if (ws[j].globalShortcut != '') { held = true; } } } "
+            + "var t = desktopById(" + Plasmoid.id + "); if (!held && t && t.widgets(p).length > 0) { "
+            + "t.widgets(p)[0].globalShortcut = 'Meta+Space'; print('set'); }")).trim();
+        if (out === "set") {
+            console.info("tick-tock-table: widget overlay shortcut Meta+Space set on", root.screenName);
+        }
     }
 
     function toggleOverlay() {
