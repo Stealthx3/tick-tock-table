@@ -236,12 +236,14 @@ if [ -n "$TT_CONTEXTPIES" ] && [ -x "$TT_CONTEXTPIES" ]; then
         # Not checked: it tells a lost pointer from a missed dot in a CI log
         # (outside, the hub reads the aimed slice's name).
         echo "file_pie_hub_out=$(cprop Hub)" >>"$r"
-        "$TT_FAKE" move "$x" "$y"
+        # Back by way of the opening, and every move held for a while: one
+        # sent just before the fake pointer disconnects may never arrive.
+        "$TT_FAKE" move $(( x - 40 )) "$y" sleep 200 move "$x" "$y" sleep 600
         for i in $(seq 1 25); do
             case "$(cprop Hub)" in Home*) break ;; esac
             sleep 0.4
             # Nudged within the dot, in case the move was lost.
-            "$TT_FAKE" move $(( x + i % 2 )) "$y"
+            "$TT_FAKE" move $(( x + i % 2 )) "$y" sleep 300
         done
     fi
     echo "file_pie_hub_back=$(cprop Hub)" >>"$r"
