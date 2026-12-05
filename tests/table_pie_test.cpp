@@ -12,10 +12,14 @@
 #ifdef TICKTOCK_WITH_PIEENGINE
 #include <geometry.h>
 #include <menuformat.h>
+#include <statemachine.h>
 #endif
+
+#include <formlayouts.h>
 
 #include <cmath>
 #include <cstdio>
+#include <fstream>
 #include <string>
 #include <vector>
 
@@ -167,6 +171,26 @@ static void testDocument()
 
 #ifdef TICKTOCK_WITH_PIEENGINE
     namespace pe = ticktock::pieengine;
+    // A stored "table@fan" is the order of the Table pie opened as an edge fan.
+    {
+        const std::string rc = "table-pie-test-ticktockrc";
+        std::ofstream(rc) << "[Layouts]\ntable@fan=item:wallpaper,item:settings,item:widgets\n";
+        const pe::MenuReadResult stored = pe::readMenu(withFormLayouts(doc, "table", rc));
+        CHECK(stored.menu.has_value());
+        if (stored.menu) {
+            pe::PieStateMachine pie;
+            pie.summon(*stored.menu, {960, 1075}, {0, 0, 1920, 1080}, pe::Mode::NodeChain, false, false);
+            const pe::PieGeometry g = pie.levels().back().geometry;
+            CHECK(g.form == pe::PieForm::EdgeFan);
+            const char *order[] = {"wallpaper", "settings", "widgets"};
+            for (int k = 0; k < 3; ++k) {
+                const double a = (g.spanStart + g.span / 3 * (k + 0.5)) * 3.14159265358979323846 / 180;
+                pie.pointerMoved({g.center.x + (g.radius - 5) * std::sin(a), g.center.y - (g.radius - 5) * std::cos(a)});
+                CHECK(pie.aimed() && stored.menu->root.items[*pie.aimed()].id == order[k]);
+            }
+        }
+        std::remove(rc.c_str());
+    }
     const pe::MenuReadResult read = pe::readMenu(doc);
     for (const auto &e : read.errors) {
         std::fprintf(stderr, "engine refused the Table pie: %s\n", e.c_str());
