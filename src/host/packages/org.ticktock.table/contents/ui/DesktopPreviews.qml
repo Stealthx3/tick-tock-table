@@ -10,6 +10,7 @@
 // the plate's, as shares of the screen's width.
 
 import QtQuick
+import QtQuick.Effects
 import QtQuick.Shapes
 import org.kde.kirigami as Kirigami
 import org.kde.taskmanager as TaskManager
@@ -68,10 +69,6 @@ Row {
             // The current desktop: an outline in Plasma's highlight colour (rule
             // 5.8; decision 43, 2026-12-01, which accepts the overlap with rule
             // 1.17's aim accent); the aimed one: white.
-            border.width: entry.modelData.id === strip.aimedDesktop || entry.current ? 3 : 1
-            border.color: entry.modelData.id === strip.aimedDesktop ? "white"
-                        : entry.current ? Kirigami.Theme.highlightColor : Qt.rgba(1, 1, 1, 0.25)
-            clip: true
 
             TaskManager.TasksModel {
                 id: tasks
@@ -83,6 +80,20 @@ Row {
                 filterHidden: true
                 filterMinimized: true
             }
+
+            // The windows, masked to the tile's rounded corners (a plain clip
+            // is a square scissor).
+            Item {
+                id: windowsLayer
+                anchors.fill: parent
+                layer.enabled: true
+                layer.smooth: true
+                layer.effect: MultiEffect {
+                    maskEnabled: true
+                    maskSource: tileMask
+                    maskThresholdMin: 0.5
+                    maskSpreadAtMin: 1.0
+                }
 
             Repeater {
                 model: tasks
@@ -101,6 +112,34 @@ Row {
                     border.width: 1
                     border.color: Qt.rgba(1, 1, 1, 0.5)
                 }
+            }
+            }
+
+            Item {
+                id: tileMask
+                anchors.fill: parent
+                visible: false
+                layer.enabled: true
+                layer.smooth: true
+                Rectangle {
+                    anchors.fill: parent
+                    radius: preview.radius
+                    antialiasing: true
+                    color: "black"
+                }
+            }
+
+            // The current desktop: an outline in Plasma's highlight colour (rule
+            // 5.8; decision 43, 2026-12-01, which accepts the overlap with rule
+            // 1.17's aim accent); the aimed one: white. Over the windows.
+            Rectangle {
+                anchors.fill: parent
+                radius: preview.radius
+                antialiasing: true
+                color: "transparent"
+                border.width: entry.modelData.id === strip.aimedDesktop || entry.current ? 3 : 1
+                border.color: entry.modelData.id === strip.aimedDesktop ? "white"
+                            : entry.current ? Kirigami.Theme.highlightColor : Qt.rgba(1, 1, 1, 0.25)
             }
 
             }
