@@ -3,6 +3,8 @@
 
 #include "tablepiemenu.h"
 
+#include "formlayouts.h"
+
 #include <tablepie.h>
 
 #include <QDebug>
@@ -65,7 +67,7 @@ QString TablePieMenu::document(const QVariantMap &state) const
     st.screenMode = state.value(u"screenMode"_s).toString().toStdString();
     st.layout = strings(state.value(u"layout"_s));
     std::vector<std::string> changes;
-    const std::string json = ticktock::table::tablePieDocument(st, &changes);
+    const std::string json = ticktock::table::withFormLayouts(ticktock::table::tablePieDocument(st, &changes), "table");
     logChanges(changes);
     return QString::fromStdString(json);
 }
@@ -117,7 +119,7 @@ QString TablePieMenu::widgetDocument(const QVariantMap &state) const
     st.actions = ownActions(state.value(u"actions"_s).toList());
     st.layout = strings(state.value(u"layout"_s));
     std::vector<std::string> changes;
-    const std::string json = ticktock::table::widgetPieDocument(st, &changes);
+    const std::string json = ticktock::table::withFormLayouts(ticktock::table::widgetPieDocument(st, &changes), "widget");
     logChanges(changes);
     return QString::fromStdString(json);
 }

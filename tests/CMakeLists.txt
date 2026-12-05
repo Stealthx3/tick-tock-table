@@ -12,6 +12,7 @@ add_test(NAME tick-tock-table.core.version COMMAND table_core_version_test)
 # through the engine's own reader and layout.
 add_executable(table_pie_test table_pie_test.cpp)
 target_link_libraries(table_pie_test PRIVATE TickTock::TableCore)
+target_include_directories(table_pie_test PRIVATE "${PROJECT_SOURCE_DIR}/src/renderer")
 if(NOT TARGET TickTock::PieEngineCore)
     find_package(TickTockPieEngine 0.1 QUIET)
 endif()
