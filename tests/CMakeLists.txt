@@ -160,3 +160,7 @@ else()
     message(STATUS "tick-tock-table: the end-to-end test needs the host layer, kwin_wayland, plasmashell, "
                    "org.ticktock.pieengine, org.ticktock.input, org.ticktock.controls, org.ticktock.themes and ticktock-fake-input in one build (tick-tock-shell); skipped")
 endif()
+
+add_executable(table_widgetclear_test widgetclear_test.cpp)
+target_link_libraries(table_widgetclear_test PRIVATE TickTock::TableCore)
+add_test(NAME tick-tock-table.core.widget-clear COMMAND table_widgetclear_test)

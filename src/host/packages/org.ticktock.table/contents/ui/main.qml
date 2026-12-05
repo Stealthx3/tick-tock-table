@@ -327,6 +327,61 @@ ContainmentItem {
         }
     }
 
+    /// Widgets keep clear of The Timepiece's footprint: one placed, dropped,
+    /// resized or restored onto it, or that it moved onto, goes to the nearest
+    /// free spot, or stays when there is none.
+    function keepClearOfTimepiece(footprint, screenName) {
+        if (screenName !== root.Screen.name || footprint.width <= 0 || appletsLayout.relayoutLock || root.resizing) {
+            return;
+        }
+        // The layout snaps a placed widget to its grid, so everything is
+        // widened to whole cells first; the spot found is then on the grid.
+        const cw = appletsLayout.cellWidth;
+        const ch = appletsLayout.cellHeight;
+        const cells = r => {
+            const x = Math.floor(r.x / cw) * cw;
+            const y = Math.floor(r.y / ch) * ch;
+            return Qt.rect(x, y, Math.ceil((r.x + r.width) / cw) * cw - x, Math.ceil((r.y + r.height) / ch) * ch - y);
+        };
+        const keepOut = cells(footprint);
+        const widgets = [];
+        for (let i = 0; i < appletsLayout.children.length; ++i) {
+            const c = appletsLayout.children[i];
+            if (c.applet && c.isOverlayHost === false) {
+                widgets.push(c);
+            }
+        }
+        if (widgets.some(c => c.dragActive)) {
+            return;
+        }
+        const rect = c => Qt.rect(c.x, c.y, c.width, c.height);
+        const screen = Qt.rect(0, 0, Math.floor(appletsLayout.width / cw) * cw, Math.floor(appletsLayout.height / ch) * ch);
+        for (const c of widgets) {
+            const f = footprint;
+            if (c.x >= f.x + f.width || c.x + c.width <= f.x || c.y >= f.y + f.height || c.y + c.height <= f.y) {
+                continue;
+            }
+            const size = Qt.rect(c.x, c.y, Math.ceil(c.width / cw) * cw, Math.ceil(c.height / ch) * ch);
+            const spot = Host.TimepieceArea.clearSpot(size, keepOut, widgets.filter(o => o !== c).map(o => cells(rect(o))), screen);
+            if (spot === undefined) {
+                continue;
+            }
+            appletsLayout.releaseSpace(c);
+            c.x = spot.x;
+            c.y = spot.y;
+            appletsLayout.positionItem(c);
+            appletsLayout.save();
+            console.info("tick-tock-table: widget", c.widgetId, "moved clear of The Timepiece to", c.x, c.y);
+        }
+    }
+
+    Connections {
+        target: Host.TimepieceArea
+        function onReported(footprint, screen) {
+            root.keepClearOfTimepiece(footprint, screen);
+        }
+    }
+
     /// The widget the open pie is on, and its own actions as offered.
     property Item pieWidget: null
     property var pieWidgetActions: []

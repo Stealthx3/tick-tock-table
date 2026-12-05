@@ -1,5 +1,10 @@
 # Status
 
+## Widgets keep clear of The Timepiece: in review
+
+- A widget on The Timepiece's published footprint (placed, dropped, resized, restored, or moved onto) goes to the nearest free spot; with none, it stays. Default from the integration session, 2026-12-04; no design document says.
+- The Timepiece signals no change of footprint, so it is asked once a second. **Interface wish (timepiece):** a `FootprintChanged` signal.
+
 ## The artbook walk (plan task 7.5): in review
 
 - `docs/artbook-walk.md`: one row per Table plate, and the motions.

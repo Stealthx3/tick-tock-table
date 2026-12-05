@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: Tick-Tock contributors
 # SPDX-License-Identifier: GPL-2.0-or-later
 
-add_library(tick_tock_table_core STATIC version.cpp tablepie.cpp tablepie.h screens.cpp screens.h clockdial.cpp clockdial.h ambiance.cpp ambiance.h animationspeed.h)
+add_library(tick_tock_table_core STATIC version.cpp tablepie.cpp tablepie.h screens.cpp screens.h clockdial.cpp clockdial.h ambiance.cpp ambiance.h animationspeed.h widgetclear.cpp widgetclear.h)
 add_library(TickTock::TableCore ALIAS tick_tock_table_core)
 set_target_properties(tick_tock_table_core PROPERTIES
     EXPORT_NAME TableCore
