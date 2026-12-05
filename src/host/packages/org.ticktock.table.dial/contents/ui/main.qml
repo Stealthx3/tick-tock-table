@@ -7,7 +7,7 @@
 // night. The hand is in Plasma's highlight colour (decision 44, 2026-12-01). The numbers come from org.ticktock.table's ClockDial (the
 // core's clockdial.h). It ticks on the minute, aligned to the wall clock.
 //
-// Sizes and colours are the artbook's plates'. The tint changes in steps once a
+// Colours are the artbook's plates'; the dial is smaller and fainter. The tint changes in steps once a
 // minute, too small to see; the cross-fade of a wallpaper change (shell
 // settings list, rule 5.5) is not drawn.
 
@@ -24,12 +24,12 @@ WallpaperItem {
     readonly property var tint: Table.ClockDial.tint(root.now)
     readonly property real handAngle: Table.ClockDial.handAngle(root.now)
 
-    // As the artbook draws it (plates dk-empty, dk-wallpaper): the dial's
-    // centre right of and above the middle, its radius 0.78 of the height, so
-    // the ring runs off the edges.
-    readonly property real centreX: width * 0.74
-    readonly property real centreY: height * 0.3
-    readonly property real radius: height * 0.78
+    // Centred and wholly on screen, so it stays background (the maintainer,
+    // 2026-12-04, over plates dk-empty and dk-wallpaper, which draw it larger
+    // and off-centre).
+    readonly property real centreX: width / 2
+    readonly property real centreY: height / 2
+    readonly property real radius: Math.min(width, height) * 0.42
     readonly property real unit: height / 1080
 
     function tick() {
@@ -76,7 +76,7 @@ WallpaperItem {
         ShapePath {
             fillColor: "transparent"
             strokeColor: Qt.alpha(root.tint.dial, root.tint.ringOpacity)
-            strokeWidth: Math.max(1, 2 * root.unit)
+            strokeWidth: 1
             PathAngleArc {
                 centerX: root.centreX; centerY: root.centreY
                 radiusX: root.radius; radiusY: root.radius
@@ -96,7 +96,7 @@ WallpaperItem {
             y: root.centreY
             rotation: index * 6
             Rectangle {
-                width: Math.max(1, (tickItem.mark ? 3 : 1.5) * root.unit)
+                width: Math.max(1, (tickItem.mark ? 2 : 1) * root.unit)
                 height: root.radius * (tickItem.mark ? 0.06 : 0.025)
                 x: -width / 2
                 y: -root.radius
@@ -112,7 +112,7 @@ WallpaperItem {
         y: root.centreY
         rotation: root.handAngle
         Rectangle {
-            width: Math.max(3, root.radius * 0.012)
+            width: Math.max(2, root.radius * 0.005)
             height: root.radius * 0.92
             radius: width / 2
             x: -width / 2
@@ -123,7 +123,7 @@ WallpaperItem {
         }
     }
     Rectangle {
-        width: root.radius * 0.04
+        width: root.radius * 0.025
         height: width
         radius: width / 2
         x: root.centreX - radius
