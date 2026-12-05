@@ -196,6 +196,23 @@ echo "motion_off=$(grep 'widget overlay falls in' "$log" | tail -n 1 | sed 's/.*
 script 'var ds = desktops(); for (var i = 0; i < ds.length; ++i) { var w = ds[i].widgets("org.ticktock.table.overlay"); for (var j = 0; j < w.length; ++j) { w[j].remove(); } }' >/dev/null
 sleep 4
 echo "shortcut_back=$(script 'var s = ""; var ds = desktops(); for (var i = 0; i < ds.length; ++i) { var w = ds[i].widgets("org.ticktock.table.overlay"); for (var j = 0; j < w.length; ++j) { if (w[j].globalShortcut != "") { s += String(w[j].globalShortcut); } } } print(s)' | tr -d ' ')" >>"$r"
+# Manage widgets after a restart (the maintainer's crash, 2026-12-04): the
+# saved overlay then has a widget container of its own, and the lift must not
+# take it along. With widgets on the Table, plasmashell stays up and quiet.
+script 'var ds = desktops(); for (var i = 0; i < ds.length; ++i) { ds[i].addWidget("org.kde.plasma.calendar", 160, 224, 416, 288); ds[i].addWidget("org.kde.plasma.notes", 624, 224, 320, 320); }' >/dev/null
+sleep 8
+kill $pid; wait $pid 2>/dev/null
+log="$h/plasmashell.restart.log"
+QML_IMPORT_PATH="$TT_QMLPATH" TICKTOCK_INPUT_MATRIX="$TT_MATRIX" QT_FORCE_STDERR_LOGGING=1 QT_LOGGING_RULES="js.debug=true;qml.debug=true" \
+    plasmashell --no-respawn -p org.ticktock.desktop >"$log" 2>&1 &
+pid=$!
+waitlog "widget overlay ready" 40
+sleep 6
+overlay Summon ""
+sleep 4
+overlay Summon ""
+sleep 2
+echo "restart_summon=$(kill -0 $pid 2>/dev/null && echo alive || echo dead) $(grep -c 'widget overlay shown' "$log" | sed 's/^[1-9].*/shown/') $(grep -c 'RangeError' "$log")" >>"$r"
 kill $pid 2>/dev/null
 wait $pid 2>/dev/null
 exit 0
@@ -230,6 +247,7 @@ check '^motion=280 ms 240 ms$' "the overlay did not rise and fall at the standar
 check '^motion_off=0 ms 1$' "with animations off the overlay did not close at once"
 check '^on_again=1$' "the summon turned on again did not open the overlay"
 check '^shortcut_back=Meta\+Space$' "an overlay added again did not get Meta+Space (on one screen only)"
+check '^restart_summon=alive shown 0$' "after a restart, summoning the overlay crashed plasmashell or overflowed its stack"
 if [ "$ok" = 1 ]; then
     echo "ok: a tap opens the overlay on the screen in use and a second closes it; held, it opens on every screen"
     exit 0
