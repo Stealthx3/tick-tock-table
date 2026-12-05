@@ -225,14 +225,23 @@ if [ -n "$TT_CONTEXTPIES" ] && [ -x "$TT_CONTEXTPIES" ]; then
     # Idle, the hub shows the pie's title (the file). Only once the pointer has
     # left the hub and come back is it aimed, and reads "Home".
     echo "file_pie_for=$(grep 'file pie asked for' "$log" | tail -n 1 | sed 's/.*: //')" >>"$r"
-    # Far past the rim and back, until the hub reads as aimed: a slow machine
-    # may not have the pie's surface under the pointer yet.
-    if [ -n "$at" ]; then
-        x=${at%,*}; y=${at#*,}
-        for i in $(seq 1 8); do
-            "$TT_FAKE" move $(( x - 200 )) "$y" sleep 300 move $(( x - 350 )) "$y" sleep 500 \
-                move $(( x - 120 )) "$y" sleep 300 move "$x" "$y" sleep 800
+    # Far past the rim, then back onto the home dot: a hollow ring reads
+    # "Home" only within a few pixels of the pie's own centre (rule 2.32),
+    # which need not be the icon's logged position.
+    center=$(cprop PieCenter)
+    echo "file_pie_center=$center icon=$at" >>"$r"
+    if [ -n "$center" ]; then
+        x=${center%,*}; y=${center#*,}
+        "$TT_FAKE" move $(( x - 300 )) "$y" sleep 600
+        # Not checked: it tells a lost pointer from a missed dot in a CI log
+        # (outside, the hub reads the aimed slice's name).
+        echo "file_pie_hub_out=$(cprop Hub)" >>"$r"
+        "$TT_FAKE" move "$x" "$y"
+        for i in $(seq 1 25); do
             case "$(cprop Hub)" in Home*) break ;; esac
+            sleep 0.4
+            # Nudged within the dot, in case the move was lost.
+            "$TT_FAKE" move $(( x + i % 2 )) "$y"
         done
     fi
     echo "file_pie_hub_back=$(cprop Hub)" >>"$r"
