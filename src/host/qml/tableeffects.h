@@ -8,6 +8,7 @@
 #pragma once
 
 #include <QObject>
+#include <QUrl>
 #include <qqmlregistration.h>
 
 class TableEffects : public QObject
@@ -24,4 +25,11 @@ public:
 
     /// Blurs what is behind `window` (a QWindow), all of it, or stops.
     Q_INVOKABLE void blurBehind(QObject *window, bool on) const;
+
+    /// Loads the KWin script at `script` (a file URL) that keeps The Timepiece
+    /// above the Table's full-screen surfaces. Once per process.
+    Q_INVOKABLE void keepTimepieceAbove(const QUrl &script);
+
+private:
+    bool m_keeping = false;
 };
