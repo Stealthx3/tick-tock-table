@@ -1,11 +1,10 @@
 # Status
 
-## The Timepiece stays above the widget overlay: in review
+## The widget overlay and The Timepiece: in review
 
-- **Cause:** the overlay and The Timepiece are both layer-shell "top" surfaces; the overlay is mapped (and clicked) later, so KWin stacked it above and covered the way back.
-- **Fix:** the overlay loads a small KWin script (`code/keep-timepiece-above.js`) that raises The Timepiece whenever a full-screen plasmashell surface ends up above it. Checked in a nested session on the Dell with a note widget over The Timepiece's spot.
-- `home.table` does not open the overlay; show desktop alone did not hide The Timepiece in the nested session (no windows open).
-- **Open:** widgets still lie under The Timepiece where they overlap it. No document says whether widgets keep clear of its footprint or it moves for them.
+- **Decisions (maintainer, 2026-12-04):** the called widget overlay covers The Timepiece like any window, and widgets stay where they lie (no nudging). The script that raised The Timepiece above the overlay is removed; the overlay surface is mapped only while called.
+- **The Timepiece vanishing on `home.table` is not the overlay** (never opened, per the journal). KWin's "show desktop" hides every surface that is not a dock or desktop, The Timepiece's included (reproduced nested).
+- **Interface need (timepiece):** layer-shell scope `dock` for its surface, which KWin does not hide (or home-search stops using "show desktop"). The Table cannot fix it.
 
 ## The artbook walk (plan task 7.5): in review
 

@@ -93,8 +93,6 @@ ContainmentItem {
             overlayWindow.screen = screen;
         }
         root.table.liftInto(liftArea);
-        // The Timepiece stays above the overlay (it is the way back).
-        Host.TableEffects.keepTimepieceAbove(Qt.resolvedUrl("../code/keep-timepiece-above.js"));
         overlayWindow.visible = true;
         // The windows behind are blurred as well as dimmed (case study p. 59:
         // KWin's blur effect). The book's 24 px cannot be asked per window:
