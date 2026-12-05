@@ -208,7 +208,7 @@ echo "card_id=$(script 'var d = desktops()[0]; var w = d.widgets("org.kde.plasma
 # (exit check 5.5), not the card's widget pie; on blank space in the card the
 # widget pie stays (the removal below). Needs context pies' host.
 if [ -n "$TT_CONTEXTPIES" ] && [ -x "$TT_CONTEXTPIES" ]; then
-    QML_IMPORT_PATH="$TT_QMLPATH" "$TT_CONTEXTPIES" >"$h/contextpies.log" 2>&1 &
+    TICKTOCK_INPUT_MATRIX="$TT_MATRIX" QML_IMPORT_PATH="$TT_QMLPATH" "$TT_CONTEXTPIES" >"$h/contextpies.log" 2>&1 &
     cp_pid=$!
     for i in $(seq 1 50); do
         dbus-send --session --print-reply --dest=org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus.NameHasOwner string:org.ticktock.ContextPies 2>/dev/null | grep -q true && break
