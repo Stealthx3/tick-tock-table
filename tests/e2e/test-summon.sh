@@ -208,10 +208,24 @@ QML_IMPORT_PATH="$TT_QMLPATH" TICKTOCK_INPUT_MATRIX="$TT_MATRIX" QT_FORCE_STDERR
 pid=$!
 waitlog "widget overlay ready" 40
 sleep 6
+# The overlay's surfaces, as KWin has them: one while called, none (unmapped,
+# covering nothing) when dismissed.
+surfaces() {
+    cat >"$h/surfaces.js" <<JS
+print("TTSURF $1 " + workspace.stackingOrder.filter(w => String(w.resourceClass) === "plasmashell" && w.layer === 3 && !w.dock && !w.popupWindow && w.frameGeometry.width >= w.output.geometry.width && w.frameGeometry.height >= w.output.geometry.height).length);
+JS
+    dbus-send --session --print-reply --dest=org.kde.KWin /Scripting org.kde.kwin.Scripting.unloadScript string:ttsurf >/dev/null 2>&1
+    dbus-send --session --print-reply --dest=org.kde.KWin /Scripting org.kde.kwin.Scripting.loadScript string:"$h/surfaces.js" string:ttsurf >/dev/null 2>&1
+    dbus-send --session --print-reply --dest=org.kde.KWin /Scripting org.kde.kwin.Scripting.start >/dev/null 2>&1
+    sleep 1
+    echo "surfaces_$1=$(grep -o "TTSURF $1 [0-9]*" "$h/kwin.log" | tail -n 1 | sed 's/.* //')" >>"$r"
+}
 overlay Summon ""
 sleep 4
+surfaces called
 overlay Summon ""
 sleep 2
+surfaces dismissed
 echo "restart_summon=$(kill -0 $pid 2>/dev/null && echo alive || echo dead) $(grep -c 'widget overlay shown' "$log" | sed 's/^[1-9].*/shown/') $(grep -c 'RangeError' "$log")" >>"$r"
 kill $pid 2>/dev/null
 wait $pid 2>/dev/null
@@ -222,7 +236,7 @@ chmod +x "$home/session.sh"
 TT_HOME="$home" TT_QMLPATH="$QMLPATH" TT_MATRIX="$MATRIX" TT_FAKE="$FAKE" TT_WIDGET="$WIDGET" \
 XDG_CONFIG_HOME="$home/config" XDG_DATA_HOME="$home/data" XDG_CACHE_HOME="$home/cache" XDG_STATE_HOME="$home/state" \
 XDG_RUNTIME_DIR="$home/runtime" XDG_DATA_DIRS="$home/share:$STAGE:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}" \
-KWIN_WAYLAND_NO_PERMISSION_CHECKS=1 LIBGL_ALWAYS_SOFTWARE=1 \
+KWIN_WAYLAND_NO_PERMISSION_CHECKS=1 LIBGL_ALWAYS_SOFTWARE=1 QT_FORCE_STDERR_LOGGING=1 QT_LOGGING_RULES="js.debug=true;kwin_scripting.debug=true" \
     timeout 200 dbus-run-session -- kwin_wayland --virtual --output-count 2 --width 1280 --height 800 --no-lockscreen \
     --exit-with-session "$home/session.sh" >"$home/kwin.log" 2>&1
 
@@ -246,6 +260,8 @@ check '^off=0 ignored$' "a summon turned off in ticktockrc still opened the over
 check '^motion=280 ms 240 ms$' "the overlay did not rise and fall at the standard speed"
 check '^motion_off=0 ms 1$' "with animations off the overlay did not close at once"
 check '^on_again=1$' "the summon turned on again did not open the overlay"
+check '^surfaces_called=1$' "the called overlay is not one surface above the windows"
+check '^surfaces_dismissed=0$' "the dismissed overlay still has a surface mapped"
 check '^shortcut_back=Meta\+Space$' "an overlay added again did not get Meta+Space (on one screen only)"
 check '^restart_summon=alive shown 0$' "after a restart, summoning the overlay crashed plasmashell or overflowed its stack"
 if [ "$ok" = 1 ]; then
