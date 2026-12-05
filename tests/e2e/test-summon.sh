@@ -195,6 +195,7 @@ echo "motion_off=$(grep 'widget overlay falls in' "$log" | tail -n 1 | sed 's/.*
 # (layout.js runs only once).
 script 'var ds = desktops(); for (var i = 0; i < ds.length; ++i) { var w = ds[i].widgets("org.ticktock.table.overlay"); for (var j = 0; j < w.length; ++j) { w[j].remove(); } }' >/dev/null
 sleep 4
+echo "above_script=$(dbus-send --session --print-reply=literal --dest=org.kde.KWin /Scripting org.kde.kwin.Scripting.isScriptLoaded string:ticktock-table-timepiece-above | tr -s ' ')" >>"$r"
 echo "shortcut_back=$(script 'var s = ""; var ds = desktops(); for (var i = 0; i < ds.length; ++i) { var w = ds[i].widgets("org.ticktock.table.overlay"); for (var j = 0; j < w.length; ++j) { if (w[j].globalShortcut != "") { s += String(w[j].globalShortcut); } } } print(s)' | tr -d ' ')" >>"$r"
 # Manage widgets after a restart (the maintainer's crash, 2026-12-04): the
 # saved overlay then has a widget container of its own, and the lift must not
@@ -246,6 +247,7 @@ check '^off=0 ignored$' "a summon turned off in ticktockrc still opened the over
 check '^motion=280 ms 240 ms$' "the overlay did not rise and fall at the standard speed"
 check '^motion_off=0 ms 1$' "with animations off the overlay did not close at once"
 check '^on_again=1$' "the summon turned on again did not open the overlay"
+check '^above_script=.*true' "the script that keeps The Timepiece above the overlay is not loaded"
 check '^shortcut_back=Meta\+Space$' "an overlay added again did not get Meta+Space (on one screen only)"
 check '^restart_summon=alive shown 0$' "after a restart, summoning the overlay crashed plasmashell or overflowed its stack"
 if [ "$ok" = 1 ]; then
