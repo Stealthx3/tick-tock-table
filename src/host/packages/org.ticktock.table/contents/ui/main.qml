@@ -1007,7 +1007,29 @@ ContainmentItem {
     }
 
     /// Called by the overlay: hands it the widget layer, or takes it back.
+    /// Takes the overlay applet's container, if the layout made one, out of
+    /// the widget layer. That container holds the overlay itself, so lifting
+    /// the layer into the overlay would put the overlay inside its own window:
+    /// Kirigami's theme then propagates in a circle and plasmashell dies of a
+    /// stack overflow (the maintainer's session, 2026-12-04, after a restart).
+    function parkOverlayHost() {
+        const kids = appletsLayout.children;
+        for (let i = kids.length - 1; i >= 0; --i) {
+            if (kids[i].isOverlayHost === true) {
+                kids[i].parent = overlayHolder;
+                console.info("tick-tock-table: overlay's own container set aside");
+            }
+        }
+    }
+
+    /// Never shown (see parkOverlayHost).
+    Item {
+        id: overlayHolder
+        visible: false
+    }
+
     function liftInto(target) {
+        root.parkOverlayHost();
         widgetLayer.parent = target;
         root.lifted = true;
     }
@@ -1166,7 +1188,10 @@ ContainmentItem {
                     // Overlay only (rule 2.39): shown only while lifted.
                     visible: !isOverlayHost && (root.lifted || root.overlayOnlyWidgets.indexOf(widgetId) < 0)
                     enabled: !isOverlayHost
-                    onAppletChanged: applet.visible = true
+                    onAppletChanged: {
+                        applet.visible = true;
+                        Qt.callLater(root.parkOverlayHost);
+                    }
                     onEditModeChanged: root.resizing = editMode ? container : (root.resizing === container ? null : root.resizing)
 
                     // The pie wins (maintainer decision, open point 15): a
