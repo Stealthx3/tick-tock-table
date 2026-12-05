@@ -71,10 +71,10 @@ DialTint dialTint(int hour, int minute)
     t.glowOpacity = from.tint.glowOpacity + (to.tint.glowOpacity - from.tint.glowOpacity) * w;
     t.dial = White;
     t.hand = Amber;
-    t.ringOpacity = 0.05;
-    t.tickOpacity = 0.045;
-    t.markOpacity = 0.09;
-    t.handOpacity = 0.10;
+    t.ringOpacity = 0.035;
+    t.tickOpacity = 0.025;
+    t.markOpacity = 0.05;
+    t.handOpacity = 0.07;
     return t;
 }
 
