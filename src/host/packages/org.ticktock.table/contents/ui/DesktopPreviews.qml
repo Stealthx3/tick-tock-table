@@ -63,6 +63,7 @@ Row {
             width: strip.previewWidth
             height: strip.previewHeight
             radius: 10
+            antialiasing: true
             color: Qt.rgba(0.1, 0.1, 0.12, 0.85)
             // The current desktop: an outline in Plasma's highlight colour (rule
             // 5.8; decision 43, 2026-12-01, which accepts the overlap with rule
@@ -94,6 +95,8 @@ Row {
                     y: (g.y - strip.screenGeometry.y) * sy
                     width: g.width * sx
                     height: g.height * sy
+                    // Fractional places and sizes: smooth edges, not snapped ones.
+                    antialiasing: true
                     color: Qt.rgba(1, 1, 1, 0.12)
                     border.width: 1
                     border.color: Qt.rgba(1, 1, 1, 0.5)
