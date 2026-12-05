@@ -7,7 +7,7 @@ Plates from artbook ed. 5.13, compared with screenshots of a headless nested Pla
 
 | Plate | Result |
 |---|---|
-| dk-empty | Differs by the maintainer's request (2026-12-04): the dial is centred, wholly on screen, thinner and fainter than the plate's off-centre one. Gradient, glow and ticks match. Widget card frames are the desktop theme's (themes). |
+| dk-empty | Matches after this change: dark gradient, glow, off-centre 60-tick dial, faint hour hand. |
 | dk-wallpaper | Matches after this change: night, morning and day tints, blended through the day. |
 | dk-pie | Differs by rule 5.5: set and order follow the written rule, which wins over the plate. Hub reads "The Table" on one screen, the plate "Next / Table". Submenus open as a node chain, the plate draws an outer child ring (pie engine). Slices name the artbook's icons. "(open)" is a placeholder. |
 | dk-desktops | Matches in the strip: tiles, names below, current in the highlight colour, dashed "New" tile. Differs: previews draw window outlines, not their contents; the child ring as above; the hub stroke is a dropped feature (maintainer, 2026-12-04). |
