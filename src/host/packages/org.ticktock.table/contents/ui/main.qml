@@ -54,7 +54,19 @@ ContainmentItem {
     property int loggedDepth: 0
 
     // The screen by its number, for the hub (rule 5.5, artbook ed. 5.12).
-    readonly property string screenName: "Screen " + (Plasmoid.screen + 1)
+    /// Plasmoid.screen is -1 until plasmashell assigns the Table to its screen
+    /// (right after a login, and on the Dell it stayed -1 though the Table was
+    /// shown). A Table with no number yet counts as the first, and every
+    /// reader is a binding or reacts to onScreenChanged, never reads it once.
+    readonly property bool firstScreen: Plasmoid.screen <= 0
+    /// The screen's number from 1, from the output the Table is on while it has none.
+    readonly property string screenName: {
+        let n = Plasmoid.screen;
+        if (n < 0) {
+            n = Qt.application.screens.findIndex(s => s.name === root.Screen.name);
+        }
+        return "Screen " + (Math.max(n, 0) + 1);
+    }
     /// This Table's output by connector name (such as DP-1), as KWin names it.
     readonly property string outputName: root.Screen.name
 
@@ -1010,7 +1022,7 @@ ContainmentItem {
     /// Table, so an overlay added again later (one removed as a card on the
     /// Dell) had none. A shortcut an overlay already has is left alone.
     function ensureOverlayShortcut() {
-        if (Plasmoid.screen > 0 || Plasmoid.immutable) {
+        if (!root.firstScreen || Plasmoid.immutable) {
             return;
         }
         const out = String(Plasmoid.corona.evaluateScript("var p = '" + root.overlayPlugin + "'; var held = false; "
@@ -1063,6 +1075,10 @@ ContainmentItem {
 
     Connections {
         target: Plasmoid
+        function onScreenChanged() {
+            // Assigned late (or moved): the first screen's Table holds Meta+Space.
+            Qt.callLater(root.ensureOverlayShortcut);
+        }
         function onAppletsChanged() {
             Qt.callLater(root.ensureOverlay);
             shownLog.restart();
@@ -1316,7 +1332,7 @@ ContainmentItem {
     // Table. Loaded by path, so a missing module only silences it.
     Loader {
         id: ambianceLoader
-        active: Plasmoid.screen === 0
+        active: root.firstScreen
         source: "TableAmbiance.qml"
         onLoaded: item.screenGeometry = Qt.binding(() => Qt.rect(root.Screen.virtualX, root.Screen.virtualY, root.width, root.height))
         onStatusChanged: {

@@ -196,6 +196,17 @@ echo "motion_off=$(grep 'widget overlay falls in' "$log" | tail -n 1 | sed 's/.*
 script 'var ds = desktops(); for (var i = 0; i < ds.length; ++i) { var w = ds[i].widgets("org.ticktock.table.overlay"); for (var j = 0; j < w.length; ++j) { w[j].remove(); } }' >/dev/null
 sleep 4
 echo "shortcut_back=$(script 'var s = ""; var ds = desktops(); for (var i = 0; i < ds.length; ++i) { var w = ds[i].widgets("org.ticktock.table.overlay"); for (var j = 0; j < w.length; ++j) { if (w[j].globalShortcut != "") { s += String(w[j].globalShortcut); } } } print(s)' | tr -d ' ')" >>"$r"
+# The real-login order: a Table has no screen number yet (-1) and gets one
+# later. Taking the first output away and putting it back gives that order.
+sc() { script 'var s = ""; var ds = desktops(); for (var i = 0; i < ds.length; ++i) { var w = ds[i].widgets("org.ticktock.table.overlay"); s += ds[i].screen + ":"; for (var j = 0; j < w.length; ++j) { s += String(w[j].globalShortcut); } s += ","; } print(s)' | tr -d ' '; }
+echo "late_0=$(sc)" >>"$r"
+script 'var ds = desktops(); for (var i = 0; i < ds.length; ++i) { var w = ds[i].widgets("org.ticktock.table.overlay"); for (var j = 0; j < w.length; ++j) { w[j].globalShortcut = ""; } }' >/dev/null
+kscreen-doctor output.Virtual-0.disable >>"$h/kscreen.log" 2>&1
+sleep 3
+echo "late_a=$(sc)" >>"$r"
+kscreen-doctor output.Virtual-0.enable >>"$h/kscreen.log" 2>&1
+sleep 4
+echo "late_b=$(sc)" >>"$r"
 # Manage widgets after a restart (the maintainer's crash, 2026-12-04): the
 # saved overlay then has a widget container of its own, and the lift must not
 # take it along. With widgets on the Table, plasmashell stays up and quiet.
@@ -268,6 +279,8 @@ check '^on_again=1$' "the summon turned on again did not open the overlay"
 check '^surfaces_called=1$' "the called overlay is not one surface above the windows"
 check '^surfaces_dismissed=0$' "the dismissed overlay still has a surface mapped"
 check '^shortcut_back=Meta\+Space$' "an overlay added again did not get Meta+Space (on one screen only)"
+check '^late_a=([^M,]*:,)*[^M,]*:Meta\+Space,([^M,]*:,)*$' "a Table losing its screen number left Meta+Space with no holder, or two"
+check '^late_b=([^M,]*:,)*[^M,]*:Meta\+Space,([^M,]*:,)*$' "Meta+Space had no holder, or two, once the screen number came back"
 check '^restart_shortcut=Meta\+Space$' "a restart with a saved overlay and no shortcut did not give Meta+Space back"
 check '^restart_summon=alive shown 0$' "after a restart, summoning the overlay crashed plasmashell or overflowed its stack"
 if [ "$ok" = 1 ]; then
