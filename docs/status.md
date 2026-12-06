@@ -1,5 +1,10 @@
 # Status
 
+## Phase 7.2 crash recovery: proved, in review
+
+- `e2e.crash`: SIGSEGV on plasmashell in the nested session (two outputs, two widgets per Table), started again as the unit does (Restart=always; nested, the test restarts it). After the crash: back in 5 s, the Tables on the same screens (none at -1), every widget where it was, Meta+Space held by exactly one overlay, the overlay opens and closes by summon and by its global shortcut. Nothing needed fixing: the Table keeps its state in plasmashell's saved config, so a restart is a normal start.
+- Not provable nested: DrKonqi's report, and the real unit. On the Dell the screen stayed -1 only while kactivitymanagerd had no current activity (shell#63).
+
 ## Widgets packed in the corner after a login: fixed, in review
 
 - **Cause:** with no screen yet (-1) the Table's `screenGeometry` is 0x0, so its layout was saved under `ItemGeometries-0x0` (the Dell holds the real positions there). Once the screen was real the layout looked up `ItemGeometries-1366x768`, found nothing and packed the widgets into the top-left, saving that over the 1366x768 and Horizontal keys. The Table kept its old places until the overlay's lift made it lay out again, so the overlay showed the packed ones.
