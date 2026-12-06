@@ -1,5 +1,11 @@
 # Status
 
+## Meta+Space on the Dell after a login: fixed, in review
+
+- **Cause:** on the Dell the Table's `Plasmoid.screen` is **-1** after a login (the journal says "Screen 0", which is screen -1 plus 1; the script API shows the Table with `screen=-1`), though the Table is shown. #68's `ensureOverlayShortcut` returned at once for any screen but 0, so it never ran there; the overlay kept no shortcut (read-only: its `globalShortcut` is empty, kglobalaccel has no Meta+Space). Nested the screen is 0, so the tests passed.
+- **Fix:** only a Table on a screen above 0 leaves the shortcut to the first Table; a Table with no number counts as the first. `e2e.summon` also checks that a restart gives Meta+Space back to a saved overlay with none.
+- **Open:** the theme's ambiance loader is `active: Plasmoid.screen === 0`, so on the Dell it is probably silent for the same reason; not changed here.
+
 ## The widget overlay and The Timepiece: in review
 
 - **Purpose (maintainer, 2026-12-04):** the overlay only brings the Table's widgets to the front so they can be used. `e2e.summon` checks it has one surface while called and none when dismissed; `home.table` does not call it.
