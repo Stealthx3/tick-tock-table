@@ -83,7 +83,7 @@ start() { # LOGFILE
 state() { # screens, shortcut holders and widgets of every Table, as one line
     script 'var s = ""; var ds = desktops(); for (var i = 0; i < ds.length; ++i) { var w = ds[i].widgets("org.ticktock.table.overlay"); s += ds[i].screen + ":"; for (var j = 0; j < w.length; ++j) { s += String(w[j].globalShortcut); } s += ","; } print(s)' | tr -d ' '
 }
-placed() { grep 'widgets shown: org' "$1" | sed 's/.*widgets shown: //' | sort -u | tr '\n' '|'; }
+placed() { grep 'widgets shown: org' "$1" | sed 's/.*widgets shown: //' | tail -n 1 | sed 's/$/|/'; }
 shown() { grep -c 'widget overlay shown' "$log"; }
 hidden() { grep -c 'widget overlay hidden' "$log"; }
 overlay() {
@@ -102,8 +102,10 @@ done
 echo "layout=$answer" >>"$r"
 waitlog "widget overlay ready" 20
 sleep 2
-script 'var ds = desktops(); for (var i = 0; i < ds.length; ++i) { ds[i].addWidget("org.kde.plasma.calendar", 160, 224, 416, 288); ds[i].addWidget("org.kde.plasma.notes", 624, 224, 320, 320); }' >/dev/null
-sleep 8
+script 'var ds = desktops(); for (var i = 0; i < ds.length; ++i) { ds[i].addWidget("org.kde.plasma.calendar", 160, 224, 416, 288); ds[i].addWidget("org.kde.plasma.analogclock", 624, 224, 320, 320); }' >/dev/null
+# Wait for both widgets to be laid out (up to 30 s), not a fixed time.
+for i in $(seq 1 60); do [ "$(placed "$log" | tr '|' '\n' | grep -c 'analogclock')" -ge 1 ] && break; sleep 0.5; done
+sleep 2
 echo "before_state=$(state)" >>"$r"
 echo "before_places=$(placed "$log")" >>"$r"
 
@@ -131,7 +133,9 @@ fi
 waitlog "widget overlay ready" 40
 t1=$(date +%s)
 echo "back_in=$((t1 - t0))" >>"$r"
-sleep 6
+# Back when the same widgets are laid out again (up to 30 s).
+for i in $(seq 1 60); do [ "$(placed "$log")" = "$(placed "$h/plasmashell.log")" ] && break; sleep 0.5; done
+sleep 3
 echo "after_state=$(state)" >>"$r"
 echo "after_places=$(placed "$log")" >>"$r"
 before=$(shown)
