@@ -212,17 +212,37 @@ echo "late_b=$(sc)" >>"$r"
 # take it along. With widgets on the Table, plasmashell stays up and quiet.
 script 'var ds = desktops(); for (var i = 0; i < ds.length; ++i) { ds[i].addWidget("org.kde.plasma.calendar", 160, 224, 416, 288); ds[i].addWidget("org.kde.plasma.notes", 624, 224, 320, 320); }' >/dev/null
 sleep 8
+# The widgets keep their places through a Table that loses its screen and gets
+# it back (the Dell after a login: the layout was saved under a 0x0 screen and
+# packed into the corner once the screen was real), and through the overlay.
+shownset() { grep 'widgets shown: org' "$log" | sed 's/.*widgets shown: //' | sort -u | wc -l | tr -d ' '; }
+echo "places_before=$(shownset)" >>"$r"
+kscreen-doctor output.Virtual-0.disable >>"$h/kscreen.log" 2>&1
+sleep 3
+kscreen-doctor output.Virtual-0.enable >>"$h/kscreen.log" 2>&1
+sleep 4
+overlay Summon Virtual-1
+sleep 3
+overlay Summon ""
+sleep 3
+echo "places_after=$(shownset)" >>"$r"
 # A saved overlay with no shortcut (the Dell after a reboot, 2026-12-05): the
 # restart below must give Meta+Space back.
 script 'var ds = desktops(); for (var i = 0; i < ds.length; ++i) { var w = ds[i].widgets("org.ticktock.table.overlay"); for (var j = 0; j < w.length; ++j) { w[j].globalShortcut = ""; } }' >/dev/null
 sleep 1
 kill $pid; wait $pid 2>/dev/null
+# The layout as the Dell had it: saved under the 0x0 key (the Table had no
+# screen when it was laid out), none for the real screen size.
+cfg="$h/config/plasma-org.ticktock.desktop-appletsrc"
+sed -i -e 's/^ItemGeometries-[1-9][0-9]*x[1-9][0-9]*=/ItemGeometries-0x0=/' -e '/^ItemGeometriesHorizontal=/d' "$cfg"
+echo "seeded_0x0=$(grep -c '^ItemGeometries-0x0=' "$cfg")" >>"$r"
 log="$h/plasmashell.restart.log"
 QML_IMPORT_PATH="$TT_QMLPATH" TICKTOCK_INPUT_MATRIX="$TT_MATRIX" QT_FORCE_STDERR_LOGGING=1 QT_LOGGING_RULES="js.debug=true;qml.debug=true" \
     plasmashell --no-respawn -p org.ticktock.desktop >"$log" 2>&1 &
 pid=$!
 waitlog "widget overlay ready" 40
 sleep 6
+echo "restart_places=$(grep -c 'widgets shown: org.kde.plasma.calendar@160,224 416x288' "$log" | sed 's/^[1-9].*/1/')" >>"$r"
 echo "restart_shortcut=$(script 'var s = ""; var ds = desktops(); for (var i = 0; i < ds.length; ++i) { var w = ds[i].widgets("org.ticktock.table.overlay"); for (var j = 0; j < w.length; ++j) { if (w[j].globalShortcut != "") { s += String(w[j].globalShortcut); } } } print(s)' | tr -d ' ')" >>"$r"
 # The overlay's surfaces, as KWin has them: one while called, none (unmapped,
 # covering nothing) when dismissed.
@@ -281,6 +301,10 @@ check '^surfaces_dismissed=0$' "the dismissed overlay still has a surface mapped
 check '^shortcut_back=Meta\+Space$' "an overlay added again did not get Meta+Space (on one screen only)"
 check '^late_a=([^M,]*:,)*[^M,]*:Meta\+Space,([^M,]*:,)*$' "a Table losing its screen number left Meta+Space with no holder, or two"
 check '^late_b=([^M,]*:,)*[^M,]*:Meta\+Space,([^M,]*:,)*$' "Meta+Space had no holder, or two, once the screen number came back"
+check '^places_before=1$' "the widgets were not laid out the same on both Tables"
+check '^places_after=1$' "the widgets moved when a Table lost its screen and got it back, or in the overlay"
+check '^seeded_0x0=[1-9]' "the saved layout could not be set up for the restart check"
+check '^restart_places=1$' "widgets saved under the 0x0 key were packed into the corner after a restart"
 check '^restart_shortcut=Meta\+Space$' "a restart with a saved overlay and no shortcut did not give Meta+Space back"
 check '^restart_summon=alive shown 0$' "after a restart, summoning the overlay crashed plasmashell or overflowed its stack"
 if [ "$ok" = 1 ]; then

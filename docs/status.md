@@ -1,5 +1,12 @@
 # Status
 
+## Widgets packed in the corner after a login: fixed, in review
+
+- **Cause:** with no screen yet (-1) the Table's `screenGeometry` is 0x0, so its layout was saved under `ItemGeometries-0x0` (the Dell holds the real positions there). Once the screen was real the layout looked up `ItemGeometries-1366x768`, found nothing and packed the widgets into the top-left, saving that over the 1366x768 and Horizontal keys. The Table kept its old places until the overlay's lift made it lay out again, so the overlay showed the packed ones.
+- **Fix:** the layout key uses the output's own size while `screenGeometry` is empty (nothing is saved under 0x0 any more), the layout waits while there is no size, and the fallback key is the 0x0 one, so layouts made before are found again. `e2e.summon` seeds a saved layout under 0x0 and checks the widgets come back in place after a restart, and in place after a screen was lost and given back, and in the overlay.
+- **Dim:** checked: the overlay's dim is rgba(6,8,12,0.62) over the Table (pixel (16,32,44) becomes (8,18,27)); the Table behind is simply a dark dial.
+- **One manual step on the Dell:** its saved 1366x768 and Horizontal lines are the packed ones and win over the fallback. Delete those two `ItemGeometries` lines in `plasma-org.ticktock.desktop-appletsrc` with plasmashell stopped; the 0x0 line gives the places back.
+
 ## Screen -1 after a login: the Table reacts, in review
 
 - `Plasmoid.screen` is -1 until plasmashell assigns the Table (on the Dell it stayed -1 though the Table was shown). The Table now has one `firstScreen` (screen <= 0) binding for its "first screen only" rules: Meta+Space and the theme's ambiance (silent on the Dell before). `onScreenChanged` runs the Meta+Space check again; the screen's name in the pie hub and the log is a binding that falls back to the output's index while there is no number.
