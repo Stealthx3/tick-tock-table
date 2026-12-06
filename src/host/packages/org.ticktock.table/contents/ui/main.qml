@@ -1067,10 +1067,12 @@ ContainmentItem {
         root.parkOverlayHost();
         widgetLayer.parent = target;
         root.lifted = true;
+        shownLog.restart();
     }
     function putBack() {
         widgetLayer.parent = tableArea;
         root.lifted = false;
+        shownLog.restart();
     }
 
     Connections {
@@ -1187,9 +1189,19 @@ ContainmentItem {
             ContainmentLayoutManager.AppletsLayout {
                 id: appletsLayout
                 anchors.fill: parent
-                relayoutLock: width !== root.availableScreenRect.width || height !== root.availableScreenRect.height
-                configKey: "ItemGeometries-" + Math.round(root.screenGeometry.width) + "x" + Math.round(root.screenGeometry.height)
-                fallbackConfigKey: root.availableScreenRect.width > root.availableScreenRect.height ? "ItemGeometriesHorizontal" : "ItemGeometriesVertical"
+                relayoutLock: width !== root.availableScreenRect.width || height !== root.availableScreenRect.height || keySize.width <= 0
+                // The layout is keyed by the screen's size. A Table with no
+                // screen yet (-1) has a 0x0 screenGeometry; the output's own
+                // size stands in, so nothing is saved under 0x0 (the Dell,
+                // 2026-12-05: positions saved there were lost, and the widgets
+                // packed into the corner once the screen was real).
+                readonly property size keySize: root.screenGeometry.width > 0 && root.screenGeometry.height > 0
+                    ? Qt.size(root.screenGeometry.width, root.screenGeometry.height) : Qt.size(root.Screen.width, root.Screen.height)
+                configKey: "ItemGeometries-" + Math.round(keySize.width) + "x" + Math.round(keySize.height)
+                // What a size with no layout of its own starts from. The
+                // 0x0 key is where earlier versions saved layouts made before
+                // the Table had a screen, so they are found again.
+                fallbackConfigKey: "ItemGeometries-0x0"
                 containment: Plasmoid
                 containmentItem: root
                 // The overlay is a containment held by the Table, not a widget
