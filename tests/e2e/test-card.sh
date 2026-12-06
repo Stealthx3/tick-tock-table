@@ -225,16 +225,28 @@ echo "card_id=$(script 'var d = desktops()[0]; var w = d.widgets("org.kde.plasma
 if [ -n "$TT_CONTEXTPIES" ] && [ -x "$TT_CONTEXTPIES" ]; then
     TICKTOCK_INPUT_MATRIX="$TT_MATRIX" QML_IMPORT_PATH="$TT_QMLPATH" "$TT_CONTEXTPIES" >"$h/contextpies.log" 2>&1 &
     cp_pid=$!
-    for i in $(seq 1 50); do
+    # Up to 15 s for context pies to own its bus name (a slow runner starts it late).
+    for i in $(seq 1 75); do
         dbus-send --session --print-reply --dest=org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus.NameHasOwner string:org.ticktock.ContextPies 2>/dev/null | grep -q true && break
         sleep 0.2
     done
     cprop() { dbus-send --session --print-reply=literal --dest=org.ticktock.ContextPies /ContextPies org.freedesktop.DBus.Properties.Get string:org.ticktock.ContextPies "string:$1" 2>&1 | tr -s ' \n' ' ' | sed 's/^ *variant *//; s/^[a-z]* //; s/ *$//'; }
-    items=$(grep 'card items:' "$log" | tail -n 1 | sed 's/.*card items: //')
-    at=$(echo "$items" | tr ';' '\n' | sed -n 's/^ *hello.txt@//p' | head -n 1)
+    # The card's file item has a point once the card has laid its items out:
+    # wait (up to 15 s) for a "card items:" line that names hello.txt.
+    at=""
+    for i in $(seq 1 75); do
+        items=$(grep 'card items:' "$log" | tail -n 1 | sed 's/.*card items: //')
+        at=$(echo "$items" | tr ';' '\n' | sed -n 's/^ *hello.txt@//p' | head -n 1)
+        [ -n "$at" ] && break
+        sleep 0.2
+    done
     widget_before=$(grep -c 'widget pie open at' "$log")
+    fp_before=$(grep -c 'file pie opened' "$log")
     if [ -n "$at" ]; then
-        "$TT_FAKE" move "${at%,*}" "${at#*,}" sleep 400 click right sleep 1500
+        "$TT_FAKE" move "${at%,*}" "${at#*,}" sleep 400 click right
+        # On the pie being open (up to 15 s), not a fixed time.
+        waitcount 'file pie opened' "$fp_before" || true
+        sleep 1
     fi
     echo "file_pie=$(grep -c 'file pie opened' "$log") $(cprop PieOpen) $(cprop Hub) widget=$(( $(grep -c 'widget pie open at' "$log") - widget_before ))" >>"$r"
     # Idle, the hub shows the pie's title (the file). Only once the pointer has
