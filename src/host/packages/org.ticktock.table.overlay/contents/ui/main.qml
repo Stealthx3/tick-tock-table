@@ -102,6 +102,7 @@ ContainmentItem {
         overlayWindow.requestActivate();
         liftArea.forceActiveFocus();
         root.moveTo(1, root.riseMs);
+        liftArea.Accessible.announce(qsTr("Widget overlay opened. Escape closes it."));
         console.info("tick-tock-table: widget overlay shown, lifting " + root.table.widgetCount() + " widget(s)");
     }
 
@@ -116,6 +117,7 @@ ContainmentItem {
     function hide() {
         root.closing = false;
         overlayWindow.visible = false;
+        liftArea.Accessible.announce(qsTr("Widget overlay closed."));
         if (root.table) {
             root.table.putBack();
         }
@@ -161,8 +163,9 @@ ContainmentItem {
         LayerShell.Window.keyboardInteractivity: LayerShell.Window.KeyboardInteractivityExclusive
 
         // The dim (rule 5.2 "over dimmed windows"; artbook ed. 5.12, drawn):
-        // rgba(6, 8, 12, 0.62).
+        // rgba(6, 8, 12, 0.62). Decoration: nothing for a screen reader.
         Rectangle {
+            Accessible.ignored: true
             anchors.fill: parent
             color: Qt.rgba(6 / 255, 8 / 255, 12 / 255, 0.62)
             opacity: root.rise
@@ -174,6 +177,12 @@ ContainmentItem {
             focus: true
             enabled: !root.closing
             opacity: root.rise
+            // For screen readers (plan task 7.1): one named pane holding the
+            // lifted widgets, which are Plasma's own and say their own names.
+            Accessible.role: Accessible.Pane
+            Accessible.ignored: !root.shown
+            Accessible.name: qsTr("Widget overlay")
+            Accessible.description: qsTr("Your widgets, brought to the front. Press Escape to put them back.")
             // PLACEHOLDER distance: the widgets rise to the front.
             transform: Translate { y: (1 - root.rise) * 24 }
             Keys.onEscapePressed: root.close()

@@ -1,5 +1,9 @@
 # Status
 
+## Phase 7.1 screen readers: in review
+
+- The summoned widget overlay is a described `Pane` "Widget overlay" on the AT-SPI tree (gone when closed, announced when it opens and closes); the desktop strip and the dim are ignored; the settings check box is described. `e2e.atspi` walks plasmashell's tree (skipped without at-spi2-core and python-gobject). Details: `docs/accessibility.md`.
+
 ## Phase 7.2 crash recovery: proved, in review
 
 - `e2e.crash`: SIGSEGV on plasmashell in the nested session (two outputs, two widgets per Table), started again as the unit does (Restart=always; nested, the test restarts it). After the crash: back in 5 s, the Tables on the same screens (none at -1), every widget where it was, Meta+Space held by exactly one overlay, the overlay opens and closes by summon and by its global shortcut. Nothing needed fixing: the Table keeps its state in plasmashell's saved config, so a restart is a normal start.

@@ -154,6 +154,18 @@ if(TICKTOCK_BUILD_HOST AND KWIN_WAYLAND_EXECUTABLE AND PLASMASHELL_EXECUTABLE
             "$<TARGET_PROPERTY:TickTockInputQml,SOURCE_DIR>/../../data/desktop-release1.json")
     set_tests_properties(tick-tock-table.e2e.crash PROPERTIES LABELS e2e TIMEOUT 240)
 
+    # Screen readers (plan task 7.1): the summoned widget overlay on the AT-SPI tree.
+    add_test(NAME tick-tock-table.e2e.atspi
+        COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/e2e/test-atspi.sh"
+            "${CMAKE_BINARY_DIR}/bin"
+            "${TICKTOCK_TABLE_STAGE_DIR}"
+            "${_shell_package}"
+            "${TICKTOCK_TABLE_SHELL_FILES_DIR}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/e2e/test-widget"
+            $<TARGET_FILE:table-fake-input>
+            "$<TARGET_PROPERTY:TickTockInputQml,SOURCE_DIR>/../../data/desktop-release1.json")
+    set_tests_properties(tick-tock-table.e2e.atspi PROPERTIES LABELS e2e TIMEOUT 240 SKIP_RETURN_CODE 77)
+
     # Screens (rule 5.9) and Other screen, with two virtual outputs: needs libkscreen.
     if(TICKTOCK_TABLE_WITH_KSCREEN)
         add_test(NAME tick-tock-table.e2e.screens
