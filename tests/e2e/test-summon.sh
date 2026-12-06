@@ -201,6 +201,10 @@ echo "shortcut_back=$(script 'var s = ""; var ds = desktops(); for (var i = 0; i
 # take it along. With widgets on the Table, plasmashell stays up and quiet.
 script 'var ds = desktops(); for (var i = 0; i < ds.length; ++i) { ds[i].addWidget("org.kde.plasma.calendar", 160, 224, 416, 288); ds[i].addWidget("org.kde.plasma.notes", 624, 224, 320, 320); }' >/dev/null
 sleep 8
+# A saved overlay with no shortcut (the Dell after a reboot, 2026-12-05): the
+# restart below must give Meta+Space back.
+script 'var ds = desktops(); for (var i = 0; i < ds.length; ++i) { var w = ds[i].widgets("org.ticktock.table.overlay"); for (var j = 0; j < w.length; ++j) { w[j].globalShortcut = ""; } }' >/dev/null
+sleep 1
 kill $pid; wait $pid 2>/dev/null
 log="$h/plasmashell.restart.log"
 QML_IMPORT_PATH="$TT_QMLPATH" TICKTOCK_INPUT_MATRIX="$TT_MATRIX" QT_FORCE_STDERR_LOGGING=1 QT_LOGGING_RULES="js.debug=true;qml.debug=true" \
@@ -208,6 +212,7 @@ QML_IMPORT_PATH="$TT_QMLPATH" TICKTOCK_INPUT_MATRIX="$TT_MATRIX" QT_FORCE_STDERR
 pid=$!
 waitlog "widget overlay ready" 40
 sleep 6
+echo "restart_shortcut=$(script 'var s = ""; var ds = desktops(); for (var i = 0; i < ds.length; ++i) { var w = ds[i].widgets("org.ticktock.table.overlay"); for (var j = 0; j < w.length; ++j) { if (w[j].globalShortcut != "") { s += String(w[j].globalShortcut); } } } print(s)' | tr -d ' ')" >>"$r"
 # The overlay's surfaces, as KWin has them: one while called, none (unmapped,
 # covering nothing) when dismissed.
 surfaces() {
@@ -263,6 +268,7 @@ check '^on_again=1$' "the summon turned on again did not open the overlay"
 check '^surfaces_called=1$' "the called overlay is not one surface above the windows"
 check '^surfaces_dismissed=0$' "the dismissed overlay still has a surface mapped"
 check '^shortcut_back=Meta\+Space$' "an overlay added again did not get Meta+Space (on one screen only)"
+check '^restart_shortcut=Meta\+Space$' "a restart with a saved overlay and no shortcut did not give Meta+Space back"
 check '^restart_summon=alive shown 0$' "after a restart, summoning the overlay crashed plasmashell or overflowed its stack"
 if [ "$ok" = 1 ]; then
     echo "ok: a tap opens the overlay on the screen in use and a second closes it; held, it opens on every screen"
