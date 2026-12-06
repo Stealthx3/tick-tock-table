@@ -1,5 +1,11 @@
 # Status
 
+## Screen -1 after a login: the Table reacts, in review
+
+- `Plasmoid.screen` is -1 until plasmashell assigns the Table (on the Dell it stayed -1 though the Table was shown). The Table now has one `firstScreen` (screen <= 0) binding for its "first screen only" rules: Meta+Space and the theme's ambiance (silent on the Dell before). `onScreenChanged` runs the Meta+Space check again; the screen's name in the pie hub and the log is a binding that falls back to the output's index while there is no number.
+- Other code reads the output (`Screen.name`) or `c->screen() >= 0` (TableScreens), so no other -1 reader was found. The dial wallpaper has none.
+- `e2e.summon`: with the shortcut cleared, taking the first output away and back (-1, then a number again) leaves Meta+Space with exactly one holder each time.
+
 ## Meta+Space on the Dell after a login: fixed, in review
 
 - **Cause:** on the Dell the Table's `Plasmoid.screen` is **-1** after a login (the journal says "Screen 0", which is screen -1 plus 1; the script API shows the Table with `screen=-1`), though the Table is shown. #68's `ensureOverlayShortcut` returned at once for any screen but 0, so it never ran there; the overlay kept no shortcut (read-only: its `globalShortcut` is empty, kglobalaccel has no Meta+Space). Nested the screen is 0, so the tests passed.
