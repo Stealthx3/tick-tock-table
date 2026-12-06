@@ -197,16 +197,29 @@ script 'var ds = desktops(); for (var i = 0; i < ds.length; ++i) { var w = ds[i]
 sleep 4
 echo "shortcut_back=$(script 'var s = ""; var ds = desktops(); for (var i = 0; i < ds.length; ++i) { var w = ds[i].widgets("org.ticktock.table.overlay"); for (var j = 0; j < w.length; ++j) { if (w[j].globalShortcut != "") { s += String(w[j].globalShortcut); } } } print(s)' | tr -d ' ')" >>"$r"
 # The real-login order: a Table has no screen number yet (-1) and gets one
-# later. Taking the first output away and putting it back gives that order.
+# later. Taking an output away and putting it back gives that order, where
+# KWin and Plasma do that (the Arch container's Plasma 6.8 keeps the Tables on
+# their screens; there the step is skipped, not failed). Each state is waited
+# for, not slept through.
 sc() { script 'var s = ""; var ds = desktops(); for (var i = 0; i < ds.length; ++i) { var w = ds[i].widgets("org.ticktock.table.overlay"); s += ds[i].screen + ":"; for (var j = 0; j < w.length; ++j) { s += String(w[j].globalShortcut); } s += ","; } print(s)' | tr -d ' '; }
+waitsc() { # grep -E pattern, seconds: 0 when the Tables' state matches in time
+    for i in $(seq 1 $(($2 * 2))); do sc | grep -Eq "$1" && return 0; sleep 0.5; done; return 1
+}
 echo "late_0=$(sc)" >>"$r"
 script 'var ds = desktops(); for (var i = 0; i < ds.length; ++i) { var w = ds[i].widgets("org.ticktock.table.overlay"); for (var j = 0; j < w.length; ++j) { w[j].globalShortcut = ""; } }' >/dev/null
 kscreen-doctor output.Virtual-0.disable >>"$h/kscreen.log" 2>&1
-sleep 3
-echo "late_a=$(sc)" >>"$r"
+lost=0
+if waitsc '(^|,)-1:' 10; then
+    lost=1
+    sleep 2
+    echo "late_a=$(sc)" >>"$r"
+else
+    echo "late_a=skipped: no Table lost its screen number here ($(sc))" >>"$r"
+fi
 kscreen-doctor output.Virtual-0.enable >>"$h/kscreen.log" 2>&1
-sleep 4
-echo "late_b=$(sc)" >>"$r"
+waitsc '^[0-9]+:[^,]*,[0-9]+:[^,]*,$' 10 || true
+sleep 2
+if [ "$lost" = 1 ]; then echo "late_b=$(sc)" >>"$r"; else echo "late_b=skipped" >>"$r"; fi
 # Manage widgets after a restart (the maintainer's crash, 2026-12-04): the
 # saved overlay then has a widget container of its own, and the lift must not
 # take it along. With widgets on the Table, plasmashell stays up and quiet.
@@ -299,8 +312,8 @@ check '^on_again=1$' "the summon turned on again did not open the overlay"
 check '^surfaces_called=1$' "the called overlay is not one surface above the windows"
 check '^surfaces_dismissed=0$' "the dismissed overlay still has a surface mapped"
 check '^shortcut_back=Meta\+Space$' "an overlay added again did not get Meta+Space (on one screen only)"
-check '^late_a=([^M,]*:,)*[^M,]*:Meta\+Space,([^M,]*:,)*$' "a Table losing its screen number left Meta+Space with no holder, or two"
-check '^late_b=([^M,]*:,)*[^M,]*:Meta\+Space,([^M,]*:,)*$' "Meta+Space had no holder, or two, once the screen number came back"
+check '^late_a=(skipped|([^M,]*:,)*[^M,]*:Meta\+Space,([^M,]*:,)*$)' "a Table losing its screen number left Meta+Space with no holder, or two"
+check '^late_b=(skipped|([^M,]*:,)*[^M,]*:Meta\+Space,([^M,]*:,)*$)' "Meta+Space had no holder, or two, once the screen number came back"
 check '^places_before=1$' "the widgets were not laid out the same on both Tables"
 check '^places_after=1$' "the widgets moved when a Table lost its screen and got it back, or in the overlay"
 check '^seeded_0x0=[1-9]' "the saved layout could not be set up for the restart check"
