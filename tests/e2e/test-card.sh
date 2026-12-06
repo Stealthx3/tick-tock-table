@@ -150,16 +150,31 @@ flick() {
 }
 # choose X Y SLICE [ITEM]: the Table pie at (X, Y), a flick and a click on
 # SLICE and, in its submenu, on ITEM; directions as the Table logs them.
+# Each step waits for the log line that says the pie, or its submenu, is open
+# (up to 15 s), not for a fixed time: a slow runner (Plasma 6.6 in CI) opens
+# them late.
+waitcount() { # PATTERN COUNT: until the log has more than COUNT matching lines
+    for i in $(seq 1 75); do [ "$(grep -c "$1" "$log")" -gt "$2" ] && return 0; sleep 0.2; done
+    return 1
+}
 choose() {
-    "$TT_FAKE" move "$1" "$2" sleep 300 click right sleep 700
+    opened=$(grep -c 'Table pie open at' "$log")
+    "$TT_FAKE" move "$1" "$2" sleep 300 click right sleep 300
+    waitcount 'Table pie open at' "$opened"
+    sleep 0.8
     line=$(grep 'Table pie open at' "$log" | tail -n 1 | sed 's/.*open at //; s/ hub .*//')
     angle=$(echo "${line#*:}" | tr ',' '\n' | sed -n "s/^$3@//p")
-    "$TT_FAKE" move "$1" "$2" sleep 100 $(flick "$1" "$2" "$angle") sleep 200 click left sleep 1000
+    subs=$(grep -c 'submenu .* open at' "$log")
+    "$TT_FAKE" move "$1" "$2" sleep 100 $(flick "$1" "$2" "$angle") sleep 200 click left sleep 400
     if [ -n "${4:-}" ]; then
+        waitcount 'submenu .* open at' "$subs"
+        sleep 0.8
         sub=$(grep 'submenu .* open at' "$log" | tail -n 1 | sed 's/.*open at //')
         at=${sub%%:*}; sx=${at%,*}; sy=${at#*,}
         a2=$(echo "${sub#*:}" | tr ',' '\n' | sed -n "s/^$4@//p")
         "$TT_FAKE" move "$sx" "$sy" sleep 200 $(flick "$sx" "$sy" "$a2") sleep 200 click left sleep 1500
+    else
+        sleep 0.6
     fi
 }
 
@@ -168,8 +183,8 @@ choose() {
 # and Enter keeps it.
 choose 300 450 new folder
 sleep 1
-type_name() { # only into the rename editor: keys on the bare Table start KRunner
-    if [ "$(grep -c 'renaming in the Table card' "$log")" -gt "$1" ]; then "$TT_FAKE" $2; fi
+type_name() { # only into the rename editor (waited for, up to 15 s): keys on the bare Table start KRunner
+    if waitcount 'renaming in the Table card' "$1"; then sleep 0.5; "$TT_FAKE" $2; fi
 }
 type_name 0 "key 30 sleep 80 key 48 sleep 300 key 28 sleep 1200"
 choose 300 450 new file

@@ -31,3 +31,24 @@ Widget pie (atlas, not a plate here): drawn as a full pie, not the hollow ring (
 | Pie open, submenu, aim | The pie engine's. |
 | Desktop preview strip | No motion of its own. |
 | Desktop step by a sideways stroke on the hub (dk-desktops) | Differs: the hub stroke is a dropped feature (maintainer, 2026-12-04); a slice changes the desktop. |
+
+## Close-out (plan task 7.5, 6 Dec 2026)
+
+Each row marked "differs" above, re-checked against main on 6 Dec (code, decisions and the tests; no new screenshots for the rows that did not change):
+
+| Row | Now | Why |
+|---|---|---|
+| dk-empty, dk-wallpaper | matches | The dial is unchanged except that the hour hand and its pivot are one shape (maintainer, 2026-12-04; #67). |
+| dk-pie: slice set and order | decided | Rule 5.5 wins over the plate; recorded as "differs by rule 5.5" in Decisions-answered-2026-12-01.md ("N on" on mixed pies, 2026-12-04). |
+| dk-pie, dk-desktops, dk-screens: child rings | decided | Child rings are a short arc outside the chosen slice, as in the plates (maintainer's walk answers, 2026-12-04); drawn by the pie engine. |
+| dk-pie: hub text | decided | The hub's second line stays empty when the aimed slice has no description (walk answers, 2026-12-04). |
+| dk-desktops: hub stroke | decided | Dropped (maintainer, 2026-12-04). A slice changes the desktop. |
+| dk-desktops: previews | still differs | They draw window outlines, not the windows' contents (as Plasma's pager does). Now anti-aliased and masked to the tile's rounded corners (#74, #75). Contents would need live window thumbnails: not planned for release 1. |
+| dk-screens | matches | Two real screens by eye are a hand check (`docs/exit-check.md`, row 18). |
+| dk-files: card frame and title | decided, routed | The card frame is the theme's (Ember `widgets/background.svg`; Decisions-answered, "Widget card frame: themes"). |
+| dk-summon | matches | The plate's Widgets slice is now Widgets ▸ Manage widgets (maintainer, 2026-11-30). Gesture on hardware: hand check. |
+| wdg-overlay | matches | Widgets rise at their own places, the rest dims (rgba 6,8,12,0.62, checked by pixels 6 Dec), the overlay surface exists only while called, and it covers The Timepiece like any window (maintainer, 2026-12-04). |
+| Widget pie: full pie, not a hollow ring | still differs | Known placeholder until the artbook draws the hollow ring. |
+| Widget pie: hub "0 on" | decided | A mixed pie shows no count (integration default, 2026-12-04, open to the maintainer). |
+| Motion: hub sideways stroke | decided | As above. |
+| wdg-add | not compared | Plasma's own widget explorer. |
