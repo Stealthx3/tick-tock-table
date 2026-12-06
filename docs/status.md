@@ -1,5 +1,9 @@
 # Status
 
+## Phase 7.1 screen readers: in review
+
+- The summoned widget overlay is a described `Pane` "Widget overlay" on the AT-SPI tree (gone when closed, announced when it opens and closes); the desktop strip and the dim are ignored; the settings check box is described. `e2e.atspi` walks plasmashell's tree (skipped without at-spi2-core and python-gobject). Details: `docs/accessibility.md`.
+
 ## Widgets packed in the corner after a login: fixed, in review
 
 - **Cause:** with no screen yet (-1) the Table's `screenGeometry` is 0x0, so its layout was saved under `ItemGeometries-0x0` (the Dell holds the real positions there). Once the screen was real the layout looked up `ItemGeometries-1366x768`, found nothing and packed the widgets into the top-left, saving that over the 1366x768 and Horizontal keys. The Table kept its old places until the overlay's lift made it lay out again, so the overlay showed the packed ones.
