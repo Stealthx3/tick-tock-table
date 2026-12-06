@@ -1004,11 +1004,13 @@ ContainmentItem {
     }
 
     /// Meta+Space (rule 5.7) on the first screen's overlay when no overlay
-    /// holds a shortcut. layout.js sets it only when it first lays out the
+    /// holds a shortcut. A Table with no screen number (Plasmoid.screen is -1
+    /// on the Dell after a login, though the Table is shown) counts as the
+    /// first: only a Table on a later screen leaves it to the first. layout.js sets it only when it first lays out the
     /// Table, so an overlay added again later (one removed as a card on the
     /// Dell) had none. A shortcut an overlay already has is left alone.
     function ensureOverlayShortcut() {
-        if (Plasmoid.screen !== 0 || Plasmoid.immutable) {
+        if (Plasmoid.screen > 0 || Plasmoid.immutable) {
             return;
         }
         const out = String(Plasmoid.corona.evaluateScript("var p = '" + root.overlayPlugin + "'; var held = false; "
