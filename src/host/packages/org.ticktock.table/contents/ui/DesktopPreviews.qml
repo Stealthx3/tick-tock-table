@@ -18,6 +18,10 @@ import org.kde.taskmanager as TaskManager
 Row {
     id: strip
 
+    // A picture of what the Desktops slices already say: the pie's slices are
+    // the controls, so nothing here is read out (plan task 7.1).
+    Accessible.ignored: true
+
     /// [{ id, name }] in the window manager's order.
     property var desktops: []
     property string currentDesktop: ""

@@ -35,6 +35,7 @@ KCM.SimpleKCM {
             Kirigami.FormData.label: "Wallpaper scope:"
             text: "A wallpaper for each virtual desktop"
             checked: Host.TableSettings.wallpaperPerDesktop
+            Accessible.description: qsTr("Each virtual desktop keeps its own wallpaper, and gets it back when it comes up.")
             onToggled: Host.TableSettings.wallpaperPerDesktop = checked
         }
     }
