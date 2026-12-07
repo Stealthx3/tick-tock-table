@@ -164,9 +164,16 @@ if [ "$(grep -c 'submenu Widget actions open at' "$log")" -gt "$subs_before" ]; 
     sub=$(grep 'submenu Widget actions open at' "$log" | tail -n 1 | sed 's/.*open at //')
     at=${sub%%:*}; sx=${at%,*}; sy=${at#*,}
     angle=$(echo "${sub#*:}" | tr ',' '\n' | sed -n 's/^action:ping@//p')
+    # The widget's actions change while its pie is open: Ping moves one place
+    # on. The pie still runs Ping, by its key, not the action now in its old
+    # place (audit P-04).
+    script 'var w = desktops()[0].widgets("org.ticktock.test.storewidget")[0]; w.currentConfigGroup = ["General"]; w.writeConfig("shifted", true); w.reloadConfig();' >/dev/null
+    sleep 0.5
     "$TT_FAKE" move "$sx" "$sy" sleep 200 $(flick "$sx" "$sy" "${angle:-0}") sleep 200 click left sleep 900
 fi
 echo "widget_stroke=$(( $(grep -c 'widget pie opened held' "$log") - held_before )) $(grep -c 'tick-tock-test-widget: pinged' "$log")" >>"$r"
+echo "shifted_action=$(grep -c 'actions shifted true' "$log") $(grep -c -E 'the shifted-in action ran|the action with no text ran' "$log")" >>"$r"
+script 'var w = desktops()[0].widgets("org.ticktock.test.storewidget")[0]; w.currentConfigGroup = ["General"]; w.writeConfig("shifted", false); w.reloadConfig();' >/dev/null
 # The widget pie opens in the input matrix's mouse row's mode (tick-tock-input's
 # modeFor): a node chain (0), also with an input module that has no modeFor.
 echo "widget_mode=$(grep 'widget pie opened held' "$log" | tail -n 1 | sed 's/.* mode //')" >>"$r"
@@ -340,13 +347,22 @@ echo "table_remove=$(script 'print(desktops()[0].widgets("org.ticktock.test.stor
 "$TT_FAKE" move 0 0 sleep 400 click right sleep 700 key 1 sleep 500
 echo "corner=$(kill -0 $pid 2>/dev/null && echo alive || echo dead) $(grep 'Table pie open at' "$log" | tail -n 1 | sed 's/.*open at \([0-9]*,[0-9]*\):.*/\1/')" >>"$r"
 
+# Touch (the input matrix's touch-screen row): a press and hold on bare
+# wallpaper opens the Table pie (audit I-02: the layout took every touch).
+n=$(grep -c 'Table pie open at' "$log")
+"$TT_FAKE" sleep 150 touch-down 0 320 600 touch-frame sleep 900 touch-up 0 touch-frame sleep 900
+echo "touch_hold=$(( $(grep -c 'Table pie open at' "$log") - n ))" >>"$r"
+"$TT_FAKE" key 1 sleep 500
+
 # The theme's ambiance (rule 1.18): on by default, Ember's room tone at its
-# own volume (1: Ember sets its loudness in the file, -42 LUFS), played by the first screen's Table. (Nothing here is
+# own volume (1: Ember sets its loudness in the file, -42 LUFS), played by one Table. (Nothing here is
 # fullscreen, in Do not disturb or playing; the core test covers those.)
-# The level lines only (the player logs lines of its own).
+# The level lines only, then the players themselves: exactly one in the
+# session, and none that cannot play.
 lv='tick-tock-table: ambiance (playing|no sound|sound off|fullscreen|do not disturb|volume 0|media playing) '
 echo "ambiance=$(grep -E "$lv" "$log" | tail -n 1 | sed 's/.*ambiance //')" >>"$r"
 echo "ambiance_log=$(grep -E "$lv" "$log" | sed 's/.*ambiance //' | tr '\n' '|')" >>"$r"
+echo "ambiance_players=$(( $(grep -c 'ambiance player created' "$log") - $(grep -c 'ambiance player destroyed' "$log") )) $(grep -c 'ambiance cannot play' "$log")" >>"$r"
 
 # A theme change (Petal, whose ambiance is the breeze): the old sound fades
 # out before the new one starts, so the new one starts from silence
@@ -385,6 +401,7 @@ check '^widget_took_left=1$' "a left click did not reach the widget"
 check '^own_actions=action:ping$' "the widget pie's Widget actions did not list the widget's own action by its key"
 check '^pinged=1$' "choosing the widget's own action did not run it"
 check '^widget_stroke=1 2$' "the held right press on the widget (aim Widget actions, release, click Ping) did not run Ping"
+check '^shifted_action=1 0$' "with the widget's actions changed while its pie was open, the pie ran the action now in Ping's old place (P-04)"
 check '^refused=0$' "a pie was refused (the widget's separator or action with no text must be left out)"
 check '^widget_took_right=0$' "the widget kept a right-click for itself (the pie must win)"
 check '^widget_pie=[0-9]+,[0-9]+:configure@(0|360),resize@45,lock@90,other-screen@135,remove@180,add-widget@225,widget-actions@270,overlay-only@315 hub Tick-Tock Test Widget$' "a right-click on the widget did not open its widget pie"
@@ -419,8 +436,10 @@ check '^table_remove= ?0 1$' "Widgets ▸ Remove did not remove the widget pulle
 check '^layout_pie=settings,wallpaper,gap-1,paste( hub|$)' "a stored [Layouts] table did not arrange the Table pie"
 check '^zoom_table=(1.5 key table|1 key -)$' "the Table pie did not open at the zoom stored under its key, table"
 check '^zoom_widget=(0.8 key widget|1 key -)$' "the widget pie did not open at the zoom stored under its key, widget"
+check '^touch_hold=1$' "a touch press and hold on bare wallpaper did not open the Table pie (I-02)"
 check '^theme_change=(skipped.*|breeze-through-leaves.wav from heard 0)$' "a theme change did not fade the old ambiance out before starting the new one (T-04)"
 check '^ambiance=playing (1|0?\.[0-9]+) warm-room-tone.wav$' "the Table did not start the theme's ambiance (Ember's room tone, at its own volume)"
+check '^ambiance_players=1 0$' "not exactly one ambiance player across both screens, or it cannot play"
 check '^corner=alive 0,0$' "a right-press on the top-left pixel did not open the Table pie there, or plasmashell died (ContextMenuGuard)"
 if [ "$ok" = 1 ]; then
     echo "ok: the empty Table loaded, the Table pie opened on right-click and chose Widgets, the overlay lifted a third-party widget"
