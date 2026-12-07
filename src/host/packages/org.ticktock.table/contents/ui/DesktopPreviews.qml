@@ -33,13 +33,20 @@ Row {
     property bool aimedNew: false
     /// A desktop can be added; else the New tile is dimmed, as its slice is.
     property bool canCreate: true
+    /// A picture of this screen's wallpaper, drawn under the windows (live
+    /// walk LW-48: the tiles were blank). On the current desktop's tile, and
+    /// on every tile when all desktops share the wallpaper.
+    property url backdrop
+    property bool backdropOnAll: true
 
     // 300 of 1920 wide, 60 apart; narrower when many desktops need the room.
-    readonly property real previewWidth: Math.min(screenGeometry.width * 300 / 1920,
-                                                  (screenGeometry.width - 16 - desktops.length * spacing) / (desktops.length + 1))
-    readonly property real previewHeight: previewWidth * screenGeometry.height / Math.max(1, screenGeometry.width)
+    // On whole pixels, so the tiles' 1 px outlines and the windows' mask stay
+    // crisp (audit V-02).
+    readonly property real previewWidth: Math.floor(Math.min(screenGeometry.width * 300 / 1920,
+                                                  (screenGeometry.width - 16 - desktops.length * spacing) / (desktops.length + 1)))
+    readonly property real previewHeight: Math.round(previewWidth * screenGeometry.height / Math.max(1, screenGeometry.width))
 
-    spacing: screenGeometry.width * (desktops.length > 4 ? 24 : 60) / 1920
+    spacing: Math.round(screenGeometry.width * (desktops.length > 4 ? 24 : 60) / 1920)
 
     /// "Desktop 1 (2 windows), Desktop 2 (0 windows)": logs and tests.
     function summary() {
@@ -99,6 +106,15 @@ Row {
                     maskSpreadAtMin: 1.0
                 }
 
+            Image {
+                anchors.fill: parent
+                visible: String(strip.backdrop) !== "" && (strip.backdropOnAll || entry.current)
+                source: visible ? strip.backdrop : ""
+                fillMode: Image.PreserveAspectCrop
+                smooth: true
+                opacity: 0.85
+            }
+
             Repeater {
                 model: tasks
                 delegate: Rectangle {
@@ -148,14 +164,30 @@ Row {
 
             }
 
-            Text {
+            // The name on a dark pill, so it reads on any wallpaper behind
+            // the pie, the current one's highlight colour included (LW-48).
+            Item {
                 width: strip.previewWidth
-                horizontalAlignment: Text.AlignHCenter
-                elide: Text.ElideRight
-                text: entry.name
-                color: entry.current ? Kirigami.Theme.highlightColor : "white"
-                font.pixelSize: 13
-                font.weight: Font.DemiBold
+                height: nameText.implicitHeight + 6
+                Rectangle {
+                    anchors.centerIn: parent
+                    width: Math.min(parent.width, Math.round(nameText.implicitWidth) + 16)
+                    height: parent.height
+                    radius: height / 2
+                    antialiasing: true
+                    color: Qt.rgba(0.06, 0.06, 0.08, 0.72)
+                }
+                Text {
+                    id: nameText
+                    anchors.centerIn: parent
+                    width: Math.min(implicitWidth, parent.width - 16)
+                    horizontalAlignment: Text.AlignHCenter
+                    elide: Text.ElideRight
+                    text: entry.name
+                    color: entry.current ? Kirigami.Theme.highlightColor : "white"
+                    font.pixelSize: 13
+                    font.weight: Font.DemiBold
+                }
             }
         }
     }
@@ -176,11 +208,12 @@ Row {
                     strokeWidth: strip.aimedNew ? 3 : 2
                     strokeStyle: ShapePath.DashLine
                     dashPattern: [5, 4]
+                    // Inset by half the stroke, so it stays inside the tile.
                     PathRectangle {
-                        x: 1
-                        y: 1
-                        width: strip.previewWidth - 2
-                        height: strip.previewHeight - 2
+                        x: strip.aimedNew ? 1.5 : 1
+                        y: strip.aimedNew ? 1.5 : 1
+                        width: strip.previewWidth - (strip.aimedNew ? 3 : 2)
+                        height: strip.previewHeight - (strip.aimedNew ? 3 : 2)
                         radius: 10
                     }
                 }

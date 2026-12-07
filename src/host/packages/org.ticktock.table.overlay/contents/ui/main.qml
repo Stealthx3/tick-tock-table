@@ -171,10 +171,23 @@ ContainmentItem {
             opacity: root.rise
         }
 
+        // A click on empty space puts everything back (rule 5.2). The Table's
+        // own closer covers only its free area; this one takes the rest of
+        // the screen, such as a strip under a band or panel.
+        MouseArea {
+            anchors.fill: parent
+            enabled: root.shown
+            acceptedButtons: Qt.LeftButton | Qt.RightButton
+            onClicked: root.close()
+        }
+
         Item {
             id: liftArea
             anchors.fill: parent
             focus: true
+            // During the rise and fall the widgets fade as one picture, not
+            // each through the others; at rest they are drawn directly.
+            layer.enabled: motion.running
             enabled: !root.closing
             opacity: root.rise
             // For screen readers (plan task 7.1): one named pane holding the
@@ -184,7 +197,7 @@ ContainmentItem {
             Accessible.name: qsTr("Widget overlay")
             Accessible.description: qsTr("Your widgets, brought to the front. Press Escape to put them back.")
             // PLACEHOLDER distance: the widgets rise to the front.
-            transform: Translate { y: (1 - root.rise) * 24 }
+            transform: Translate { y: Math.round((1 - root.rise) * 24) }
             Keys.onEscapePressed: root.close()
         }
 
