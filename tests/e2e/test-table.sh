@@ -346,6 +346,19 @@ echo "corner=$(kill -0 $pid 2>/dev/null && echo alive || echo dead) $(grep 'Tabl
 echo "ambiance=$(grep 'tick-tock-table: ambiance' "$log" | tail -n 1 | sed 's/.*ambiance //')" >>"$r"
 echo "ambiance_log=$(grep 'tick-tock-table: ambiance' "$log" | sed 's/.*ambiance //' | tr '\n' '|')" >>"$r"
 
+# The Look and Sound page's settings reach the ambiance (audit T-01, themes
+# TH-03): Theme sounds off silences it; Ambiance volume scales it (Ember's
+# level is 1, so half is 0.5).
+lvl() { grep -E 'tick-tock-table: ambiance (playing|no sound|sound off|fullscreen|do not disturb|volume 0|media playing) ' "$log" | tail -n 1 | sed 's/.*ambiance //; s/ [^ ]*$//'; }
+kwriteconfig6 --file ticktockrc --group Sound --key ThemeSounds none --notify
+for i in $(seq 1 25); do [ "$(lvl)" = "sound off 0" ] && break; sleep 0.2; done
+echo "sound_off=$(lvl)" >>"$r"
+kwriteconfig6 --file ticktockrc --group Sound --key ThemeSounds --delete --notify
+kwriteconfig6 --file ticktockrc --group Sound --key AmbianceVolume 0.5 --notify
+for i in $(seq 1 25); do [ "$(lvl)" = "playing 0.5" ] && break; sleep 0.2; done
+echo "ambiance_half=$(lvl)" >>"$r"
+kwriteconfig6 --file ticktockrc --group Sound --key AmbianceVolume --delete --notify
+
 kill $pid 2>/dev/null
 wait $pid 2>/dev/null
 exit 0
@@ -405,6 +418,8 @@ check '^table_remove= ?0 1$' "Widgets ▸ Remove did not remove the widget pulle
 check '^layout_pie=settings,wallpaper,gap-1,paste( hub|$)' "a stored [Layouts] table did not arrange the Table pie"
 check '^zoom_table=(1.5 key table|1 key -)$' "the Table pie did not open at the zoom stored under its key, table"
 check '^zoom_widget=(0.8 key widget|1 key -)$' "the widget pie did not open at the zoom stored under its key, widget"
+check '^sound_off=sound off 0$' "Theme sounds off in the Look and Sound settings did not silence the ambiance (T-01)"
+check '^ambiance_half=playing 0.5$' "Ambiance volume at 0.5 did not halve the ambiance (T-01; needs ThemeSettings.ambianceVolume)"
 check '^ambiance=playing (1|0?\.[0-9]+) warm-room-tone.wav$' "the Table did not start the theme's ambiance (Ember's room tone, at its own volume)"
 check '^corner=alive 0,0$' "a right-press on the top-left pixel did not open the Table pie there, or plasmashell died (ContextMenuGuard)"
 if [ "$ok" = 1 ]; then
