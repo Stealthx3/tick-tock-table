@@ -243,6 +243,15 @@ ContainmentItem {
         win.desktops = ids.map((id, i) => ({ id: String(id), name: virtualDesktops.desktopNames[i] || ("Desktop " + (i + 1)) }));
         win.currentDesktop = root.currentDesktopId;
         win.screenGeometry = Qt.rect(root.Screen.virtualX, root.Screen.virtualY, root.width, root.height);
+        // The desktops strip's tiles show the wallpaper (LW-48): a small
+        // picture of it, taken as the Table pie opens.
+        if (kind === "Table" && root.wallpaper && root.wallpaper.visible && typeof root.wallpaper.grabToImage === "function") {
+            win.backdropOnAll = !root.wallpaperPerDesktop;
+            root.wallpaper.grabToImage(result => {
+                win.backdropGrab = result; // its url lives as long as it does
+                win.backdrop = result.url;
+            }, Qt.size(Math.max(1, Math.round(root.width / 4)), Math.max(1, Math.round(root.height / 4))));
+        }
         root.loggedDepth = 1; // the first level is logged below, as the pie
         win.strokeHeld = held === true;
         // Each pie remembers its own zoom, an accessibility setting
@@ -647,7 +656,8 @@ ContainmentItem {
     // Where the card first appears (rule 5.6, plate "Files live in a Table
     // card", artbook ed. 5.12): the top right, 620 × 420 px, 120 px from the
     // right edge and 150 px from the top.
-    readonly property size cardSize: Qt.size(620, 420)
+    // Smaller on a small or portrait screen, so it stays on it (audit C-02).
+    readonly property size cardSize: Qt.size(Math.max(200, Math.min(620, root.width - 32)), Math.max(160, Math.min(420, root.height - 150 - 16)))
     readonly property point cardPlace: Qt.point(Math.max(0, root.width - 120 - root.cardSize.width), 150)
 
     /// True when the card is there (added now or before), false when the

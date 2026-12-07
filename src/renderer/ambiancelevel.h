@@ -25,4 +25,8 @@ public:
     /// allSounds (numbers, 0 to 1). Returns {volume, reason, fadeOutMs,
     /// fadeInMs}: the fades are how long the player takes to go quieter or louder.
     Q_INVOKABLE QVariantMap level(const QVariantMap &state) const;
+
+    /// The amplitude for a heard level (ticktock::table::amplitude): what the
+    /// player sets on its audio output.
+    Q_INVOKABLE double amplitude(double heard) const;
 };

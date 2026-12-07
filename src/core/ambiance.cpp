@@ -38,4 +38,13 @@ AmbianceLevel ambianceLevel(const AmbianceState &state)
     return {volume, "playing"};
 }
 
+double amplitude(double heard)
+{
+    const double v = unit(heard);
+    if (v > 0.99) {
+        return 1;
+    }
+    return -std::log(1 - v) / std::log(100.0);
+}
+
 } // namespace ticktock::table

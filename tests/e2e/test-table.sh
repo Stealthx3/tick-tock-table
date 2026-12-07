@@ -369,8 +369,22 @@ fi
 # The theme's ambiance (rule 1.18): on by default, Ember's room tone at its
 # own volume (1: Ember sets its loudness in the file, -42 LUFS), played by the first screen's Table. (Nothing here is
 # fullscreen, in Do not disturb or playing; the core test covers those.)
-echo "ambiance=$(grep 'tick-tock-table: ambiance' "$log" | tail -n 1 | sed 's/.*ambiance //')" >>"$r"
-echo "ambiance_log=$(grep 'tick-tock-table: ambiance' "$log" | sed 's/.*ambiance //' | tr '\n' '|')" >>"$r"
+# The level lines only (the player logs lines of its own).
+lv='tick-tock-table: ambiance (playing|no sound|sound off|fullscreen|do not disturb|volume 0|media playing) '
+echo "ambiance=$(grep -E "$lv" "$log" | tail -n 1 | sed 's/.*ambiance //')" >>"$r"
+echo "ambiance_log=$(grep -E "$lv" "$log" | sed 's/.*ambiance //' | tr '\n' '|')" >>"$r"
+
+# A theme change (Petal, whose ambiance is the breeze): the old sound fades
+# out before the new one starts, so the new one starts from silence
+# (decision 39, audit T-04). Skipped where Petal is not installed.
+kwriteconfig6 --file ticktockrc --group Theme --key Name petal --notify
+for i in $(seq 1 40); do grep -q 'ambiance player source breeze' "$log" && break; sleep 0.2; done
+if grep -q 'ambiance player source breeze' "$log"; then
+    echo "theme_change=$(grep 'ambiance player source breeze' "$log" | tail -n 1 | sed 's/.*source //')" >>"$r"
+else
+    echo "theme_change=skipped: Petal is not installed" >>"$r"
+fi
+kwriteconfig6 --file ticktockrc --group Theme --key Name --delete --notify
 
 kill $pid 2>/dev/null
 wait $pid 2>/dev/null
@@ -434,6 +448,7 @@ check '^zoom_widget=(0.8 key widget|1 key -)$' "the widget pie did not open at t
 check '^menu_key=640,400$' "Menu on the Table did not open the pie at the centre of the Table (rule 2.18)"
 check '^(fallthrough=skipped|fallthrough=opened=0 owned lost $)' "a press while another process's pie was open opened a Table pie, or did not close that pie"
 check '^(after_fallthrough=1|fallthrough=skipped)' "after another pie closed, a right press did not open the Table pie"
+check '^theme_change=(skipped.*|breeze-through-leaves.wav from heard 0)$' "a theme change did not fade the old ambiance out before starting the new one (T-04)"
 check '^ambiance=playing (1|0?\.[0-9]+) warm-room-tone.wav$' "the Table did not start the theme's ambiance (Ember's room tone, at its own volume)"
 check '^corner=alive 0,0$' "a right-press on the top-left pixel did not open the Table pie there, or plasmashell died (ContextMenuGuard)"
 if [ "$ok" = 1 ]; then
