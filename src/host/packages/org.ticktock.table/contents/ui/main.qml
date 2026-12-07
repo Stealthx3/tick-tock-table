@@ -1282,10 +1282,15 @@ ContainmentItem {
                 placeHolder: ContainmentLayoutManager.PlaceHolder {}
 
                 // Bare wallpaper: every input here belongs to the Table pie.
-                // Below the widgets (z), so a widget keeps its own input.
+                // Below the widgets, so a widget keeps its own input: the
+                // layout makes their containers after this item, so they
+                // stack above it at the same z. Not below the layout itself
+                // (a negative z): the layout comes first then, and it takes
+                // every touch (it ignores mouse presses, not touches), so a
+                // touch press and hold never reached the pie (audit I-02).
                 Loader {
                     id: inputLoader
-                    z: -1
+                    z: 0
                     anchors.fill: parent
                     // While lifted, only the widgets' input comes here (their
                     // pie); empty space belongs to the overlay's closer below.

@@ -340,6 +340,13 @@ echo "table_remove=$(script 'print(desktops()[0].widgets("org.ticktock.test.stor
 "$TT_FAKE" move 0 0 sleep 400 click right sleep 700 key 1 sleep 500
 echo "corner=$(kill -0 $pid 2>/dev/null && echo alive || echo dead) $(grep 'Table pie open at' "$log" | tail -n 1 | sed 's/.*open at \([0-9]*,[0-9]*\):.*/\1/')" >>"$r"
 
+# Touch (the input matrix's touch-screen row): a press and hold on bare
+# wallpaper opens the Table pie (audit I-02: the layout took every touch).
+n=$(grep -c 'Table pie open at' "$log")
+"$TT_FAKE" sleep 150 touch-down 0 320 600 touch-frame sleep 900 touch-up 0 touch-frame sleep 900
+echo "touch_hold=$(( $(grep -c 'Table pie open at' "$log") - n ))" >>"$r"
+"$TT_FAKE" key 1 sleep 500
+
 # The theme's ambiance (rule 1.18): on by default, Ember's room tone at its
 # own volume (1: Ember sets its loudness in the file, -42 LUFS), played by the first screen's Table. (Nothing here is
 # fullscreen, in Do not disturb or playing; the core test covers those.)
@@ -405,6 +412,7 @@ check '^table_remove= ?0 1$' "Widgets ▸ Remove did not remove the widget pulle
 check '^layout_pie=settings,wallpaper,gap-1,paste( hub|$)' "a stored [Layouts] table did not arrange the Table pie"
 check '^zoom_table=(1.5 key table|1 key -)$' "the Table pie did not open at the zoom stored under its key, table"
 check '^zoom_widget=(0.8 key widget|1 key -)$' "the widget pie did not open at the zoom stored under its key, widget"
+check '^touch_hold=1$' "a touch press and hold on bare wallpaper did not open the Table pie (I-02)"
 check '^ambiance=playing (1|0?\.[0-9]+) warm-room-tone.wav$' "the Table did not start the theme's ambiance (Ember's room tone, at its own volume)"
 check '^corner=alive 0,0$' "a right-press on the top-left pixel did not open the Table pie there, or plasmashell died (ContextMenuGuard)"
 if [ "$ok" = 1 ]; then
