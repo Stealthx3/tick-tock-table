@@ -341,7 +341,13 @@ echo "table_remove=$(script 'print(desktops()[0].widgets("org.ticktock.test.stor
 echo "corner=$(kill -0 $pid 2>/dev/null && echo alive || echo dead) $(grep 'Table pie open at' "$log" | tail -n 1 | sed 's/.*open at \([0-9]*,[0-9]*\):.*/\1/')" >>"$r"
 
 # Menu on the focused Table (rules 1.8, 2.18): a key brings no position, so
-# the pie opens at the centre of the Table's free area, not at 0,0.
+# the pie opens at the centre of the Table's free area, not at 0,0. First
+# no pie may be open (the corner step's can still be): Esc until closed.
+for i in 1 2 3; do
+    o=$(grep -n 'pie open at' "$log" | tail -n 1 | cut -d: -f1); c=$(grep -n 'pie closed, reason' "$log" | tail -n 1 | cut -d: -f1)
+    [ "${c:-0}" -gt "${o:-0}" ] && break
+    "$TT_FAKE" key 1 sleep 600
+done
 "$TT_FAKE" move 1180 700 sleep 300 click left sleep 400 key 127 sleep 900
 echo "menu_key=$(grep 'Table pie open at' "$log" | tail -n 1 | sed 's/.*open at \([0-9]*,[0-9]*\):.*/\1/')" >>"$r"
 "$TT_FAKE" key 1 sleep 500
