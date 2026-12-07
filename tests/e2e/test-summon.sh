@@ -214,7 +214,7 @@ if [ -n "$first" ]; then
     sleep 4
     before=$(shown)
     dbus-send --session --print-reply --dest=org.kde.plasmashell /org/ticktock/Table/Overlay org.ticktock.Table.Overlay.Press string: >/dev/null 2>&1
-    sleep 0.9
+    sleep 2.6 # held well past any hold time
     dbus-send --session --print-reply --dest=org.kde.plasmashell /org/ticktock/Table/Overlay org.ticktock.Table.Overlay.Release >/dev/null 2>&1
     sleep 0.5
     echo "activity=tables=$(tables) players=$(players) held=$(( $(shown) - before ))" >>"$r"
