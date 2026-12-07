@@ -226,6 +226,15 @@ ContainmentItem {
         win.desktops = ids.map((id, i) => ({ id: String(id), name: virtualDesktops.desktopNames[i] || ("Desktop " + (i + 1)) }));
         win.currentDesktop = root.currentDesktopId;
         win.screenGeometry = Qt.rect(root.Screen.virtualX, root.Screen.virtualY, root.width, root.height);
+        // The desktops strip's tiles show the wallpaper (LW-48): a small
+        // picture of it, taken as the Table pie opens.
+        if (kind === "Table" && root.wallpaper && root.wallpaper.visible && typeof root.wallpaper.grabToImage === "function") {
+            win.backdropOnAll = !root.wallpaperPerDesktop;
+            root.wallpaper.grabToImage(result => {
+                win.backdropGrab = result; // its url lives as long as it does
+                win.backdrop = result.url;
+            }, Qt.size(Math.max(1, Math.round(root.width / 4)), Math.max(1, Math.round(root.height / 4))));
+        }
         root.loggedDepth = 1; // the first level is logged below, as the pie
         win.strokeHeld = held === true;
         // Each pie remembers its own zoom, an accessibility setting
