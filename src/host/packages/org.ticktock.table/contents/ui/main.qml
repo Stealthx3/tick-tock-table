@@ -69,6 +69,22 @@ ContainmentItem {
     }
     /// This Table's output by connector name (such as DP-1), as KWin names it.
     readonly property string outputName: root.Screen.name
+    /// This Table belongs to the activity in use. plasmashell keeps another
+    /// activity's Tables loaded once it was shown (with screen -1), so the
+    /// overlay router, AddLauncher and the ambiance leave those alone.
+    /// Without an activity manager every Table counts as current.
+    readonly property bool onCurrentActivity: {
+        const current = Host.TableActivities.currentActivity;
+        const mine = Plasmoid.activity ?? "";
+        return current === "" || mine === "" || mine === current;
+    }
+    /// The ambiance plays once (rule 1.18): on the Table elected among the
+    /// current activity's (the lowest screen, see ambiance.h).
+    readonly property bool playsAmbiance: Host.TableActivities.ambianceOwner === root
+    function enrollActivity() {
+        Host.TableActivities.enroll(root, Plasmoid.id, Plasmoid.screen, root.onCurrentActivity);
+    }
+    onOnCurrentActivityChanged: root.enrollActivity()
 
     TaskManager.VirtualDesktopInfo {
         id: virtualDesktops
@@ -1090,6 +1106,7 @@ ContainmentItem {
         function onScreenChanged() {
             // Assigned late (or moved): the first screen's Table holds Meta+Space.
             Qt.callLater(root.ensureOverlayShortcut);
+            root.enrollActivity();
         }
         function onAppletsChanged() {
             Qt.callLater(root.ensureOverlay);
@@ -1112,7 +1129,10 @@ ContainmentItem {
 
     // Plasma's own launcher widget, set from an app's desktop file.
     readonly property string launcherPlugin: "org.kde.plasma.icon"
-    Component.onDestruction: Host.TableLaunchers.remove(root)
+    Component.onDestruction: {
+        Host.TableLaunchers.remove(root);
+        Host.TableActivities.withdraw(root);
+    }
 
     /// AddLauncher (org.ticktock.Table, through Host.TableLaunchers): adds a
     /// launcher for the app whose desktop file is `path`, unless this Table
@@ -1350,11 +1370,12 @@ ContainmentItem {
         }
     }
 
-    // The theme's ambiance (rule 1.18), played once: by the first screen's
-    // Table. Loaded by path, so a missing module only silences it.
+    // The theme's ambiance (rule 1.18), played once: by the one Table
+    // elected for it (Host.TableActivities). Loaded by path, so a missing
+    // module only silences it.
     Loader {
         id: ambianceLoader
-        active: root.firstScreen
+        active: root.playsAmbiance
         source: "TableAmbiance.qml"
         onLoaded: item.screenGeometry = Qt.binding(() => Qt.rect(root.Screen.virtualX, root.Screen.virtualY, root.width, root.height))
         onStatusChanged: {
@@ -1415,6 +1436,7 @@ ContainmentItem {
         root.defaultToDial();
         root.carryOverWallpaperScope();
         Host.TableLaunchers.add(root);
+        root.enrollActivity();
         console.info("tick-tock-table: the Table is ready on", root.screenName);
     }
 }
