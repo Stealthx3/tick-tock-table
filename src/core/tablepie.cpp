@@ -192,6 +192,8 @@ Slice tablePie(const TableState &state)
                                 leaf("folder", "Folder", actions::New, {{"kind", "folder"}}, state.canCreateFiles),
                                 leaf("file", "File", actions::New, {{"kind", "file"}}, state.canCreateFiles),
                             });
+    // Dimmed as a whole when neither can be made (rules 2.28, 2.30).
+    newMenu.enabled = state.canCreateFiles;
 
     Slice screens = submenu("screens",
                             "Screens",

@@ -152,6 +152,7 @@ static void testDimmingKeepsSlots()
     CHECK(child(pie, "widgets")->items.size() == 3 && !child(pie, "widgets")->items[2].enabled && child(pie, "widgets")->items[2].items.empty());
     CHECK(!child(pie, "open")->enabled);
     CHECK(!child(pie, "paste")->enabled);
+    CHECK(!child(pie, "new")->enabled); // nothing to create: New dims whole
     CHECK(child(pie, "settings")->enabled);
     const Slice *wallpaper = child(pie, "wallpaper");
     CHECK(wallpaper && wallpaper->items.size() == 4 && !wallpaper->items[0].enabled && wallpaper->items[1].enabled && !wallpaper->items[2].enabled);
