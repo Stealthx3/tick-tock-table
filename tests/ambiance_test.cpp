@@ -87,6 +87,14 @@ int main()
     s.themeVolume = std::numeric_limits<double>::quiet_NaN();
     CHECK(ambianceLevel(s).volume == 0);
 
+    // Heard levels to amplitudes (TH-08): the ends stay, halfway is well
+    // below half, and the curve only rises.
+    CHECK(amplitude(0) == 0 && amplitude(1) == 1 && amplitude(-1) == 0 && amplitude(std::numeric_limits<double>::quiet_NaN()) == 0);
+    CHECK(std::fabs(amplitude(0.5) - 0.1505) < 0.001);
+    for (int i = 0; i < 20; ++i) {
+        CHECK(amplitude((i + 1) / 20.0) > amplitude(i / 20.0));
+    }
+
     if (failures == 0) {
         std::printf("ok: the ambiance volume\n");
     }
