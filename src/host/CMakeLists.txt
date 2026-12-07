@@ -29,7 +29,8 @@ target_sources(TickTockTableHostQml PRIVATE qml/screenlayout.cpp qml/screenlayou
     qml/tablecard.cpp qml/tablecard.h qml/tablepackages.cpp qml/tablepackages.h
     qml/overlayrouter.cpp qml/overlayrouter.h qml/tableeffects.cpp qml/tableeffects.h
     qml/tablesettings.cpp qml/tablesettings.h qml/tablelaunchers.cpp qml/tablelaunchers.h
-    qml/tableactivepie.cpp qml/tableactivepie.h)
+    qml/tableactivepie.cpp qml/tableactivepie.h
+    qml/tableactivities.cpp qml/tableactivities.h)
 # The Table's user settings: the [Table] group of ticktockrc (decision 18),
 # a KConfigXT class generated from table.kcfg. The .kcfg is installed so a
 # settings app can read its entries.

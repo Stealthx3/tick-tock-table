@@ -69,6 +69,22 @@ ContainmentItem {
     }
     /// This Table's output by connector name (such as DP-1), as KWin names it.
     readonly property string outputName: root.Screen.name
+    /// This Table belongs to the activity in use. plasmashell keeps another
+    /// activity's Tables loaded once it was shown (with screen -1), so the
+    /// overlay router, AddLauncher and the ambiance leave those alone.
+    /// Without an activity manager every Table counts as current.
+    readonly property bool onCurrentActivity: {
+        const current = Host.TableActivities.currentActivity;
+        const mine = Plasmoid.activity ?? "";
+        return current === "" || mine === "" || mine === current;
+    }
+    /// The ambiance plays once (rule 1.18): on the Table elected among the
+    /// current activity's (the lowest screen, see ambiance.h).
+    readonly property bool playsAmbiance: Host.TableActivities.ambianceOwner === root
+    function enrollActivity() {
+        Host.TableActivities.enroll(root, Plasmoid.id, Plasmoid.screen, root.onCurrentActivity);
+    }
+    onOnCurrentActivityChanged: root.enrollActivity()
 
     TaskManager.VirtualDesktopInfo {
         id: virtualDesktops
@@ -104,8 +120,11 @@ ContainmentItem {
             // Dimmed too when this summon is off ([Table] OverlaySummonPieSlice).
             overlayAvailable: root.overlay !== null && Host.TableSettings.overlaySummonPieSlice,
             // Paste, New folder and New file land in the Table card (rule 5.6).
-            canPaste: Host.TableCard.canPaste(),
-            canCreateFiles: true,
+            // Dimmed while no card can show them: one removed stays removed,
+            // and with widgets locked none is added. They would land in
+            // ~/Desktop unseen (live walk LW-68).
+            canPaste: root.cardCanShow() && Host.TableCard.canPaste(),
+            canCreateFiles: root.cardCanShow(),
             // Arrange opens the display settings.
             canChangeScreens: screenLayout.canChange,
             screenMode: screenLayout.mode,
@@ -178,8 +197,8 @@ ContainmentItem {
         }
     }
 
-    function widgetState(container) {
-        const applet = container.applet.plasmoid;
+    /// The widget's own actions the pie offers, with their place in its list.
+    function ownActions(applet) {
         const actions = [];
         const own = applet.contextualActions;
         for (let i = 0; i < own.length; ++i) {
@@ -190,6 +209,12 @@ ContainmentItem {
                 actions.push({ label: a.text, icon: a.icon.name, enabled: a.enabled, name: a.objectName, index: i });
             }
         }
+        return actions;
+    }
+
+    function widgetState(container) {
+        const applet = container.applet.plasmoid;
+        const actions = root.ownActions(applet);
         const keys = Table.TablePieMenu.ownActionKeys(actions);
         for (let k = 0; k < actions.length; ++k) {
             actions[k].key = keys[k];
@@ -283,6 +308,8 @@ ContainmentItem {
         const items = JSON.parse(json).menu.items;
         root.lastPie = Math.round(x) + "," + Math.round(y) + ":" + slices.map(s => items[s.index].id + "@" + Math.round(s.center)).join(",");
         console.info("tick-tock-table:", kind, "pie open at", root.lastPie, "hub", JSON.parse(json).menu.label);
+        // Test and debugging aid: the slices that open dimmed.
+        console.info("tick-tock-table:", kind, "pie dimmed:", JSON.parse(json).menu.items.filter(i => i.enabled === false).map(i => i.id).join(",") || "-");
         root.loggedDepth = levels.length;
     }
 
@@ -400,11 +427,16 @@ ContainmentItem {
                          Host.TableScreens.moveToScreen(applet, args.screen) ? "moved" : "not moved");
             break;
         case "widget.action": {
-            // By its stable key, not its place in the list.
-            const offered = root.pieWidgetActions.find(o => o.key === args.action);
-            const own = applet.contextualActions;
-            if (offered && own[offered.index]) {
-                own[offered.index].trigger();
+            // By its stable key over the widget's actions as they are now,
+            // not its place when the pie opened: a widget may change its
+            // actions while the pie is open (Play becomes Pause).
+            const now = root.ownActions(applet);
+            const keys = Table.TablePieMenu.ownActionKeys(now);
+            const at = keys.indexOf(args.action);
+            if (at >= 0) {
+                applet.contextualActions[now[at].index].trigger();
+            } else {
+                console.warn("tick-tock-table: the widget no longer has the action", args.action);
             }
             break;
         }
@@ -662,9 +694,23 @@ ContainmentItem {
 
     /// True when the card is there (added now or before), false when the
     /// user removed it.
+    /// The Table card is there, or can be added for what New or Paste makes.
+    function cardCanShow() {
+        if (root.tableCard()) {
+            return true;
+        }
+        const removed = Plasmoid.configuration.tableCardAdded === true || Plasmoid.configuration.tableCard >= 0;
+        return !removed && !Plasmoid.immutable;
+    }
+
     function ensureTableCard() {
         if (root.tableCard()) {
             return true;
+        }
+        // Locked widgets: the files still land in ~/Desktop, no card is added.
+        if (Plasmoid.immutable) {
+            console.info("tick-tock-table: widgets are locked; not adding the Table card");
+            return false;
         }
         if (Plasmoid.configuration.tableCardAdded === true || Plasmoid.configuration.tableCard >= 0) {
             console.info("tick-tock-table: the Table card was removed; not adding it again");
@@ -747,11 +793,21 @@ ContainmentItem {
         }
         root.filePieFallback = Qt.point(x, y);
         root.filePieContainer = container;
+        root.contextPieAskedAt = Date.now();
         console.info("tick-tock-table: file pie asked for", urls.length, "item(s) around", Math.round(rect.x) + "," + Math.round(rect.y) + " " + Math.round(rect.width) + "x" + Math.round(rect.height) + ", middle " + Math.round(at.x) + "," + Math.round(at.y) + ":", urls.map(u => root.fileName(u)).join(", "));
         return true;
     }
     property point filePieFallback
     property Item filePieContainer: null
+
+    /// When context pies was last asked for a pie. Its answer comes within
+    /// 1.5 s (TableCard, TableLaunchers); the widget pie stands in for a
+    /// failed one only while the user can still be waiting for it, and not
+    /// once another pie has opened.
+    property double contextPieAskedAt: 0
+    function fallbackWanted() {
+        return Date.now() - root.contextPieAskedAt < 2000 && !(pieLoader.item && pieLoader.item.controller.open);
+    }
 
     /// The desktop file id of the app a launcher widget starts, or "" when it
     /// starts something else.
@@ -784,6 +840,7 @@ ContainmentItem {
         }
         root.appPieContainer = container;
         root.appPieAt = Qt.point(x, y);
+        root.contextPieAskedAt = Date.now();
         console.info("tick-tock-table: app pie asked for", app, "at", Math.round(x) + "," + Math.round(y));
         return true;
     }
@@ -808,7 +865,7 @@ ContainmentItem {
                 return;
             }
             console.info("tick-tock-table: app pie", opened ? "opened by" : "not opened:", how);
-            if (!opened) {
+            if (!opened && root.fallbackWanted()) {
                 root.openWidgetPie(root.appPieContainer, root.appPieAt.x, root.appPieAt.y, false, root.widgetPieMode());
             }
         }
@@ -949,7 +1006,7 @@ ContainmentItem {
         function onFilePieShown(opened, error) {
             console.info("tick-tock-table: file pie", opened ? "opened" : "not opened", error);
             // Context pies could not read the item: the widget pie instead.
-            if (!opened && root.filePieContainer) {
+            if (!opened && root.filePieContainer && root.fallbackWanted()) {
                 root.openWidgetPie(root.filePieContainer, root.filePieFallback.x, root.filePieFallback.y, false, root.widgetPieMode());
             }
             root.filePieContainer = null;
@@ -1107,6 +1164,7 @@ ContainmentItem {
         function onScreenChanged() {
             // Assigned late (or moved): the first screen's Table holds Meta+Space.
             Qt.callLater(root.ensureOverlayShortcut);
+            root.enrollActivity();
         }
         function onAppletsChanged() {
             Qt.callLater(root.ensureOverlay);
@@ -1129,7 +1187,10 @@ ContainmentItem {
 
     // Plasma's own launcher widget, set from an app's desktop file.
     readonly property string launcherPlugin: "org.kde.plasma.icon"
-    Component.onDestruction: Host.TableLaunchers.remove(root)
+    Component.onDestruction: {
+        Host.TableLaunchers.remove(root);
+        Host.TableActivities.withdraw(root);
+    }
 
     /// AddLauncher (org.ticktock.Table, through Host.TableLaunchers): adds a
     /// launcher for the app whose desktop file is `path`, unless this Table
@@ -1309,10 +1370,15 @@ ContainmentItem {
                 placeHolder: ContainmentLayoutManager.PlaceHolder {}
 
                 // Bare wallpaper: every input here belongs to the Table pie.
-                // Below the widgets (z), so a widget keeps its own input.
+                // Below the widgets, so a widget keeps its own input: the
+                // layout makes their containers after this item, so they
+                // stack above it at the same z. Not below the layout itself
+                // (a negative z): the layout comes first then, and it takes
+                // every touch (it ignores mouse presses, not touches), so a
+                // touch press and hold never reached the pie (audit I-02).
                 Loader {
                     id: inputLoader
-                    z: -1
+                    z: 0
                     anchors.fill: parent
                     // While lifted, only the widgets' input comes here (their
                     // pie); empty space belongs to the overlay's closer below.
@@ -1382,11 +1448,12 @@ ContainmentItem {
         }
     }
 
-    // The theme's ambiance (rule 1.18), played once: by the first screen's
-    // Table. Loaded by path, so a missing module only silences it.
+    // The theme's ambiance (rule 1.18), played once: by the one Table
+    // elected for it (Host.TableActivities). Loaded by path, so a missing
+    // module only silences it.
     Loader {
         id: ambianceLoader
-        active: root.firstScreen
+        active: root.playsAmbiance
         source: "TableAmbiance.qml"
         onLoaded: item.screenGeometry = Qt.binding(() => Qt.rect(root.Screen.virtualX, root.Screen.virtualY, root.width, root.height))
         onStatusChanged: {
@@ -1410,8 +1477,10 @@ ContainmentItem {
         target: pieLoader.item ? pieLoader.item.controller : null
         function onActivated(path, type, args) {
             // After the pie's surface is gone, so a surface the action opens
-            // (the overlay) gets the keyboard focus.
-            Qt.callLater(root.runAction, path, type, args);
+            // (the overlay) gets the keyboard focus. A closure of its own:
+            // Qt.callLater(f, ...) runs f once per event-loop turn with the
+            // last arguments, which would drop an earlier activation.
+            Qt.callLater(() => root.runAction(path, type, args));
         }
         // Test and debugging aid: each submenu as it opens, as "x,y:id@angle,...".
         function onChanged() {
@@ -1447,6 +1516,7 @@ ContainmentItem {
         root.defaultToDial();
         root.carryOverWallpaperScope();
         Host.TableLaunchers.add(root);
+        root.enrollActivity();
         console.info("tick-tock-table: the Table is ready on", root.screenName);
     }
 }

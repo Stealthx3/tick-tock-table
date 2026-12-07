@@ -87,6 +87,17 @@ int main()
     s.themeVolume = std::numeric_limits<double>::quiet_NaN();
     CHECK(ambianceLevel(s).volume == 0);
 
+    // Played once (rule 1.18): one Table of the current activity plays it.
+    // The lowest screen wins; Tables with no screen number (another
+    // activity's, or one waiting after a login) never stack a second player.
+    CHECK(ambianceOwner({}) == -1);
+    CHECK(ambianceOwner({{5, 1, true}, {3, 0, true}}) == 3);
+    CHECK(ambianceOwner({{2, 0, true}, {7, -1, true}}) == 2); // a placed Table before one with no number
+    CHECK(ambianceOwner({{7, -1, true}, {4, -1, true}}) == 4); // none placed yet: the lowest id
+    CHECK(ambianceOwner({{2, 0, false}, {9, 1, true}, {11, -1, false}}) == 9); // another activity's never plays
+    CHECK(ambianceOwner({{2, -1, false}, {11, -1, false}}) == -1);
+    // The same screen twice (a moment while outputs change): the lowest id.
+    CHECK(ambianceOwner({{8, 0, true}, {6, 0, true}}) == 6);
     // Heard levels to amplitudes (TH-08): the ends stay, halfway is well
     // below half, and the curve only rises.
     CHECK(amplitude(0) == 0 && amplitude(1) == 1 && amplitude(-1) == 0 && amplitude(std::numeric_limits<double>::quiet_NaN()) == 0);

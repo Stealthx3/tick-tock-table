@@ -192,6 +192,8 @@ Slice tablePie(const TableState &state)
                                 leaf("folder", "Folder", actions::New, {{"kind", "folder"}}, state.canCreateFiles),
                                 leaf("file", "File", actions::New, {{"kind", "file"}}, state.canCreateFiles),
                             });
+    // Dimmed as a whole when neither can be made (rules 2.28, 2.30).
+    newMenu.enabled = state.canCreateFiles;
 
     Slice screens = submenu("screens",
                             "Screens",
@@ -258,7 +260,9 @@ Slice tablePie(const TableState &state)
         // (maintainer decision, 2026-11-30). PLACEHOLDER until the maintainer
         // or the artbook fills it (docs/status.md, open points).
         leaf("open", "(open)", actions::None, {}, false),
-        leaf("paste", "Paste", actions::Paste, {}, state.canPaste && unlocked),
+        // Files land in ~/Desktop, as New's do: locked widgets do not stop
+        // either (the card is then not added).
+        leaf("paste", "Paste", actions::Paste, {}, state.canPaste),
         std::move(newMenu),
         std::move(screens),
         std::move(desktops),
