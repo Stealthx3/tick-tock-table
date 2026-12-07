@@ -286,8 +286,9 @@ fi
 
 # A removed card stays removed (Dell test, 2026-12-01): Remove on its widget
 # pie, pulled past the rim (rule 2.14), as in e2e.table; then plasmashell
-# starts again, and New and a drop land their files in ~/Desktop without
-# adding the card back (Paste takes the same path).
+# starts again. New and Paste are dimmed, since nothing would show what they
+# make (live walk LW-68); a drop still lands in ~/Desktop, without adding
+# the card back.
 g=$(grep 'Table card at' "$log" | tail -n 1 | sed 's/.*Table card at //')
 gx=${g%%,*}; rest=${g#*,}; gy=${rest%% *}; size=${rest#* }; gw=${size%x*}; gh=${size#*x}
 cx=$((gx + gw / 2)); cy=$((gy + gh / 2))
@@ -327,11 +328,14 @@ for i in $(seq 1 25); do [ "$(grep -c 'widget overlay ready' "$log")" -gt "$read
 sleep 1.5
 echo "overlay_readded=$(script 'print(desktops()[0].widgets("org.ticktock.table.overlay").length)') $(( $(grep -c 'widget overlay ready' "$log") - ready ))" >>"$r"
 echo "shown_after_readd=$(grep 'widgets shown' "$log" | tail -n 1 | sed 's/.*widgets shown: //')" >>"$r"
-choose 300 450 new folder
-sleep 1.5
-"$TT_FAKE" key 1 sleep 300
+opened=$(grep -c 'Table pie open at' "$log")
+"$TT_FAKE" move 300 450 sleep 300 click right sleep 300
+waitcount 'Table pie open at' "$opened"
+sleep 0.5
+echo "dimmed_no_card=$(grep 'Table pie dimmed:' "$log" | tail -n 1 | sed 's/.*dimmed: //')" >>"$r"
+"$TT_FAKE" key 1 sleep 400
 drop fourth.txt 150
-echo "cards_after_new_drop=$(script 'print(desktops()[0].widgets("org.kde.plasma.folder").length)') $(ls "$h/Desktop" | grep -c '^New Folder') $(ls "$h/Desktop" | grep -c '^fourth.txt$')" >>"$r"
+echo "cards_after_drop=$(script 'print(desktops()[0].widgets("org.kde.plasma.folder").length)') $(ls "$h/Desktop" | grep -c '^fourth.txt$')" >>"$r"
 
 # Pin ▸ Add to Table (exit check 5.5): context pies' app-icon pie calls
 # org.ticktock.Table AddLauncher(app) on plasmashell's connection. The first
@@ -427,7 +431,8 @@ else
         check '^app_pie_widget=1$' "More's slice did not open the launcher's widget pie"
     fi
 fi
-check '^cards_after_new_drop= ?0 1 1$' "New or a drop added the removed Table card back, or New made no folder in ~/Desktop"
+check '^cards_after_drop= ?0 1$' "a drop added the removed Table card back, or did not land in ~/Desktop"
+check '^dimmed_no_card=(.*,)?paste,new(,.*)?$' "with the Table card removed, Paste and New were not dimmed (LW-68)"
 if [ "$ok" = 1 ]; then
     echo "ok: the first dropped file added the Table card and landed in ~/Desktop; the second landed in the same card"
     exit 0

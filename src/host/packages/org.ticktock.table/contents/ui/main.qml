@@ -104,8 +104,11 @@ ContainmentItem {
             // Dimmed too when this summon is off ([Table] OverlaySummonPieSlice).
             overlayAvailable: root.overlay !== null && Host.TableSettings.overlaySummonPieSlice,
             // Paste, New folder and New file land in the Table card (rule 5.6).
-            canPaste: Host.TableCard.canPaste(),
-            canCreateFiles: true,
+            // Dimmed while no card can show them: one removed stays removed,
+            // and with widgets locked none is added. They would land in
+            // ~/Desktop unseen (live walk LW-68).
+            canPaste: root.cardCanShow() && Host.TableCard.canPaste(),
+            canCreateFiles: root.cardCanShow(),
             // Arrange opens the display settings.
             canChangeScreens: screenLayout.canChange,
             screenMode: screenLayout.mode,
@@ -266,6 +269,8 @@ ContainmentItem {
         const items = JSON.parse(json).menu.items;
         root.lastPie = Math.round(x) + "," + Math.round(y) + ":" + slices.map(s => items[s.index].id + "@" + Math.round(s.center)).join(",");
         console.info("tick-tock-table:", kind, "pie open at", root.lastPie, "hub", JSON.parse(json).menu.label);
+        // Test and debugging aid: the slices that open dimmed.
+        console.info("tick-tock-table:", kind, "pie dimmed:", JSON.parse(json).menu.items.filter(i => i.enabled === false).map(i => i.id).join(",") || "-");
         root.loggedDepth = levels.length;
     }
 
@@ -645,6 +650,15 @@ ContainmentItem {
 
     /// True when the card is there (added now or before), false when the
     /// user removed it.
+    /// The Table card is there, or can be added for what New or Paste makes.
+    function cardCanShow() {
+        if (root.tableCard()) {
+            return true;
+        }
+        const removed = Plasmoid.configuration.tableCardAdded === true || Plasmoid.configuration.tableCard >= 0;
+        return !removed && !Plasmoid.immutable;
+    }
+
     function ensureTableCard() {
         if (root.tableCard()) {
             return true;
