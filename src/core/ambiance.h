@@ -44,7 +44,8 @@ struct AmbianceLevel {
 };
 
 /// The ambiance's volume for this state. Levels outside 0 to 1 are clamped,
-/// a level that is not a number counts as 0.
+/// a level that is not a number counts as 0. The volume is a heard level
+/// (as the settings' sliders are), not an amplitude: see amplitude().
 AmbianceLevel ambianceLevel(const AmbianceState &state);
 
 /// A Table that could play the ambiance: one per screen and activity, all in
@@ -63,5 +64,13 @@ struct AmbianceCandidate {
 /// containment id of the one chosen, or -1 when no Table is in the current
 /// activity.
 int ambianceOwner(const std::vector<AmbianceCandidate> &candidates);
+
+/// The amplitude to play a heard level at, 0 to 1. Sliders and fades work in
+/// heard levels: halfway sounds half as loud, where a linear amplitude of 0.5
+/// is only 6 dB down and crowds the useful range into the bottom of the
+/// slider (themes audit TH-08). The same curve as Qt's
+/// QtAudio::convertVolume(v, LogarithmicVolumeScale, LinearVolumeScale),
+/// which the themes' feedback sounds use: -ln(1 - v) / ln(100), 1 from 0.99.
+double amplitude(double heard);
 
 } // namespace ticktock::table

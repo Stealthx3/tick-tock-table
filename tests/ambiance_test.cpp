@@ -98,6 +98,13 @@ int main()
     CHECK(ambianceOwner({{2, -1, false}, {11, -1, false}}) == -1);
     // The same screen twice (a moment while outputs change): the lowest id.
     CHECK(ambianceOwner({{8, 0, true}, {6, 0, true}}) == 6);
+    // Heard levels to amplitudes (TH-08): the ends stay, halfway is well
+    // below half, and the curve only rises.
+    CHECK(amplitude(0) == 0 && amplitude(1) == 1 && amplitude(-1) == 0 && amplitude(std::numeric_limits<double>::quiet_NaN()) == 0);
+    CHECK(std::fabs(amplitude(0.5) - 0.1505) < 0.001);
+    for (int i = 0; i < 20; ++i) {
+        CHECK(amplitude((i + 1) / 20.0) > amplitude(i / 20.0));
+    }
 
     if (failures == 0) {
         std::printf("ok: the ambiance volume\n");

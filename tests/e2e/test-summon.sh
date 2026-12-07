@@ -121,12 +121,16 @@ echo "tap_in_use_left=$(last)" >>"$r"
 overlay Summon ""
 
 # Held: the overlay rises on every screen at once; a tap closes them all.
+# Press comes from triggers that are already a hold (a pinch held), so it
+# spreads only when held 2 s longer (rule 5.7): after 1 s, one screen.
 before=$(shown)
 dbus-send --session --print-reply --dest=org.kde.plasmashell /org/ticktock/Table/Overlay org.ticktock.Table.Overlay.Press string: >/dev/null 2>&1
-sleep 0.9
+sleep 1
+held_1s=$(( $(shown) - before ))
+sleep 1.6
 dbus-send --session --print-reply --dest=org.kde.plasmashell /org/ticktock/Table/Overlay org.ticktock.Table.Overlay.Release >/dev/null 2>&1
 sleep 0.5
-echo "held=$(( $(shown) - before )) $(grep -c 'held: every screen' "$log")" >>"$r"
+echo "held=$held_1s,$(( $(shown) - before )) $(grep -c 'held: every screen' "$log")" >>"$r"
 before=$(hidden)
 overlay Summon ""
 echo "held_closed=$(( $(hidden) - before ))" >>"$r"
@@ -174,6 +178,8 @@ kwriteconfig6 --file ticktockrc --group Table --key OverlaySummonGesture false
 kwriteconfig6 --file ticktockrc --group Table --key OverlaySummonKey false
 before=$(shown)
 overlay Summon ""
+overlay Press ""
+overlay Release
 invoke
 echo "off=$(( $(shown) - before )) $(grep -c 'summon ignored' "$log" | sed 's/^[1-9].*/ignored/')" >>"$r"
 kwriteconfig6 --file ticktockrc --group Table --key OverlaySummonGesture true
@@ -328,7 +334,7 @@ check '^tap_named=Virtual-1 \(tap\) shown=1$' "a tap on a named screen did not o
 check '^second_tap=hidden=1$' "a second tap did not close the overlay"
 check '^tap_in_use_right=Virtual-1 \(tap\)$' "a tap did not open the overlay on the screen under the pointer (right)"
 check '^tap_in_use_left=Virtual-0 \(tap\)$' "a tap did not open the overlay on the screen under the pointer (left)"
-check '^held=2 1$' "a held summon did not open the overlay on both screens"
+check '^held=1,2 1$' "a held Press did not open one screen first and both screens 2 s later (rule 5.7)"
 check '^held_closed=2$' "a tap did not close the overlay on every screen"
 check '^shortcut_tap=Virtual-1 \(tap\) opened=1$' "the overlay's global shortcut did not open it on the screen in use"
 check '^shortcut_second_tap=1$' "a second press of the shortcut did not close the overlay"

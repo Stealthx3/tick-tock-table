@@ -46,6 +46,14 @@ public:
     /// How long a press must last to count as held (PLACEHOLDER: no document
     /// gives the time; rule 5.7 says only "held").
     static constexpr int HoldMs = 400;
+    /// Press(output) comes from triggers that are already a hold (a pinch
+    /// held, a remote's long press): rule 5.7 spreads those to every screen
+    /// only when held 2 s longer.
+    static constexpr int HoldExtraMs = 2000;
+    /// How long a summon waits for KWin to name the screen in use before it
+    /// takes the first overlay: plasmashell's interface must not freeze on a
+    /// busy compositor.
+    static constexpr int ScreenInUseTimeoutMs = 500;
 
     /// An overlay (the overlay containment's root item, with open(), close(),
     /// `shown` and `screenName`), and the id of its applet, whose global
@@ -80,7 +88,7 @@ private:
     void open(QObject *overlay, const QString &why);
     /// `releaseWillCome`: the trigger reports its release, so a hold can be
     /// told from a tap. Otherwise the press is a tap.
-    void press(const QString &output, bool releaseWillCome);
+    void press(const QString &output, bool releaseWillCome, int holdMs = HoldMs);
     void release();
     QObject *overlayOn(const QString &output) const;
 

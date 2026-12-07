@@ -135,6 +135,7 @@ Item {
             }
         }
         onLoaded: {
+            item.toAmplitude = v => Table.AmbianceLevel.amplitude(v);
             item.source = Qt.binding(() => ambiance.hasSound ? ambiance.sound.url : "");
             item.fadeOutMs = ambiance.level.fadeOutMs;
             item.fadeInMs = ambiance.level.fadeInMs;
