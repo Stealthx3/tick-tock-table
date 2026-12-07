@@ -1371,7 +1371,8 @@ ContainmentItem {
                     }
                     onActiveFocusChanged: {
                         if (activeFocus) {
-                            console.info("tick-tock-table: keyboard focus on widget", applet ? applet.plasmoid.title : "");
+                            const c = container.mapToItem(root, container.width / 2, container.height / 2);
+                            console.info("tick-tock-table: keyboard focus on widget", applet ? applet.plasmoid.title : "", "at", Math.round(c.x) + "," + Math.round(c.y));
                         }
                     }
                     Rectangle {
