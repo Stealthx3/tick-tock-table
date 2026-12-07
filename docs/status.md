@@ -1,41 +1,41 @@
 # Status
 
-## Phase 7.1 screen readers: in review
+## Phase 7.1 screen readers: done, merged (#82)
 
 - The summoned widget overlay is a described `Pane` "Widget overlay" on the AT-SPI tree (gone when closed, announced when it opens and closes); the desktop strip and the dim are ignored; the settings check box is described. `e2e.atspi` walks plasmashell's tree (skipped without at-spi2-core and python-gobject). Details: `docs/accessibility.md`.
 
-## Phase 7.2 crash recovery: proved, in review
+## Phase 7.2 crash recovery: proved, done, merged (#81)
 
 - `e2e.crash`: SIGSEGV on plasmashell in the nested session (two outputs, two widgets per Table), started again as the unit does (Restart=always; nested, the test restarts it). After the crash: back in 5 s, the Tables on the same screens (none at -1), every widget where it was, Meta+Space held by exactly one overlay, the overlay opens and closes by summon and by its global shortcut. Nothing needed fixing: the Table keeps its state in plasmashell's saved config, so a restart is a normal start.
 - Not provable nested: DrKonqi's report, and the real unit. On the Dell the screen stayed -1 only while kactivitymanagerd had no current activity (shell#63).
 
-## Widgets packed in the corner after a login: fixed, in review
+## Widgets packed in the corner after a login: fixed, done, merged (#79)
 
 - **Cause:** with no screen yet (-1) the Table's `screenGeometry` is 0x0, so its layout was saved under `ItemGeometries-0x0` (the Dell holds the real positions there). Once the screen was real the layout looked up `ItemGeometries-1366x768`, found nothing and packed the widgets into the top-left, saving that over the 1366x768 and Horizontal keys. The Table kept its old places until the overlay's lift made it lay out again, so the overlay showed the packed ones.
 - **Fix:** the layout key uses the output's own size while `screenGeometry` is empty (nothing is saved under 0x0 any more), the layout waits while there is no size, and the fallback key is the 0x0 one, so layouts made before are found again. `e2e.summon` seeds a saved layout under 0x0 and checks the widgets come back in place after a restart, and in place after a screen was lost and given back, and in the overlay.
 - **Dim:** checked: the overlay's dim is rgba(6,8,12,0.62) over the Table (pixel (16,32,44) becomes (8,18,27)); the Table behind is simply a dark dial.
 - **One manual step on the Dell:** its saved 1366x768 and Horizontal lines are the packed ones and win over the fallback. Delete those two `ItemGeometries` lines in `plasma-org.ticktock.desktop-appletsrc` with plasmashell stopped; the 0x0 line gives the places back.
 
-## Screen -1 after a login: the Table reacts, in review
+## Screen -1 after a login: the Table reacts, done, merged (#78; #77 was merged into another branch, and its one commit is on main through #78)
 
 - `Plasmoid.screen` is -1 until plasmashell assigns the Table (on the Dell it stayed -1 though the Table was shown). The Table now has one `firstScreen` (screen <= 0) binding for its "first screen only" rules: Meta+Space and the theme's ambiance (silent on the Dell before). `onScreenChanged` runs the Meta+Space check again; the screen's name in the pie hub and the log is a binding that falls back to the output's index while there is no number.
 - Other code reads the output (`Screen.name`) or `c->screen() >= 0` (TableScreens), so no other -1 reader was found. The dial wallpaper has none.
 - `e2e.summon`: with the shortcut cleared, taking the first output away and back (-1, then a number again) leaves Meta+Space with exactly one holder each time.
 
-## Meta+Space on the Dell after a login: fixed, in review
+## Meta+Space on the Dell after a login: fixed, done, merged (#76)
 
 - **Cause:** on the Dell the Table's `Plasmoid.screen` is **-1** after a login (the journal says "Screen 0", which is screen -1 plus 1; the script API shows the Table with `screen=-1`), though the Table is shown. #68's `ensureOverlayShortcut` returned at once for any screen but 0, so it never ran there; the overlay kept no shortcut (read-only: its `globalShortcut` is empty, kglobalaccel has no Meta+Space). Nested the screen is 0, so the tests passed.
 - **Fix:** only a Table on a screen above 0 leaves the shortcut to the first Table; a Table with no number counts as the first. `e2e.summon` also checks that a restart gives Meta+Space back to a saved overlay with none.
 - **Open:** the theme's ambiance loader is `active: Plasmoid.screen === 0`, so on the Dell it is probably silent for the same reason; not changed here.
 
-## The widget overlay and The Timepiece: in review
+## The widget overlay and The Timepiece: done, merged (#70, #72, #73)
 
 - **Purpose (maintainer, 2026-12-04):** the overlay only brings the Table's widgets to the front so they can be used. `e2e.summon` checks it has one surface while called and none when dismissed; `home.table` does not call it.
 - **Decisions (maintainer, 2026-12-04):** the called widget overlay covers The Timepiece like any window, and widgets stay where they lie (no nudging). The script that raised The Timepiece above the overlay is removed; the overlay surface is mapped only while called.
 - **The Timepiece vanishing on `home.table` is not the overlay** (never opened, per the journal). KWin's "show desktop" hides every surface that is not a dock or desktop, The Timepiece's included (reproduced nested).
 - **Interface need (timepiece):** layer-shell scope `dock` for its surface, which KWin does not hide (or home-search stops using "show desktop"). The Table cannot fix it.
 
-## The artbook walk (plan task 7.5): in review
+## The artbook walk (plan task 7.5): done, merged (#84)
 
 - `docs/artbook-walk.md`: one row per Table plate, and the motions.
 - Fixed: the clock-dial wallpaper is drawn as the plates draw it (tints, off-centre 60-tick dial, faint hand); slices name the artbook icons themes ships.
@@ -44,27 +44,27 @@
 - The desktop strip follows dk-desktops, with the dashed "New" tile.
 - Not compared: wdg-add (Plasma's widget explorer), two screens by eye, a file drag.
 
-## The Table and widget pies are editable: in review
+## The Table and widget pies are editable: done, merged (#52, #65)
 
 - **Decision (maintainer, 2026-12-04):** every static pie is edited in System Settings (tick-tock-themes `docs/pie-layouts.md`).
 - The Table installs `share/tick-tock/pies/table.json` and `widget.json`, and applies `ticktockrc [Layouts] table` / `widget` at each summon; no key, no slice left, or a missing fixed slice gives the default.
 - **Proposed fixed slices:** Table: Settings. Widget: none. **PLACEHOLDER:** a gap is a dimmed "(empty)" slice (the engine has no true gap).
 - No submenu is editable yet; `table.screens`, `table.wallpaper`, `table.new` and `table.widgets` have fixed contents and could be added.
 
-## The overlay's rise and fall, and the wallpaper cross-fade's speed: in review
+## The overlay's rise and fall, and the wallpaper cross-fade's speed: done, merged (#53)
 
 - **Overlay** (rule 5.7): the dim and the widgets come in 280 ms and leave in 240 ms (the motion studies' 140 and 120 ms guesses, doubled). **PLACEHOLDERS:** the easing and the 24 px the widgets travel.
 - **Wallpaper change:** Plasma's own cross-fade in the image and slideshow wallpapers, its duration scaled by the Table. **PLACEHOLDER:** no motion study, so standard is Plasma's duration. The clock dial and other plugins are not scaled.
 - Both follow `[Table] WidgetOverlaySpeed` / `WallpaperChangeSpeed`, else `[Animation] AllEffects`.
 
-## Settings keys for the overlay's summons and two speeds (check 6.4): in review
+## Settings keys for the overlay's summons and two speeds (check 6.4): done, merged (#50)
 
 All in `[Table]` of `ticktockrc`, declared in `table.kcfg`:
 
 - `OverlaySummonPieSlice`, `OverlaySummonKey`, `OverlaySummonGesture` (Bool, default true). Off: the Table pie's Widgets ▸ Manage widgets is dimmed; Meta+Space opens nothing (it stays registered); the router's `Summon` (tick-tock-input's pinch) opens nothing. A summon that is off still closes an open overlay.
 - `WidgetOverlaySpeed`, `WallpaperChangeSpeed` (values as `[Animation] AllEffects`; absent follows it). **Declared only:** the Table animates neither effect yet (no document gives their motion), so there is nothing to scale.
 
-## A launcher's right-click opens the app-icon pie: in review
+## A launcher's right-click opens the app-icon pie: done, merged (#49)
 
 - **Decision (maintainer, 2026-12-03), option (a):** a right-click on an app launcher on the Table opens context pies' app-icon pie, with a slice in its More that opens the launcher's widget pie (so rule 2.39 stays reachable).
 - **Interface** (with tick-tock-context-pies): the Table calls `org.ticktock.ContextPies ShowLauncherActions(s app, i x, i y)`; its slice calls `org.kde.plasmashell /org/ticktock/Table org.ticktock.Table ShowWidgetPie(s app) → b`. Without that call the Table uses `ShowAppActions` (no slice); without context pies, or for a launcher that starts no app, the widget pie opens as before.
@@ -83,7 +83,7 @@ All in `[Table]` of `ticktockrc`, declared in `table.kcfg`:
 
 Still to check on the Linux machine (checklist below): Meta+Space with IBus and with Fcitx 5 selected as the virtual keyboard in System Settings, and with `grp:win_space_toggle` set, to see whether KWin's global shortcut or the input method wins.
 
-## Pin ▸ Add to Table: AddLauncher (exit check 5.5): in review
+## Pin ▸ Add to Table: AddLauncher (exit check 5.5): done, merged (#46)
 
 - **Call** (proposed to tick-tock-context-pies for the app-icon pie's Pin ▸ Add to Table): on plasmashell's connection, `org.kde.plasmashell /org/ticktock/Table org.ticktock.Table AddLauncher(s app) → b`; `app` is a desktop file id, `.desktop` optional (`src/host/qml/tablelaunchers.h`).
 - It adds Plasma's own launcher widget (`org.kde.plasma.icon`, `[General] url` = the app's desktop file) to the Table on the screen in use (KWin's active output), where Plasma places a new widget (PLACEHOLDER: no document says where a pinned launcher lands).
@@ -99,7 +99,7 @@ Still to check on the Linux machine (checklist below): Meta+Space with IBus and 
 - The Table has no other file or folder icons: files live only in the card (rule 5.6).
 - **Test:** `e2e.card` starts context pies' host in the integration build (an optional argument), right-clicks `hello.txt` in the card, and reads context pies' test properties: the pie is open with hub "hello.txt · Plain text document", and no widget pie opened. Without the host the step reports a skip. The Table logs the card's items with their places (`card items:`).
 
-## The controls in the pie follow the animation speed (tick-tock-controls#24): in review
+## The controls in the pie follow the animation speed (tick-tock-controls#24): done, merged (#43)
 
 - `TablePieWindow.qml`'s `ControlLayer` binds `motionScale: AnimationSpeed.motionScale` (`org.ticktock.controls.desktop`, host layer): `[Controls] ControlsSpeed`, else `[Animation] AllEffects` in ticktockrc, Standard being today's feel. The pie's own effects follow the engine's reading of the same setting (tick-tock-pie-engine `docs/animation-speed.md`). The ambiance's audio fades (400 ms out, 1500 ms in) keep their fixed durations and do not follow `[Animation] AllEffects`: they are sound, not motion, and Off would bring back the abrupt cut decision 39 forbids (integration call, 2026-12-01; the maintainer can overrule it).
 
@@ -457,5 +457,5 @@ Questions the design documents do not answer, and technical findings; each has a
 - **tick-tock-context-pies**: the app-icon pie's Pin ▸ Add to Table calls `org.ticktock.Table AddLauncher(s app)` (proposed, on `m5-add-launcher`). The file pie as a ring around a card icon needs a `ShowFileActions` variant with the icon's rectangle (asked).
 - **tick-tock-shell** (settings): the sound settings (shell settings list, "Sound": Ambiance volume, All sounds, the one switch) for the Table to read; on and at full level until they exist.
 - **tick-tock-pie-engine**: `PieController.setEnabled(path, enabled)`: done in tick-tock-pie-engine#22; the Table uses it on `m5-live-dim`.
-- **tick-tock-input**: the pie mode for an input in QML, `modeFor(input)`: tick-tock-input#15 (in review); the Table uses it on `m5-widget-pie-mode` (#31).
+- **tick-tock-input**: the pie mode for an input in QML, `modeFor(input)`: tick-tock-input#15 (merged); the Table uses it on `m5-widget-pie-mode` (#31).
 - **tick-tock-pie-engine / tick-tock-input** (no change requested yet): open point 1 (one-stroke choice when the pie's surface maps under a held button). The engine's `levels` slice maps carry no `id`; the Table maps slices to items by `index`, which is enough.

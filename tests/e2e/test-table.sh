@@ -343,8 +343,22 @@ echo "corner=$(kill -0 $pid 2>/dev/null && echo alive || echo dead) $(grep 'Tabl
 # The theme's ambiance (rule 1.18): on by default, Ember's room tone at its
 # own volume (1: Ember sets its loudness in the file, -42 LUFS), played by the first screen's Table. (Nothing here is
 # fullscreen, in Do not disturb or playing; the core test covers those.)
-echo "ambiance=$(grep 'tick-tock-table: ambiance' "$log" | tail -n 1 | sed 's/.*ambiance //')" >>"$r"
-echo "ambiance_log=$(grep 'tick-tock-table: ambiance' "$log" | sed 's/.*ambiance //' | tr '\n' '|')" >>"$r"
+# The level lines only (the player logs lines of its own).
+lv='tick-tock-table: ambiance (playing|no sound|sound off|fullscreen|do not disturb|volume 0|media playing) '
+echo "ambiance=$(grep -E "$lv" "$log" | tail -n 1 | sed 's/.*ambiance //')" >>"$r"
+echo "ambiance_log=$(grep -E "$lv" "$log" | sed 's/.*ambiance //' | tr '\n' '|')" >>"$r"
+
+# A theme change (Petal, whose ambiance is the breeze): the old sound fades
+# out before the new one starts, so the new one starts from silence
+# (decision 39, audit T-04). Skipped where Petal is not installed.
+kwriteconfig6 --file ticktockrc --group Theme --key Name petal --notify
+for i in $(seq 1 40); do grep -q 'ambiance player source breeze' "$log" && break; sleep 0.2; done
+if grep -q 'ambiance player source breeze' "$log"; then
+    echo "theme_change=$(grep 'ambiance player source breeze' "$log" | tail -n 1 | sed 's/.*source //')" >>"$r"
+else
+    echo "theme_change=skipped: Petal is not installed" >>"$r"
+fi
+kwriteconfig6 --file ticktockrc --group Theme --key Name --delete --notify
 
 # The Look and Sound page's settings reach the ambiance (audit T-01, themes
 # TH-03): Theme sounds off silences it; Ambiance volume scales it (Ember's
@@ -420,6 +434,7 @@ check '^zoom_table=(1.5 key table|1 key -)$' "the Table pie did not open at the 
 check '^zoom_widget=(0.8 key widget|1 key -)$' "the widget pie did not open at the zoom stored under its key, widget"
 check '^sound_off=sound off 0$' "Theme sounds off in the Look and Sound settings did not silence the ambiance (T-01)"
 check '^ambiance_half=playing 0.5$' "Ambiance volume at 0.5 did not halve the ambiance (T-01; needs ThemeSettings.ambianceVolume)"
+check '^theme_change=(skipped.*|breeze-through-leaves.wav from heard 0)$' "a theme change did not fade the old ambiance out before starting the new one (T-04)"
 check '^ambiance=playing (1|0?\.[0-9]+) warm-room-tone.wav$' "the Table did not start the theme's ambiance (Ember's room tone, at its own volume)"
 check '^corner=alive 0,0$' "a right-press on the top-left pixel did not open the Table pie there, or plasmashell died (ContextMenuGuard)"
 if [ "$ok" = 1 ]; then

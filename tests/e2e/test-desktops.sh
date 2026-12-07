@@ -146,6 +146,7 @@ fi
 ring 2
 echo "ring=$(grep 'submenu Desktops open at' "$log" | tail -n 1 | sed 's/.*open at [0-9,-]*://; s/desktop:[^@]*@[0-9]*/desktop/g')" >>"$r"
 echo "previews_one=$(grep 'desktop previews:' "$log" | tail -n 1 | sed 's/.*previews: //')" >>"$r"
+echo "backdrop=$(grep 'desktops strip backdrop' "$log" | tail -n 1 | sed 's/.*backdrop //')" >>"$r"
 echo "desktops_after_new=$(kwin_count)" >>"$r"
 
 # The second desktop from the ring: it keeps the image it found; then it
@@ -185,6 +186,7 @@ check '^fade=scaled$' "the image wallpaper's cross-fade was not found to scale"
 check '^desktops_start= ?1$' "the nested session did not start with one virtual desktop"
 check '^ring=desktop,new-desktop@[0-9]+$' "Desktops did not open a ring of the desktop plus New"
 check '^previews_one=Desktop 1 \([0-9]+ windows\)$' "the ring had no strip of previews"
+check '^backdrop=taken$' "the strip's tiles got no picture of the wallpaper (LW-48)"
 if grep -q '^test_window=1' "$home/result"; then
     check '^previews_one=Desktop 1 \(1 windows\)$' "the first desktop's preview did not show its window"
     check '^previews_two=Desktop 1 \(1 windows\), Desktop 2 \(0 windows\)$' "the previews did not keep each window on its own desktop"
