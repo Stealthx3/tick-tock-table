@@ -630,7 +630,8 @@ ContainmentItem {
     // Where the card first appears (rule 5.6, plate "Files live in a Table
     // card", artbook ed. 5.12): the top right, 620 × 420 px, 120 px from the
     // right edge and 150 px from the top.
-    readonly property size cardSize: Qt.size(620, 420)
+    // Smaller on a small or portrait screen, so it stays on it (audit C-02).
+    readonly property size cardSize: Qt.size(Math.max(200, Math.min(620, root.width - 32)), Math.max(160, Math.min(420, root.height - 150 - 16)))
     readonly property point cardPlace: Qt.point(Math.max(0, root.width - 120 - root.cardSize.width), 150)
 
     /// True when the card is there (added now or before), false when the
