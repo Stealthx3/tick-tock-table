@@ -24,7 +24,7 @@
 # minimal package that falls back to org.kde.plasma.desktop stands in.
 # TICKTOCK_TEST_KEEP=<dir> keeps the logs and the nested home there.
 set -u
-QMLPATH="$1"; STAGE="$2"; SHELLPKG="$3"; SHELLFILES="$4"; WIDGET="$5"; FAKE="$6"; MATRIX="$7"
+QMLPATH="$1"; STAGE="$2"; SHELLPKG="$3"; SHELLFILES="$4"; WIDGET="$5"; FAKE="$6"; MATRIX="$7"; HOLDER="${8:-}"
 SHELL_ID=org.ticktock.desktop
 
 if [ -n "${TICKTOCK_TEST_KEEP:-}" ]; then
@@ -340,6 +340,32 @@ echo "table_remove=$(script 'print(desktops()[0].widgets("org.ticktock.test.stor
 "$TT_FAKE" move 0 0 sleep 400 click right sleep 700 key 1 sleep 500
 echo "corner=$(kill -0 $pid 2>/dev/null && echo alive || echo dead) $(grep 'Table pie open at' "$log" | tail -n 1 | sed 's/.*open at \([0-9]*,[0-9]*\):.*/\1/')" >>"$r"
 
+# Menu on the focused Table (rules 1.8, 2.18): a key brings no position, so
+# the pie opens at the centre of the Table's free area, not at 0,0.
+"$TT_FAKE" move 1180 700 sleep 300 click left sleep 400 key 127 sleep 900
+echo "menu_key=$(grep 'Table pie open at' "$log" | tail -n 1 | sed 's/.*open at \([0-9]*,[0-9]*\):.*/\1/')" >>"$r"
+"$TT_FAKE" key 1 sleep 500
+
+# Another process's pie is open (it owns org.ticktock.ActivePie, as the
+# engine does): a right press that falls through to the Table closes that
+# pie and opens no Table pie (live walk LW-13). The next one opens it.
+if [ -n "$TT_HOLDER" ]; then
+    "$TT_HOLDER" org.ticktock.ActivePie >"$h/holder.log" 2>&1 &
+    hp=$!
+    for i in $(seq 1 25); do grep -q owned "$h/holder.log" && break; sleep 0.2; done
+    sleep 0.5
+    n=$(grep -c 'Table pie open at' "$log")
+    "$TT_FAKE" move 1180 700 sleep 300 click right sleep 1000
+    echo "fallthrough=opened=$(( $(grep -c 'Table pie open at' "$log") - n )) $(tr '\n' ' ' <"$h/holder.log")" >>"$r"
+    kill $hp 2>/dev/null; wait $hp 2>/dev/null
+    n=$(grep -c 'Table pie open at' "$log")
+    "$TT_FAKE" move 1180 700 sleep 300 click right sleep 900
+    echo "after_fallthrough=$(( $(grep -c 'Table pie open at' "$log") - n ))" >>"$r"
+    "$TT_FAKE" key 1 sleep 500
+else
+    echo "fallthrough=skipped" >>"$r"
+fi
+
 # The theme's ambiance (rule 1.18): on by default, Ember's room tone at its
 # own volume (1: Ember sets its loudness in the file, -42 LUFS), played by the first screen's Table. (Nothing here is
 # fullscreen, in Do not disturb or playing; the core test covers those.)
@@ -352,7 +378,7 @@ exit 0
 SESSION
 chmod +x "$home/session.sh"
 
-TT_HOME="$home" TT_QMLPATH="$QMLPATH" TT_MATRIX="$MATRIX" TT_FAKE="$FAKE" TT_WIDGET="$WIDGET" \
+TT_HOME="$home" TT_QMLPATH="$QMLPATH" TT_MATRIX="$MATRIX" TT_FAKE="$FAKE" TT_WIDGET="$WIDGET" TT_HOLDER="$HOLDER" \
 XDG_CONFIG_HOME="$home/config" XDG_DATA_HOME="$home/data" XDG_CACHE_HOME="$home/cache" XDG_STATE_HOME="$home/state" \
 XDG_RUNTIME_DIR="$home/runtime" XDG_DATA_DIRS="$home/share:$STAGE:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}" \
 KWIN_WAYLAND_NO_PERMISSION_CHECKS=1 LIBGL_ALWAYS_SOFTWARE=1 \
@@ -405,6 +431,9 @@ check '^table_remove= ?0 1$' "Widgets ▸ Remove did not remove the widget pulle
 check '^layout_pie=settings,wallpaper,gap-1,paste( hub|$)' "a stored [Layouts] table did not arrange the Table pie"
 check '^zoom_table=(1.5 key table|1 key -)$' "the Table pie did not open at the zoom stored under its key, table"
 check '^zoom_widget=(0.8 key widget|1 key -)$' "the widget pie did not open at the zoom stored under its key, widget"
+check '^menu_key=640,400$' "Menu on the Table did not open the pie at the centre of the Table (rule 2.18)"
+check '^(fallthrough=skipped|fallthrough=opened=0 owned lost $)' "a press while another process's pie was open opened a Table pie, or did not close that pie"
+check '^(after_fallthrough=1|fallthrough=skipped)' "after another pie closed, a right press did not open the Table pie"
 check '^ambiance=playing (1|0?\.[0-9]+) warm-room-tone.wav$' "the Table did not start the theme's ambiance (Ember's room tone, at its own volume)"
 check '^corner=alive 0,0$' "a right-press on the top-left pixel did not open the Table pie there, or plasmashell died (ContextMenuGuard)"
 if [ "$ok" = 1 ]; then
