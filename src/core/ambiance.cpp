@@ -38,6 +38,32 @@ AmbianceLevel ambianceLevel(const AmbianceState &state)
     return {volume, "playing"};
 }
 
+int ambianceOwner(const std::vector<AmbianceCandidate> &candidates)
+{
+    const AmbianceCandidate *best = nullptr;
+    for (const AmbianceCandidate &c : candidates) {
+        if (!c.currentActivity) {
+            continue;
+        }
+        if (!best) {
+            best = &c;
+            continue;
+        }
+        const bool placed = c.screen >= 0, bestPlaced = best->screen >= 0;
+        if (placed != bestPlaced) {
+            if (placed) {
+                best = &c;
+            }
+            continue;
+        }
+        if (placed ? (c.screen < best->screen || (c.screen == best->screen && c.containmentId < best->containmentId))
+                   : c.containmentId < best->containmentId) {
+            best = &c;
+        }
+    }
+    return best ? best->containmentId : -1;
+}
+
 double amplitude(double heard)
 {
     const double v = unit(heard);

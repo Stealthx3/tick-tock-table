@@ -43,9 +43,10 @@ OverlayRouter::OverlayRouter(QObject *parent)
         if (!m_held) {
             return;
         }
-        // Held: the overlay rises on every screen at once (rule 5.7).
+        // Held: the overlay rises on every screen at once (rule 5.7), the
+        // screens of the activity in use.
         for (const Entry &e : std::as_const(m_overlays)) {
-            if (e.overlay && !e.overlay->property("shown").toBool()) {
+            if (isCurrent(e.overlay) && !e.overlay->property("shown").toBool()) {
                 open(e.overlay, u"held: every screen"_s);
             }
         }
@@ -163,6 +164,13 @@ void OverlayRouter::Release()
     release();
 }
 
+bool OverlayRouter::isCurrent(QObject *overlay)
+{
+    // An overlay without the property (an older package) counts as current.
+    const QVariant current = overlay ? overlay->property("current") : QVariant();
+    return overlay && (!current.isValid() || current.toBool());
+}
+
 bool OverlayRouter::anyShown() const
 {
     for (const Entry &e : m_overlays) {
@@ -230,7 +238,9 @@ QObject *OverlayRouter::overlayOn(const QString &output) const
 {
     QObject *first = nullptr;
     for (const Entry &e : m_overlays) {
-        if (!e.overlay) {
+        // Another activity's overlay (its Table stays loaded once shown)
+        // never opens: it would lift that activity's widgets.
+        if (!isCurrent(e.overlay)) {
             continue;
         }
         if (e.overlay->property("screenName").toString() == output) {
