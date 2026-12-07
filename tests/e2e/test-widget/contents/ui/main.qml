@@ -20,7 +20,17 @@ PlasmoidItem {
     // One action of its own, as widgets offer in Plasma's widget menu, after
     // a separator and an action with no text, which the widget pie leaves
     // out (neither may refuse the pie).
-    Plasmoid.contextualActions: [
+    // With `shifted` set (by the test, while the pie is open), an action with
+    // no text comes first, so every other action moves one place on, as in
+    // a widget that changes its actions while its pie is open.
+    PlasmaCore.Action {
+        id: shiftedIn
+        icon.name: "edit-delete"
+        onTriggered: console.warn("tick-tock-test-widget: the shifted-in action ran")
+    }
+    readonly property bool shifted: Plasmoid.configuration.shifted === true
+    onShiftedChanged: console.warn("tick-tock-test-widget: actions shifted", shifted)
+    Plasmoid.contextualActions: (root.shifted ? [shiftedIn] : []).concat([
         PlasmaCore.Action {
             isSeparator: true
         },
@@ -33,7 +43,7 @@ PlasmoidItem {
             icon.name: "view-refresh"
             onTriggered: console.warn("tick-tock-test-widget: pinged")
         }
-    ]
+    ])
     fullRepresentation: Rectangle {
         implicitWidth: 160
         implicitHeight: 80

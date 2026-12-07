@@ -173,6 +173,9 @@ QString TableCard::localUrl(const QString &url) const
 namespace
 {
 const QString ContextPies = QStringLiteral("org.ticktock.ContextPies");
+// A context pies that owns its name but does not answer: give up while the
+// user is still at the click, not after D-Bus's default 25 s.
+constexpr int ContextPiesTimeoutMs = 1500;
 }
 
 bool TableCard::showFileActions(const QStringList &urls, const QRectF &globalRect)
@@ -184,7 +187,7 @@ bool TableCard::showFileActions(const QStringList &urls, const QRectF &globalRec
     const QRect r = globalRect.toRect();
     QDBusMessage call = QDBusMessage::createMethodCall(ContextPies, QStringLiteral("/ContextPies"), ContextPies, QStringLiteral("ShowFileActionsAround"));
     call << urls << r.x() << r.y() << r.width() << r.height();
-    auto *watcher = new QDBusPendingCallWatcher(bus.asyncCall(call), this);
+    auto *watcher = new QDBusPendingCallWatcher(bus.asyncCall(call, ContextPiesTimeoutMs), this);
     connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, urls, r](QDBusPendingCallWatcher *w) {
         const QDBusPendingReply<bool> reply = *w;
         w->deleteLater();
@@ -204,7 +207,7 @@ void TableCard::showFileActionsAt(const QStringList &urls, const QPoint &globalP
 {
     QDBusMessage call = QDBusMessage::createMethodCall(ContextPies, QStringLiteral("/ContextPies"), ContextPies, QStringLiteral("ShowFileActions"));
     call << urls << globalPos.x() << globalPos.y();
-    auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(call), this);
+    auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(call, ContextPiesTimeoutMs), this);
     connect(watcher, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *w) {
         const QDBusPendingReply<bool> reply = *w;
         w->deleteLater();

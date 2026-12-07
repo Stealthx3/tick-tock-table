@@ -153,6 +153,14 @@ static void testDimmingKeepsSlots()
     CHECK(!child(pie, "open")->enabled);
     CHECK(!child(pie, "paste")->enabled);
     CHECK(child(pie, "settings")->enabled);
+    // Paste lands files in ~/Desktop, as New does: locked widgets dim neither.
+    {
+        TableState locked = st;
+        locked.canPaste = true;
+        locked.canCreateFiles = true;
+        const Slice p = tablePie(locked);
+        CHECK(child(p, "paste")->enabled && child(p, "new")->enabled);
+    }
     const Slice *wallpaper = child(pie, "wallpaper");
     CHECK(wallpaper && wallpaper->items.size() == 4 && !wallpaper->items[0].enabled && wallpaper->items[1].enabled && !wallpaper->items[2].enabled);
     const Slice *desktops = child(pie, "desktops");
