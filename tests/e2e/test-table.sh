@@ -368,8 +368,10 @@ kwriteconfig6 --file ticktockrc --group Sound --key ThemeSounds none --notify
 for i in $(seq 1 25); do [ "$(lvl)" = "sound off 0" ] && break; sleep 0.2; done
 echo "sound_off=$(lvl)" >>"$r"
 kwriteconfig6 --file ticktockrc --group Sound --key ThemeSounds --delete --notify
+for i in $(seq 1 25); do [ "$(lvl)" = "playing 1" ] && break; sleep 0.2; done
+sleep 1
 kwriteconfig6 --file ticktockrc --group Sound --key AmbianceVolume 0.5 --notify
-for i in $(seq 1 25); do [ "$(lvl)" = "playing 0.5" ] && break; sleep 0.2; done
+for i in $(seq 1 50); do [ "$(lvl)" = "playing 0.5" ] && break; sleep 0.2; done
 echo "ambiance_half=$(lvl)" >>"$r"
 kwriteconfig6 --file ticktockrc --group Sound --key AmbianceVolume --delete --notify
 
