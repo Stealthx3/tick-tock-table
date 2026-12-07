@@ -14,4 +14,17 @@ import org.ticktock.input
 
 PieInputArea {
     id: area
+
+    // A press on bare wallpaper gives the Table the keyboard focus, as a
+    // click on a desktop does, so Menu and Shift+F10 then open the Table pie
+    // (rule 2.18) rather than going to the widget clicked last (live walk
+    // LW-52). Passive: the press still reaches the input area itself.
+    PointHandler {
+        acceptedButtons: Qt.AllButtons
+        onActiveChanged: {
+            if (active && !area.activeFocus) {
+                area.forceActiveFocus(Qt.MouseFocusReason);
+            }
+        }
+    }
 }
