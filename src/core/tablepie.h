@@ -95,6 +95,9 @@ struct Slice {
     bool flip = false; ///< A flip slice: a switch (menu format 2, control type "flip").
     bool checked = false; ///< A flip slice's switch is on.
     bool pull = false; ///< A pull slice: pulled past the rim to run (menu format 2, control type "pull", rule 2.14).
+    /// An empty slot (menu format 2 `gap`, rule 2.30): it keeps its place and
+    /// direction, but nothing is drawn, aimed or read out. Only `id` counts.
+    bool gap = false;
     std::string actionType;
     std::map<std::string, std::string> actionArgs;
     std::vector<Slice> items;
