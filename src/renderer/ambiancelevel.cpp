@@ -22,3 +22,8 @@ QVariantMap AmbianceLevel::level(const QVariantMap &state) const
             {QStringLiteral("fadeOutMs"), ticktock::table::AmbianceFadeOutMs},
             {QStringLiteral("fadeInMs"), ticktock::table::AmbianceFadeInMs}};
 }
+
+double AmbianceLevel::amplitude(double heard) const
+{
+    return ticktock::table::amplitude(heard);
+}

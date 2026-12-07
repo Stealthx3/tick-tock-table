@@ -86,17 +86,18 @@ bool TableCard::land(const QStringList &urls, int possibleActions, int proposedA
     return true;
 }
 
-namespace
+QUrl TableCard::freeName(const QString &name)
 {
-/// `name` in `dir`, or the name KDE suggests next to it when it is taken.
-QUrl freeName(const QUrl &dir, const QString &name)
-{
-    const QString path = dir.toLocalFile() + QLatin1Char('/') + name;
-    if (!QFileInfo::exists(path)) {
-        return QUrl::fromLocalFile(path);
+    // `name` in the folder, or the name KDE suggests next to it when it is
+    // taken, on disk or by a New still being created: two quick News get
+    // two names, not the same one twice (audit C-03).
+    const QUrl dir = folder();
+    QString candidate = name;
+    for (int i = 0; i < 1000 && (QFileInfo::exists(dir.toLocalFile() + QLatin1Char('/') + candidate) || m_creating.contains(candidate)); ++i) {
+        candidate = KFileUtils::suggestName(dir, candidate);
     }
-    return QUrl::fromLocalFile(dir.toLocalFile() + QLatin1Char('/') + KFileUtils::suggestName(dir, name));
-}
+    m_creating.insert(candidate);
+    return QUrl::fromLocalFile(dir.toLocalFile() + QLatin1Char('/') + candidate);
 }
 
 bool TableCard::canPaste() const
@@ -133,9 +134,10 @@ bool TableCard::paste(QObject *window)
 
 bool TableCard::createFolder()
 {
-    const QUrl url = freeName(folder(), QStringLiteral("New Folder")); // PLACEHOLDER name (no document names it)
+    const QUrl url = freeName(QStringLiteral("New Folder")); // PLACEHOLDER name (no document names it)
     KIO::MkdirJob *job = KIO::mkdir(url);
     connect(job, &KJob::result, this, [this, url](KJob *j) {
+        m_creating.remove(url.fileName());
         if (!j->error()) {
             Q_EMIT landed(url);
         }
@@ -146,9 +148,10 @@ bool TableCard::createFolder()
 
 bool TableCard::createFile()
 {
-    const QUrl url = freeName(folder(), QStringLiteral("New File.txt")); // PLACEHOLDER name
+    const QUrl url = freeName(QStringLiteral("New File.txt")); // PLACEHOLDER name
     KIO::StoredTransferJob *job = KIO::storedPut(QByteArray(), url, -1, KIO::HideProgressInfo);
     connect(job, &KJob::result, this, [this, url](KJob *j) {
+        m_creating.remove(url.fileName());
         if (!j->error()) {
             Q_EMIT landed(url);
         }
