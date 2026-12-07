@@ -6,7 +6,7 @@
 #include "tableconfig.h"
 
 #include <QDBusConnection>
-#include <QDBusInterface>
+#include <QDBusMessage>
 #include <QDBusReply>
 #include <QDebug>
 #include <QJSEngine>
@@ -151,7 +151,11 @@ void OverlayRouter::Summon(const QString &output)
 
 void OverlayRouter::Press(const QString &output)
 {
-    press(output, true);
+    // The same external triggers as Summon (the gesture setting), held.
+    if (refused(&TableConfig::overlaySummonGesture, "OverlaySummonGesture")) {
+        return;
+    }
+    press(output, true, HoldExtraMs);
 }
 
 void OverlayRouter::Release()
@@ -175,8 +179,9 @@ void OverlayRouter::open(QObject *overlay, const QString &why)
     QMetaObject::invokeMethod(overlay, "open");
 }
 
-void OverlayRouter::press(const QString &output, bool releaseWillCome)
+void OverlayRouter::press(const QString &output, bool releaseWillCome, int holdMs)
 {
+    m_hold.setInterval(holdMs);
     m_since.start();
     m_held = releaseWillCome;
     // A second summon closes every overlay that is up (rules 5.2, 5.7).
@@ -209,10 +214,16 @@ void OverlayRouter::release()
 QString OverlayRouter::screenInUse() const
 {
     // KWin knows the screen in use (the active output: where the pointer or
-    // the focused window is, as KWin's own settings say).
-    QDBusInterface kwin(u"org.kde.KWin"_s, u"/KWin"_s, u"org.kde.KWin"_s);
-    const QDBusReply<QString> reply = kwin.call(u"activeOutputName"_s);
-    return reply.isValid() ? reply.value() : QString();
+    // the focused window is, as KWin's own settings say). No QDBusInterface
+    // (it introspects KWin first) and a short timeout: on no answer, the
+    // first overlay.
+    const QDBusMessage call = QDBusMessage::createMethodCall(u"org.kde.KWin"_s, u"/KWin"_s, u"org.kde.KWin"_s, u"activeOutputName"_s);
+    const QDBusReply<QString> reply = QDBusConnection::sessionBus().call(call, QDBus::Block, ScreenInUseTimeoutMs);
+    if (!reply.isValid()) {
+        qInfo() << "tick-tock-table: KWin did not name the screen in use:" << reply.error().message();
+        return QString();
+    }
+    return reply.value();
 }
 
 QObject *OverlayRouter::overlayOn(const QString &output) const

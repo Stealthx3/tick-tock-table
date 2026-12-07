@@ -43,6 +43,12 @@ Window {
     property var desktops: []
     property string currentDesktop: ""
     property rect screenGeometry: Qt.rect(0, 0, width, height)
+    /// This screen's wallpaper as a picture, for the desktops strip's tiles.
+    property url backdrop
+    property var backdropGrab: null
+    property bool backdropOnAll: true
+    // Test and debugging aid.
+    onBackdropChanged: console.info("tick-tock-table: desktops strip backdrop", String(backdrop) !== "" ? "taken" : "none")
 
     /// The newest level when it is the ring of desktops, else null.
     readonly property var desktopRing: {
@@ -149,14 +155,16 @@ Window {
         aimedDesktop: win.aimedDesktop
         screenGeometry: win.screenGeometry
         aimedNew: win.newDesktopSlice?.aimed ?? false
+        backdrop: win.backdrop
+        backdropOnAll: win.backdropOnAll
         canCreate: win.newDesktopSlice?.enabled ?? false
         // Below the ring, or above it when there is no room below.
         readonly property real ringX: win.desktopRing ? win.desktopRing.x : 0
         readonly property real ringY: win.desktopRing ? win.desktopRing.y : 0
         readonly property real ringRadius: win.desktopRing ? win.desktopRing.radius : 0
-        x: Math.max(8, Math.min(win.width - width - 8, ringX - width / 2))
+        x: Math.round(Math.max(8, Math.min(win.width - width - 8, ringX - width / 2)))
         readonly property real gap: Math.max(24, win.height * 35 / 1080)
-        y: ringY + ringRadius + gap + height <= win.height - 8 ? ringY + ringRadius + gap : Math.max(8, ringY - ringRadius - gap - height)
+        y: Math.round(ringY + ringRadius + gap + height <= win.height - 8 ? ringY + ringRadius + gap : Math.max(8, ringY - ringRadius - gap - height))
     }
     PieInputArea {
         anchors.fill: parent
