@@ -12,6 +12,7 @@
 #include <QObject>
 #include <QPointF>
 #include <QRectF>
+#include <QSet>
 #include <QStringList>
 #include <QUrl>
 #include <qqmlregistration.h>
@@ -66,6 +67,8 @@ public:
 
 private:
     void showFileActionsAt(const QStringList &urls, const QPoint &globalPos);
+    QUrl freeName(const QString &name);
+    QSet<QString> m_creating; ///< Names of News still being created.
 
 Q_SIGNALS:
     /// A file or folder landed in the card's folder.
