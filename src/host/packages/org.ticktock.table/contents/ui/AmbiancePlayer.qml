@@ -37,6 +37,8 @@ Item {
             volume: player.toAmplitude(player.heard)
         }
         onErrorOccurred: (error, errorString) => console.warn("tick-tock-table: the ambiance cannot play:", errorString)
+        // Test and debugging aid: 1 playing, 2 paused, 0 stopped.
+        onPlaybackStateChanged: console.info("tick-tock-table: ambiance player state", playbackState)
     }
 
     NumberAnimation {
