@@ -343,8 +343,10 @@ echo "corner=$(kill -0 $pid 2>/dev/null && echo alive || echo dead) $(grep 'Tabl
 # The theme's ambiance (rule 1.18): on by default, Ember's room tone at its
 # own volume (1: Ember sets its loudness in the file, -42 LUFS), played by the first screen's Table. (Nothing here is
 # fullscreen, in Do not disturb or playing; the core test covers those.)
-echo "ambiance=$(grep 'tick-tock-table: ambiance' "$log" | tail -n 1 | sed 's/.*ambiance //')" >>"$r"
-echo "ambiance_log=$(grep 'tick-tock-table: ambiance' "$log" | sed 's/.*ambiance //' | tr '\n' '|')" >>"$r"
+# The level lines only (the player logs lines of its own).
+lv='tick-tock-table: ambiance (playing|no sound|sound off|fullscreen|do not disturb|volume 0|media playing) '
+echo "ambiance=$(grep -E "$lv" "$log" | tail -n 1 | sed 's/.*ambiance //')" >>"$r"
+echo "ambiance_log=$(grep -E "$lv" "$log" | sed 's/.*ambiance //' | tr '\n' '|')" >>"$r"
 
 # A theme change (Petal, whose ambiance is the breeze): the old sound fades
 # out before the new one starts, so the new one starts from silence
