@@ -341,10 +341,14 @@ echo "table_remove=$(script 'print(desktops()[0].widgets("org.ticktock.test.stor
 echo "corner=$(kill -0 $pid 2>/dev/null && echo alive || echo dead) $(grep 'Table pie open at' "$log" | tail -n 1 | sed 's/.*open at \([0-9]*,[0-9]*\):.*/\1/')" >>"$r"
 
 # The theme's ambiance (rule 1.18): on by default, Ember's room tone at its
-# own volume (1: Ember sets its loudness in the file, -42 LUFS), played by the first screen's Table. (Nothing here is
+# own volume (1: Ember sets its loudness in the file, -42 LUFS), played by one Table. (Nothing here is
 # fullscreen, in Do not disturb or playing; the core test covers those.)
-echo "ambiance=$(grep 'tick-tock-table: ambiance' "$log" | tail -n 1 | sed 's/.*ambiance //')" >>"$r"
-echo "ambiance_log=$(grep 'tick-tock-table: ambiance' "$log" | sed 's/.*ambiance //' | tr '\n' '|')" >>"$r"
+# The level lines only, then the players themselves: exactly one in the
+# session, and none that cannot play.
+lv='tick-tock-table: ambiance (playing|no sound|sound off|fullscreen|do not disturb|volume 0|media playing) '
+echo "ambiance=$(grep -E "$lv" "$log" | tail -n 1 | sed 's/.*ambiance //')" >>"$r"
+echo "ambiance_log=$(grep -E "$lv" "$log" | sed 's/.*ambiance //' | tr '\n' '|')" >>"$r"
+echo "ambiance_players=$(( $(grep -c 'ambiance player created' "$log") - $(grep -c 'ambiance player destroyed' "$log") )) $(grep -c 'ambiance cannot play' "$log")" >>"$r"
 
 kill $pid 2>/dev/null
 wait $pid 2>/dev/null
@@ -406,6 +410,7 @@ check '^layout_pie=settings,wallpaper,gap-1,paste( hub|$)' "a stored [Layouts] t
 check '^zoom_table=(1.5 key table|1 key -)$' "the Table pie did not open at the zoom stored under its key, table"
 check '^zoom_widget=(0.8 key widget|1 key -)$' "the widget pie did not open at the zoom stored under its key, widget"
 check '^ambiance=playing (1|0?\.[0-9]+) warm-room-tone.wav$' "the Table did not start the theme's ambiance (Ember's room tone, at its own volume)"
+check '^ambiance_players=1 0$' "not exactly one ambiance player across both screens, or it cannot play"
 check '^corner=alive 0,0$' "a right-press on the top-left pixel did not open the Table pie there, or plasmashell died (ContextMenuGuard)"
 if [ "$ok" = 1 ]; then
     echo "ok: the empty Table loaded, the Table pie opened on right-click and chose Widgets, the overlay lifted a third-party widget"

@@ -85,11 +85,12 @@ bool TableLaunchers::AddLauncher(const QString &app)
         qInfo() << "tick-tock-table: AddLauncher: no app" << app;
         return false;
     }
-    // The Table on the screen in use, else the first.
+    // The Table on the screen in use, else the first, of the activity in
+    // use: another activity's Tables stay loaded once shown.
     const QString screen = OverlayRouter::instance()->screenInUse();
     QObject *target = nullptr;
     for (const QPointer<QObject> &t : std::as_const(m_tables)) {
-        if (!t) {
+        if (!t || !t->property("onCurrentActivity").toBool()) {
             continue;
         }
         if (!target) {

@@ -54,5 +54,11 @@ Item {
 
     onVolumeChanged: update()
     onSourceChanged: update()
-    Component.onCompleted: update()
+    // Test and debugging aid: each player's life, so a test can count them
+    // (one in the whole session, rule 1.18).
+    Component.onCompleted: {
+        console.info("tick-tock-table: ambiance player created");
+        update();
+    }
+    Component.onDestruction: console.info("tick-tock-table: ambiance player destroyed")
 }

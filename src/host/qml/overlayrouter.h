@@ -75,6 +75,8 @@ private:
     /// True when this summon would open the overlay and is off ([Table]).
     bool refused(bool (*on)(), const char *key) const;
     bool anyShown() const;
+    /// The overlay's Table is in the activity in use (its `current`).
+    static bool isCurrent(QObject *overlay);
     void open(QObject *overlay, const QString &why);
     /// `releaseWillCome`: the trigger reports its release, so a hold can be
     /// told from a tap. Otherwise the press is a tap.

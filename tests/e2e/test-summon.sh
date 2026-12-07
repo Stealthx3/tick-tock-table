@@ -191,6 +191,38 @@ before=$(hidden)
 overlay Summon ""
 echo "motion_off=$(grep 'widget overlay falls in' "$log" | tail -n 1 | sed 's/.*falls in //') $(( $(hidden) - before ))" >>"$r"
 
+# Another activity's Tables: plasmashell keeps them loaded once that activity
+# was shown, with no screen number. After a round trip one ambiance player
+# plays (rule 1.18), and a held summon opens this activity's overlays only,
+# one per screen (rule 5.7). Skipped without an activity manager.
+am() { # METHOD [STRING]
+    if [ -n "${2+x}" ]; then
+        dbus-send --session --print-reply=literal --dest=org.kde.ActivityManager /ActivityManager/Activities "org.kde.ActivityManager.Activities.$1" "string:$2" 2>/dev/null | tr -d ' \n'
+    else
+        dbus-send --session --print-reply=literal --dest=org.kde.ActivityManager /ActivityManager/Activities "org.kde.ActivityManager.Activities.$1" 2>/dev/null | tr -d ' \n'
+    fi
+}
+tables() { script 'print(desktops().length)' | tr -d ' '; }
+players() { echo $(( $(grep -c 'ambiance player created' "$log") - $(grep -c 'ambiance player destroyed' "$log") )); }
+first=$(am CurrentActivity)
+if [ -n "$first" ]; then
+    second=$(am AddActivity Second)
+    am SetCurrentActivity "$second" >/dev/null
+    for i in $(seq 1 40); do [ "$(tables)" -ge 4 ] 2>/dev/null && break; sleep 0.5; done
+    sleep 3
+    am SetCurrentActivity "$first" >/dev/null
+    sleep 4
+    before=$(shown)
+    dbus-send --session --print-reply --dest=org.kde.plasmashell /org/ticktock/Table/Overlay org.ticktock.Table.Overlay.Press string: >/dev/null 2>&1
+    sleep 0.9
+    dbus-send --session --print-reply --dest=org.kde.plasmashell /org/ticktock/Table/Overlay org.ticktock.Table.Overlay.Release >/dev/null 2>&1
+    sleep 0.5
+    echo "activity=tables=$(tables) players=$(players) held=$(( $(shown) - before ))" >>"$r"
+    overlay Summon ""
+else
+    echo "activity=skipped: no activity manager" >>"$r"
+fi
+
 # Removed overlays are added again by the Tables, and Meta+Space with them
 # (layout.js runs only once).
 script 'var ds = desktops(); for (var i = 0; i < ds.length; ++i) { var w = ds[i].widgets("org.ticktock.table.overlay"); for (var j = 0; j < w.length; ++j) { w[j].remove(); } }' >/dev/null
@@ -308,6 +340,7 @@ check '^chord_held_closed=2$' "a tap of Meta+Space did not close the overlay on 
 check '^off=0 ignored$' "a summon turned off in ticktockrc still opened the overlay"
 check '^motion=280 ms 240 ms$' "the overlay did not rise and fall at the standard speed"
 check '^motion_off=0 ms 1$' "with animations off the overlay did not close at once"
+check '^activity=(skipped|tables=[4-9] players=1 held=2$)' "after another activity's Tables loaded: more than one ambiance player, or a held summon opened another activity's overlays"
 check '^on_again=1$' "the summon turned on again did not open the overlay"
 check '^surfaces_called=1$' "the called overlay is not one surface above the windows"
 check '^surfaces_dismissed=0$' "the dismissed overlay still has a surface mapped"

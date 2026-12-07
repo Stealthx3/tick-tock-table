@@ -12,6 +12,7 @@
 #pragma once
 
 #include <string>
+#include <vector>
 
 namespace ticktock::table
 {
@@ -45,5 +46,22 @@ struct AmbianceLevel {
 /// The ambiance's volume for this state. Levels outside 0 to 1 are clamped,
 /// a level that is not a number counts as 0.
 AmbianceLevel ambianceLevel(const AmbianceState &state);
+
+/// A Table that could play the ambiance: one per screen and activity, all in
+/// one plasmashell process.
+struct AmbianceCandidate {
+    int containmentId = 0; ///< Its containment's id, unique in the session.
+    int screen = -1; ///< Its screen number, -1 while plasmashell has given it none.
+    bool currentActivity = true; ///< It belongs to the activity in use.
+};
+
+/// Which Table plays the ambiance, so it plays once (rule 1.18) however many
+/// Tables are loaded: plasmashell keeps another activity's Tables once they
+/// were shown, with no screen number, and after a login a Table can wait
+/// with none too. Of the current activity's Tables: the one on the lowest
+/// screen, else, while none has a number, the lowest containment id. The
+/// containment id of the one chosen, or -1 when no Table is in the current
+/// activity.
+int ambianceOwner(const std::vector<AmbianceCandidate> &candidates);
 
 } // namespace ticktock::table
