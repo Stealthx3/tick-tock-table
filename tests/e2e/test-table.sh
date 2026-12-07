@@ -359,6 +359,12 @@ done
 echo "menu_key=$(grep 'Table pie open at' "$log" | tail -n 1 | sed 's/.*open at \([0-9]*,[0-9]*\):.*/\1/')" >>"$r"
 "$TT_FAKE" key 1 sleep 500
 
+# Tab from the focused Table reaches the widget, and Menu opens its widget
+# pie at its centre (audit P-06).
+"$TT_FAKE" move 1180 700 sleep 300 click left sleep 400 key 15 sleep 400 key 127 sleep 900
+echo "tab_widget=$(grep -c 'keyboard focus on widget' "$log") $(grep 'widget pie open at' "$log" | tail -n 1 | sed 's/.*open at \([0-9]*,[0-9]*\).*/\1/')" >>"$r"
+"$TT_FAKE" key 1 sleep 500
+
 # Another process's pie is open (it owns org.ticktock.ActivePie, as the
 # engine does): a right press that falls through to the Table closes that
 # pie and opens no Table pie (live walk LW-13). The next one opens it.
@@ -483,6 +489,7 @@ check '^layout_pie=settings,wallpaper,gap-1,paste( hub|$)' "a stored [Layouts] t
 check '^zoom_table=(1.5 key table|1 key -)$' "the Table pie did not open at the zoom stored under its key, table"
 check '^zoom_widget=(0.8 key widget|1 key -)$' "the widget pie did not open at the zoom stored under its key, widget"
 check '^menu_key=640,400$' "Menu on the Table did not open the pie at the centre of the Table (rule 2.18)"
+grep '^tab_widget=' "$home/result" | grep -q "^tab_widget=[1-9][0-9]* $(grep '^widget_center=' "$home/result" | sed 's/^widget_center=//; s/ /,/')$" || { echo "FAIL: Tab did not reach the widget, or Menu did not open its pie at its centre (P-06)"; ok=0; }
 check '^(fallthrough=skipped|fallthrough=opened=0 owned lost $)' "a press while another process's pie was open opened a Table pie, or did not close that pie"
 check '^(after_fallthrough=1|fallthrough=skipped)' "after another pie closed, a right press did not open the Table pie"
 check '^source_round_trip=1$' "the ambiance was not playing after the theme source went to Plasma's and back (LW-58)"
