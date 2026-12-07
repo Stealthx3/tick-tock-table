@@ -86,7 +86,11 @@ static void testOrder()
 {
     const Slice pie = tablePie(everythingPossible());
     // Rule 5.5: clockwise from the top.
-    CHECK((labels(pie) == std::vector<std::string>{"Widgets", "(open)", "Paste", "New", "Screens", "Desktops", "Settings", "Wallpaper"}));
+    CHECK((labels(pie) == std::vector<std::string>{"Widgets", "", "Paste", "New", "Screens", "Desktops", "Settings", "Wallpaper"}));
+    // No slice shows placeholder text (live walk LW-33): the freed slot is a gap.
+    for (const Slice &s : pie.items) {
+        CHECK(s.label.empty() == s.gap && (s.label.empty() || s.label[0] != '('));
+    }
     CHECK((ids(pie) == std::vector<std::string>{"widgets", "open", "paste", "new", "screens", "desktops", "settings", "wallpaper"}));
     // Paste keeps its anchored slot on the right: item 2 of 8 points to 3 o'clock.
     CHECK(pie.items.size() == 8 && pie.items[2].id == "paste");
@@ -131,8 +135,8 @@ static void testOrder()
     CHECK(remove && remove->items[0].pull && remove->items[0].enabled && remove->items[0].actionType == std::string(actions::RemoveTableWidget));
     CHECK(remove && remove->items[1].actionArgs.at("widget") == "9");
     CHECK(tablePieDocument(everythingPossible()).find("\"id\":\"widget:7\",\"label\":\"Clock\",\"control\":{\"type\":\"pull\"}") != std::string::npos);
-    // The freed 1:30 slot: a dimmed placeholder.
-    CHECK(child(pie, "open") && !child(pie, "open")->enabled);
+    // The freed 1:30 slot: an empty gap.
+    CHECK(child(pie, "open") && child(pie, "open")->gap && !child(pie, "open")->enabled);
     CHECK(child(pie, "settings")->actionType == std::string(actions::Settings));
     CHECK(wallpaper && wallpaper->actionType.empty());
 }
@@ -167,7 +171,8 @@ static void testDocument()
     const std::string doc = tablePieDocument(st);
     CHECK(doc.rfind("{\"format\":\"org.ticktock.menu\",\"version\":2,\"menu\":{\"id\":\"table\"", 0) == 0);
     CHECK(doc.find("Odd \\\"name\\\"\\\\\\n") != std::string::npos);
-    CHECK(doc.find("\"enabled\":false") == doc.rfind("\"enabled\":false")); // only the freed slot, "(open)", is dimmed
+    CHECK(doc.find("\"enabled\":false") == std::string::npos); // nothing dimmed: the freed slot is a gap
+    CHECK(doc.find("{\"id\":\"open\",\"gap\":true}") != std::string::npos);
 
 #ifdef TICKTOCK_WITH_PIEENGINE
     namespace pe = ticktock::pieengine;
