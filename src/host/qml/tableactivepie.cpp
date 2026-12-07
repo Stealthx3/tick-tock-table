@@ -33,19 +33,21 @@ TableActivePie::TableActivePie(QObject *parent)
     : QObject(parent)
     , m_watcher(ActivePie, QDBusConnection::sessionBus(), QDBusServiceWatcher::WatchForOwnerChange)
 {
-    connect(&m_watcher, &QDBusServiceWatcher::serviceOwnerChanged, this, [this](const QString &, const QString &, const QString &owner) {
-        setOpen(!owner.isEmpty());
+    // Another process's pie only: this process's own pies (the Table's and
+    // the widgets') are the engine's business, and its name may still be
+    // held for a moment after one closes.
+    const QString me = QDBusConnection::sessionBus().baseService();
+    connect(&m_watcher, &QDBusServiceWatcher::serviceOwnerChanged, this, [this, me](const QString &, const QString &, const QString &owner) {
+        setOpen(!owner.isEmpty() && owner != me);
     });
     // Asked once without waiting, then followed.
-    QDBusMessage call = QDBusMessage::createMethodCall(u"org.freedesktop.DBus"_s, u"/org/freedesktop/DBus"_s, u"org.freedesktop.DBus"_s, u"NameHasOwner"_s);
+    QDBusMessage call = QDBusMessage::createMethodCall(u"org.freedesktop.DBus"_s, u"/org/freedesktop/DBus"_s, u"org.freedesktop.DBus"_s, u"GetNameOwner"_s);
     call << ActivePie;
     auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(call, 2000), this);
-    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *w) {
-        const QDBusPendingReply<bool> reply = *w;
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, me](QDBusPendingCallWatcher *w) {
+        const QDBusPendingReply<QString> reply = *w;
         w->deleteLater();
-        if (reply.isValid()) {
-            setOpen(reply.value());
-        }
+        setOpen(reply.isValid() && !reply.value().isEmpty() && reply.value() != me);
     });
 }
 

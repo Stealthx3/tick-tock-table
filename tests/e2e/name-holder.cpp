@@ -23,8 +23,10 @@ int main(int argc, char **argv)
     QDBusConnection bus = QDBusConnection::sessionBus();
     const QString me = bus.baseService();
     QDBusServiceWatcher watcher(name, bus, QDBusServiceWatcher::WatchForOwnerChange);
+    bool lost = false; // the takeover and the release that follows: one "lost"
     QObject::connect(&watcher, &QDBusServiceWatcher::serviceOwnerChanged, &app, [&](const QString &, const QString &, const QString &owner) {
-        if (owner != me) {
+        if (owner != me && !lost) {
+            lost = true;
             std::printf("lost\n");
             std::fflush(stdout);
             app.quit();

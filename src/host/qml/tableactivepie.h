@@ -24,7 +24,7 @@ class TableActivePie : public QObject
     Q_OBJECT
     QML_ELEMENT
     QML_SINGLETON
-    /// A pie is open somewhere in the session (this process's included).
+    /// A pie of another process is open in the session.
     Q_PROPERTY(bool open READ isOpen NOTIFY openChanged)
 
 public:
