@@ -28,22 +28,24 @@ PlasmoidItem {
         icon.name: "edit-delete"
         onTriggered: console.warn("tick-tock-test-widget: the shifted-in action ran")
     }
+    PlasmaCore.Action {
+        id: separator
+        isSeparator: true
+    }
+    PlasmaCore.Action {
+        id: noText
+        icon.name: "edit-delete"
+        onTriggered: console.warn("tick-tock-test-widget: the action with no text ran")
+    }
+    PlasmaCore.Action {
+        id: ping
+        text: "&Ping"
+        icon.name: "view-refresh"
+        onTriggered: console.warn("tick-tock-test-widget: pinged")
+    }
     readonly property bool shifted: Plasmoid.configuration.shifted === true
     onShiftedChanged: console.warn("tick-tock-test-widget: actions shifted", shifted)
-    Plasmoid.contextualActions: (root.shifted ? [shiftedIn] : []).concat([
-        PlasmaCore.Action {
-            isSeparator: true
-        },
-        PlasmaCore.Action {
-            icon.name: "edit-delete"
-            onTriggered: console.warn("tick-tock-test-widget: the action with no text ran")
-        },
-        PlasmaCore.Action {
-            text: "&Ping"
-            icon.name: "view-refresh"
-            onTriggered: console.warn("tick-tock-test-widget: pinged")
-        }
-    ])
+    Plasmoid.contextualActions: root.shifted ? [shiftedIn, separator, noText, ping] : [separator, noText, ping]
     fullRepresentation: Rectangle {
         implicitWidth: 160
         implicitHeight: 80
