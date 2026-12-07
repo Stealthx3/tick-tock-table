@@ -164,9 +164,16 @@ if [ "$(grep -c 'submenu Widget actions open at' "$log")" -gt "$subs_before" ]; 
     sub=$(grep 'submenu Widget actions open at' "$log" | tail -n 1 | sed 's/.*open at //')
     at=${sub%%:*}; sx=${at%,*}; sy=${at#*,}
     angle=$(echo "${sub#*:}" | tr ',' '\n' | sed -n 's/^action:ping@//p')
+    # The widget's actions change while its pie is open: Ping moves one place
+    # on. The pie still runs Ping, by its key, not the action now in its old
+    # place (audit P-04).
+    script 'var w = desktops()[0].widgets("org.ticktock.test.storewidget")[0]; w.currentConfigGroup = ["General"]; w.writeConfig("shifted", true); w.reloadConfig();' >/dev/null
+    sleep 0.5
     "$TT_FAKE" move "$sx" "$sy" sleep 200 $(flick "$sx" "$sy" "${angle:-0}") sleep 200 click left sleep 900
 fi
 echo "widget_stroke=$(( $(grep -c 'widget pie opened held' "$log") - held_before )) $(grep -c 'tick-tock-test-widget: pinged' "$log")" >>"$r"
+echo "shifted_action=$(grep -c 'actions shifted true' "$log") $(grep -c -E 'the shifted-in action ran|the action with no text ran' "$log")" >>"$r"
+script 'var w = desktops()[0].widgets("org.ticktock.test.storewidget")[0]; w.currentConfigGroup = ["General"]; w.writeConfig("shifted", false); w.reloadConfig();' >/dev/null
 # The widget pie opens in the input matrix's mouse row's mode (tick-tock-input's
 # modeFor): a node chain (0), also with an input module that has no modeFor.
 echo "widget_mode=$(grep 'widget pie opened held' "$log" | tail -n 1 | sed 's/.* mode //')" >>"$r"
@@ -387,6 +394,7 @@ check '^widget_took_left=1$' "a left click did not reach the widget"
 check '^own_actions=action:ping$' "the widget pie's Widget actions did not list the widget's own action by its key"
 check '^pinged=1$' "choosing the widget's own action did not run it"
 check '^widget_stroke=1 2$' "the held right press on the widget (aim Widget actions, release, click Ping) did not run Ping"
+check '^shifted_action=1 0$' "with the widget's actions changed while its pie was open, the pie ran the action now in Ping's old place (P-04)"
 check '^refused=0$' "a pie was refused (the widget's separator or action with no text must be left out)"
 check '^widget_took_right=0$' "the widget kept a right-click for itself (the pie must win)"
 check '^widget_pie=[0-9]+,[0-9]+:configure@(0|360),resize@45,lock@90,other-screen@135,remove@180,add-widget@225,widget-actions@270,overlay-only@315 hub Tick-Tock Test Widget$' "a right-click on the widget did not open its widget pie"
