@@ -40,6 +40,8 @@ ContainmentItem {
     property real rise: 0
     /// The screen of its Table, by name: where a summon on that screen opens it.
     readonly property string screenName: root.table ? root.table.Screen.name : ""
+    /// Its Table is in the activity in use: only then does a summon open it.
+    readonly property bool current: !!root.table && root.table.onCurrentActivity !== false
 
     // Every screen's overlay registers with the one router, which knows the
     // screen in use and the held summon (rules 5.2, 5.7, 5.9).
