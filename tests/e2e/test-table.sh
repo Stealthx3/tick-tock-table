@@ -359,6 +359,13 @@ done
 echo "menu_key=$(grep 'Table pie open at' "$log" | tail -n 1 | sed 's/.*open at \([0-9]*,[0-9]*\):.*/\1/')" >>"$r"
 "$TT_FAKE" key 1 sleep 500
 
+# Tab from the focused Table reaches the widget, and Menu opens its widget
+# pie at its centre (audit P-06).
+"$TT_FAKE" move 1180 700 sleep 300 click left sleep 400 key 15 sleep 400 key 127 sleep 900
+focused=$(grep 'keyboard focus on widget' "$log" | tail -n 1 | sed 's/.* at //')
+echo "tab_widget=${focused:-none} $(grep 'widget pie open at' "$log" | tail -n 1 | sed 's/.*open at \([0-9]*,[0-9]*\).*/\1/')" >>"$r"
+"$TT_FAKE" key 1 sleep 500
+
 # Another process's pie is open (it owns org.ticktock.ActivePie, as the
 # engine does): a right press that falls through to the Table closes that
 # pie and opens no Table pie (live walk LW-13). The next one opens it.
@@ -507,6 +514,7 @@ check '^zoom_widget=(0.8 key widget|1 key -)$' "the widget pie did not open at t
 check '^sound_off=sound off 0$' "Theme sounds off in the Look and Sound settings did not silence the ambiance (T-01)"
 check '^ambiance_half=playing 0.5( \(renotified\))?$' "Ambiance volume at 0.5 did not halve the ambiance (T-01; needs ThemeSettings.ambianceVolume)"
 check '^menu_key=640,400$' "Menu on the Table did not open the pie at the centre of the Table (rule 2.18)"
+check '^tab_widget=([0-9]+,[0-9]+) \1$' "Tab did not reach a widget, or Menu did not open its pie at its centre (P-06)"
 check '^(fallthrough=skipped|fallthrough=opened=0 owned lost $)' "a press while another process's pie was open opened a Table pie, or did not close that pie"
 check '^(after_fallthrough=1|fallthrough=skipped)' "after another pie closed, a right press did not open the Table pie"
 check '^source_round_trip=1$' "the ambiance was not playing after the theme source went to Plasma's and back (LW-58)"

@@ -162,12 +162,24 @@ ContainmentItem {
             item = item.parent;
         }
         if (item && item.applet !== undefined && item.visible) {
-            const c = item.mapToItem(root, item.width / 2, item.height / 2);
-            root.openWidgetPie(item, c.x, c.y, held, mode);
+            root.openWidgetPieAtCentre(item, held, mode);
             return;
         }
         const c = widgetLayer.mapToItem(root, widgetLayer.width / 2, widgetLayer.height / 2);
         root.openTablePie(Math.round(c.x), Math.round(c.y), held, mode);
+    }
+
+    /// The widget pie at the centre of the widget in `container`: Menu or
+    /// Shift+F10 on a widget reached with Tab (audit P-06).
+    function openWidgetPieAtCentre(container, held, mode) {
+        const c = container.mapToItem(root, container.width / 2, container.height / 2);
+        root.openWidgetPie(container, Math.round(c.x), Math.round(c.y), held, mode);
+    }
+    /// The keyboard row's pie mode (tick-tock-input's modeFor), else a node chain.
+    function keyboardPieMode() {
+        const area = inputLoader.item;
+        const mode = area && typeof area.modeFor === "function" ? area.modeFor("keyboard") : -1;
+        return mode >= 0 ? mode : 0;
     }
 
     /// The widget pie (rule 2.39) on the widget in `container`, on the Table
@@ -1352,6 +1364,37 @@ ContainmentItem {
                         Qt.callLater(root.parkOverlayHost);
                     }
                     onEditModeChanged: root.resizing = editMode ? container : (root.resizing === container ? null : root.resizing)
+
+                    // A keyboard path to each widget's pie (rules 1.8, 2.18;
+                    // audit P-06): Tab and Shift+Tab move a focus ring over
+                    // the widgets, and Menu or Shift+F10 opens the focused
+                    // one's pie at its centre. A widget that takes focus
+                    // itself keeps its keys; Tab leaves it as usual.
+                    activeFocusOnTab: !isOverlayHost && visible
+                    Accessible.name: applet ? applet.plasmoid.title : ""
+                    Keys.onPressed: event => {
+                        if (event.key === Qt.Key_Menu || (event.key === Qt.Key_F10 && (event.modifiers & Qt.ShiftModifier))) {
+                            event.accepted = true;
+                            root.openWidgetPieAtCentre(container, false, root.keyboardPieMode());
+                        }
+                    }
+                    onActiveFocusChanged: {
+                        if (activeFocus) {
+                            const c = container.mapToItem(root, container.width / 2, container.height / 2);
+                            console.info("tick-tock-table: keyboard focus on widget", applet ? applet.plasmoid.title : "", "at", Math.round(c.x) + "," + Math.round(c.y));
+                        }
+                    }
+                    Rectangle {
+                        anchors.fill: parent
+                        anchors.margins: -3
+                        z: 1001
+                        visible: container.activeFocus
+                        color: "transparent"
+                        radius: 6
+                        antialiasing: true
+                        border.width: 2
+                        border.color: Kirigami.Theme.highlightColor
+                    }
 
                     // The pie wins (maintainer decision, open point 15): a
                     // right-click on any widget opens its widget pie, even on
