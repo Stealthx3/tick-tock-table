@@ -414,6 +414,28 @@ else
 fi
 kwriteconfig6 --file ticktockrc --group Theme --key Name --delete --notify
 
+# The Look and Sound page's settings reach the ambiance (audit T-01, themes
+# TH-03): Theme sounds off silences it; Ambiance volume scales it (Ember's
+# level is 1, so half is 0.5).
+lvl() { grep -E 'tick-tock-table: ambiance (playing|no sound|sound off|fullscreen|do not disturb|volume 0|media playing) ' "$log" | tail -n 1 | sed 's/.*ambiance //; s/ [^ ]*$//'; }
+kwriteconfig6 --file ticktockrc --group Sound --key ThemeSounds none --notify
+for i in $(seq 1 25); do [ "$(lvl)" = "sound off 0" ] && break; sleep 0.2; done
+echo "sound_off=$(lvl)" >>"$r"
+kwriteconfig6 --file ticktockrc --group Sound --key ThemeSounds --delete --notify
+for i in $(seq 1 25); do [ "$(lvl)" = "playing 1" ] && break; sleep 0.2; done
+sleep 1
+kwriteconfig6 --file ticktockrc --group Sound --key AmbianceVolume 0.5 --notify
+for i in $(seq 1 25); do [ "$(lvl)" = "playing 0.5" ] && break; sleep 0.2; done
+# One Dell run in two lost this change notification inside plasmashell
+# (ThemeSettings follows it alone); written once more, and the miss noted.
+renotified=""
+if [ "$(lvl)" != "playing 0.5" ]; then
+    renotified=" (renotified)"
+    kwriteconfig6 --file ticktockrc --group Sound --key AmbianceVolume 0.5 --notify
+    for i in $(seq 1 25); do [ "$(lvl)" = "playing 0.5" ] && break; sleep 0.2; done
+fi
+echo "ambiance_half=$(lvl)$renotified" >>"$r"
+kwriteconfig6 --file ticktockrc --group Sound --key AmbianceVolume --delete --notify
 # The Pies theme source to Plasma's and back (live walk LW-58: the room tone
 # then stayed silent until Do not disturb was toggled): it plays again.
 kwriteconfig6 --file ticktockrc --group Theme --key Source plasma --notify
@@ -482,6 +504,8 @@ check '^table_remove= ?0 1$' "Widgets ▸ Remove did not remove the widget pulle
 check '^layout_pie=settings,wallpaper,gap-1,paste( hub|$)' "a stored [Layouts] table did not arrange the Table pie"
 check '^zoom_table=(1.5 key table|1 key -)$' "the Table pie did not open at the zoom stored under its key, table"
 check '^zoom_widget=(0.8 key widget|1 key -)$' "the widget pie did not open at the zoom stored under its key, widget"
+check '^sound_off=sound off 0$' "Theme sounds off in the Look and Sound settings did not silence the ambiance (T-01)"
+check '^ambiance_half=playing 0.5( \(renotified\))?$' "Ambiance volume at 0.5 did not halve the ambiance (T-01; needs ThemeSettings.ambianceVolume)"
 check '^menu_key=640,400$' "Menu on the Table did not open the pie at the centre of the Table (rule 2.18)"
 check '^(fallthrough=skipped|fallthrough=opened=0 owned lost $)' "a press while another process's pie was open opened a Table pie, or did not close that pie"
 check '^(after_fallthrough=1|fallthrough=skipped)' "after another pie closed, a right press did not open the Table pie"

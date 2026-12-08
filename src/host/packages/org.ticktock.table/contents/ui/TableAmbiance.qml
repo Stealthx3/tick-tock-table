@@ -9,11 +9,14 @@
 // (ambiance.h). Loaded by path from main.qml, so a missing module silences
 // the ambiance and nothing else.
 //
-// PLACEHOLDERS: the Ambiance volume, the All sounds master and the one switch
-// for all sound are the shell's settings (shell settings list, "Sound"),
-// which do not exist yet: on, at full level, until they do. Do not disturb is
-// tick-tock-notifications' (org.ticktock.Notifications, DoNotDisturb): read
-// when its service appears, then followed by its DoNotDisturbChanged signal.
+// The settings are tick-tock-themes' Look and Sound page's (ticktockrc
+// [Sound]), read through its ThemeSettings: Theme sounds (off silences the
+// ambiance too) and Ambiance volume (audit T-01, themes TH-03).
+// PLACEHOLDER: the All sounds master stays at full level until the settings
+// list says whether it is a setting of its own or Feedback volume (an open
+// design question). Do not disturb is tick-tock-notifications'
+// (org.ticktock.Notifications, DoNotDisturb): read when its service
+// appears, then followed by its DoNotDisturbChanged signal.
 
 import QtQml
 import QtQuick
@@ -37,10 +40,11 @@ Item {
     /// This Table's screen, for the fullscreen check.
     property rect screenGeometry
 
-    // ---- the shell's settings (PLACEHOLDER: on, full level) ----
-    property real ambianceVolume: 1
-    property real allSounds: 1
-    property bool soundOn: true
+    // ---- the settings (ticktockrc [Sound], through ThemeSettings) ----
+    // A ThemeSettings from before ambianceVolume: full level.
+    readonly property real ambianceVolume: ThemeSettings.ambianceVolume ?? 1
+    property real allSounds: 1 // PLACEHOLDER, see above
+    readonly property bool soundOn: ThemeSettings.themeSounds !== false
 
     readonly property var sound: ActiveTheme.theme.ambiance
     readonly property bool hasSound: !!sound && !!sound.url && String(sound.url) !== ""
