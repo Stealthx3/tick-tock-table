@@ -330,7 +330,7 @@ flick() {
     echo "$p"
 }
 waitcount() { for i in $(seq 1 75); do [ "$(grep -c "$1" "$log")" -gt "$2" ] && return 0; sleep 0.2; done; return 1; }
-newfolder() { # X Y: Table pie ▸ New ▸ Folder at (X, Y)
+newfolder() { # X Y OX: Table pie ▸ New ▸ Folder at global (X, Y), on the screen starting at x = OX (the log draws in screen coordinates)
     n=$(grep -c 'Table pie open at' "$log")
     "$TT_FAKE" move "$1" "$2" sleep 300 click right sleep 300
     waitcount 'Table pie open at' "$n"; sleep 0.8
@@ -340,7 +340,7 @@ newfolder() { # X Y: Table pie ▸ New ▸ Folder at (X, Y)
     "$TT_FAKE" move "$1" "$2" sleep 100 $(flick "$1" "$2" "${a:-135}") sleep 200 click left sleep 400
     waitcount 'submenu .* open at' "$subs"; sleep 0.8
     sub=$(grep 'submenu .* open at' "$log" | tail -n 1 | sed 's/.*open at //')
-    at=${sub%%:*}; sx=${at%,*}; sy=${at#*,}
+    at=${sub%%:*}; sx=$(( ${at%,*} + $3 )); sy=${at#*,}
     a2=$(echo "${sub#*:}" | tr ',' '\n' | sed -n 's/^folder@//p')
     "$TT_FAKE" move "$sx" "$sy" sleep 200 $(flick "$sx" "$sy" "${a2:-0}") sleep 200 click left sleep 2000
     "$TT_FAKE" key 1 sleep 400
@@ -349,12 +349,12 @@ cards() { script 'var n = 0; var ds = desktops(); for (var i = 0; i < ds.length;
 kwriteconfig6 --file ticktockrc --group Table --key TableCardShared true --notify
 sleep 1
 # Bare spots (the calendar and the notes widget sit further up and left).
-newfolder 1100 700
-newfolder 2380 700
+newfolder 1100 700 0
+newfolder 2380 700 1280
 echo "shared_card=$(cards) $(ls "$h/Desktop" | grep -c '^New Folder')" >>"$r"
 kwriteconfig6 --file ticktockrc --group Table --key TableCardShared --delete --notify
 sleep 1
-newfolder 2380 700
+newfolder 2380 700 1280
 echo "card_per_screen=$(cards)" >>"$r"
 kill $pid 2>/dev/null
 wait $pid 2>/dev/null
