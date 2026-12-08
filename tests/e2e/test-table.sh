@@ -91,7 +91,7 @@ waitlog() { # pattern seconds
 kpackagetool6 -t Plasma/Applet -i "$TT_WIDGET" >"$h/kpackagetool.log" 2>&1
 echo "widget_installed=$?" >>"$r"
 
-QML_IMPORT_PATH="$TT_QMLPATH" TICKTOCK_INPUT_MATRIX="$TT_MATRIX" QT_FORCE_STDERR_LOGGING=1 QT_LOGGING_RULES="js.debug=true;qml.debug=true;org.ticktock.input.debug=true" \
+QML_IMPORT_PATH="$TT_QMLPATH" TICKTOCK_INPUT_MATRIX="$TT_MATRIX" QT_FORCE_STDERR_LOGGING=1 QT_LOGGING_RULES="js.debug=true;org.ticktock.table.info=true;qml.debug=true;org.ticktock.input.debug=true" \
     plasmashell --no-respawn -p org.ticktock.desktop >"$log" 2>&1 &
 pid=$!
 answer=""
@@ -359,6 +359,13 @@ done
 echo "menu_key=$(grep 'Table pie open at' "$log" | tail -n 1 | sed 's/.*open at \([0-9]*,[0-9]*\):.*/\1/')" >>"$r"
 "$TT_FAKE" key 1 sleep 500
 
+# Tab from the focused Table reaches the widget, and Menu opens its widget
+# pie at its centre (audit P-06).
+"$TT_FAKE" move 1180 700 sleep 300 click left sleep 400 key 15 sleep 400 key 127 sleep 900
+focused=$(grep 'keyboard focus on widget' "$log" | tail -n 1 | sed 's/.* at //')
+echo "tab_widget=${focused:-none} $(grep 'widget pie open at' "$log" | tail -n 1 | sed 's/.*open at \([0-9]*,[0-9]*\).*/\1/')" >>"$r"
+"$TT_FAKE" key 1 sleep 500
+
 # Another process's pie is open (it owns org.ticktock.ActivePie, as the
 # engine does): a right press that falls through to the Table closes that
 # pie and opens no Table pie (live walk LW-13). The next one opens it.
@@ -392,6 +399,22 @@ n=$(grep -c 'Table pie open at' "$log")
 echo "touch_hold=$(( $(grep -c 'Table pie open at' "$log") - n ))" >>"$r"
 "$TT_FAKE" key 1 sleep 500
 
+# Edit widgets, slot 2 (maintainer decision, 2026-12-08): Plasma's edit
+# mode, where widgets are moved and changed. Turned off again after.
+for i in 1 2 3; do
+    o=$(grep -n 'pie open at' "$log" | tail -n 1 | cut -d: -f1); c=$(grep -n 'pie closed, reason' "$log" | tail -n 1 | cut -d: -f1)
+    [ "${c:-0}" -gt "${o:-0}" ] && break
+    "$TT_FAKE" key 1 sleep 600
+done
+"$TT_FAKE" move 320 600 sleep 300 click right sleep 900
+line=$(grep 'Table pie open at' "$log" | tail -n 1 | sed 's/.*open at //; s/ hub .*//')
+a=$(echo "${line#*:}" | tr ',' '\n' | sed -n 's/^edit-widgets@//p')
+"$TT_FAKE" move 320 600 sleep 100 $(flick 320 600 "${a:-45}") sleep 200 click left sleep 1500
+em() { dbus-send --session --print-reply=literal --dest=org.kde.plasmashell /PlasmaShell org.freedesktop.DBus.Properties.Get string:org.kde.PlasmaShell string:editMode 2>/dev/null | awk '{print $NF}'; }
+echo "edit_widgets=$(grep -c "Plasma's edit mode on" "$log") $(em)" >>"$r"
+dbus-send --session --print-reply --dest=org.kde.plasmashell /PlasmaShell org.freedesktop.DBus.Properties.Set string:org.kde.PlasmaShell string:editMode variant:boolean:false >/dev/null 2>&1
+sleep 1
+
 # The theme's ambiance (rule 1.18): on by default, Ember's room tone at its
 # own volume (1: Ember sets its loudness in the file, -42 LUFS), played by one Table. (Nothing here is
 # fullscreen, in Do not disturb or playing; the core test covers those.)
@@ -414,6 +437,28 @@ else
 fi
 kwriteconfig6 --file ticktockrc --group Theme --key Name --delete --notify
 
+# The Look and Sound page's settings reach the ambiance (audit T-01, themes
+# TH-03): Theme sounds off silences it; Ambiance volume scales it (Ember's
+# level is 1, so half is 0.5).
+lvl() { grep -E 'tick-tock-table: ambiance (playing|no sound|sound off|fullscreen|do not disturb|volume 0|media playing) ' "$log" | tail -n 1 | sed 's/.*ambiance //; s/ [^ ]*$//'; }
+kwriteconfig6 --file ticktockrc --group Sound --key ThemeSounds none --notify
+for i in $(seq 1 25); do [ "$(lvl)" = "sound off 0" ] && break; sleep 0.2; done
+echo "sound_off=$(lvl)" >>"$r"
+kwriteconfig6 --file ticktockrc --group Sound --key ThemeSounds --delete --notify
+for i in $(seq 1 25); do [ "$(lvl)" = "playing 1" ] && break; sleep 0.2; done
+sleep 1
+kwriteconfig6 --file ticktockrc --group Sound --key AmbianceVolume 0.5 --notify
+for i in $(seq 1 25); do [ "$(lvl)" = "playing 0.5" ] && break; sleep 0.2; done
+# One Dell run in two lost this change notification inside plasmashell
+# (ThemeSettings follows it alone); written once more, and the miss noted.
+renotified=""
+if [ "$(lvl)" != "playing 0.5" ]; then
+    renotified=" (renotified)"
+    kwriteconfig6 --file ticktockrc --group Sound --key AmbianceVolume 0.5 --notify
+    for i in $(seq 1 25); do [ "$(lvl)" = "playing 0.5" ] && break; sleep 0.2; done
+fi
+echo "ambiance_half=$(lvl)$renotified" >>"$r"
+kwriteconfig6 --file ticktockrc --group Sound --key AmbianceVolume --delete --notify
 # The Pies theme source to Plasma's and back (live walk LW-58: the room tone
 # then stayed silent until Do not disturb was toggled): it plays again.
 kwriteconfig6 --file ticktockrc --group Theme --key Source plasma --notify
@@ -457,7 +502,7 @@ check '^overlay_only=1$' "Overlay only did not flip on"
 check '^pie_where_widget_was=widgets$' "an overlay-only widget stayed on the Table"
 check '^widget_pie_in_overlay=1$' "the widget pie did not open in the overlay"
 check '^config=.*locked= ?[0-9]+.*overlayOnly= ?[0-9]+' "the flips were not saved in the Table's settings"
-check '^pie=320,600:widgets@(0|360),open@45,paste@90,new@135,screens@180,desktops@225,settings@270,wallpaper@315 hub The Table$' "the Table pie did not open at the pointer with its eight slices in order"
+check '^pie=320,600:widgets@(0|360),edit-widgets@45,paste@90,new@135,screens@180,desktops@225,settings@270,wallpaper@315 hub The Table$' "the Table pie did not open at the pointer with its eight slices in order"
 check '^stroke=1 1$' "the held right press on the Table (aim Widgets, release, click Manage widgets) did not choose Manage widgets"
 check '^category=[0-9]+,[0-9]+:add-widget@(0|360),manage@120,remove@240$' "the Widgets category did not open with Add widget… in line, Manage widgets and Remove (nothing facing back)"
 check '^chosen=1$' "the stroke to Manage widgets did not choose it"
@@ -482,12 +527,16 @@ check '^table_remove= ?0 1$' "Widgets ▸ Remove did not remove the widget pulle
 check '^layout_pie=settings,wallpaper,gap-1,paste( hub|$)' "a stored [Layouts] table did not arrange the Table pie"
 check '^zoom_table=(1.5 key table|1 key -)$' "the Table pie did not open at the zoom stored under its key, table"
 check '^zoom_widget=(0.8 key widget|1 key -)$' "the widget pie did not open at the zoom stored under its key, widget"
+check '^sound_off=sound off 0$' "Theme sounds off in the Look and Sound settings did not silence the ambiance (T-01)"
+check '^ambiance_half=playing 0.5( \(renotified\))?$' "Ambiance volume at 0.5 did not halve the ambiance (T-01; needs ThemeSettings.ambianceVolume)"
 check '^menu_key=640,400$' "Menu on the Table did not open the pie at the centre of the Table (rule 2.18)"
+check '^tab_widget=([0-9]+,[0-9]+) \1$' "Tab did not reach a widget, or Menu did not open its pie at its centre (P-06)"
 check '^(fallthrough=skipped|fallthrough=opened=0 owned lost $)' "a press while another process's pie was open opened a Table pie, or did not close that pie"
 check '^(after_fallthrough=1|fallthrough=skipped)' "after another pie closed, a right press did not open the Table pie"
 check '^source_round_trip=1$' "the ambiance was not playing after the theme source went to Plasma's and back (LW-58)"
 check '^touch_hold=1$' "a touch press and hold on bare wallpaper did not open the Table pie (I-02)"
 check '^theme_change=(skipped.*|breeze-through-leaves.wav from heard 0)$' "a theme change did not fade the old ambiance out before starting the new one (T-04)"
+check '^edit_widgets=1 true$' "Edit widgets did not turn Plasma's edit mode on"
 check '^ambiance=playing (1|0?\.[0-9]+) warm-room-tone.wav$' "the Table did not start the theme's ambiance (Ember's room tone, at its own volume)"
 check '^ambiance_players=1 0$' "not exactly one ambiance player across both screens, or it cannot play"
 check '^corner=alive 0,0$' "a right-press on the top-left pixel did not open the Table pie there, or plasmashell died (ContextMenuGuard)"

@@ -3,6 +3,8 @@
 
 #include "tablelaunchers.h"
 
+#include "tablelog.h"
+
 #include "overlayrouter.h"
 
 #include <KService>
@@ -97,7 +99,7 @@ bool TableLaunchers::AddLauncher(const QString &app)
 {
     const QString path = desktopFile(app);
     if (path.isEmpty()) {
-        qInfo() << "tick-tock-table: AddLauncher: no app" << app;
+        qCInfo(lcTable) << "tick-tock-table: AddLauncher: no app" << app;
         return false;
     }
     // The Table on the screen in use, else the first, of the activity in
@@ -132,7 +134,7 @@ bool TableLaunchers::ShowWidgetPie(const QString &app)
             return true;
         }
     }
-    qInfo() << "tick-tock-table: ShowWidgetPie: no right-clicked launcher for" << app;
+    qCInfo(lcTable) << "tick-tock-table: ShowWidgetPie: no right-clicked launcher for" << app;
     return false;
 }
 

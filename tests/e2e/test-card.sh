@@ -95,7 +95,7 @@ waitlog() { # pattern seconds
 }
 
 
-QML_IMPORT_PATH="$TT_QMLPATH" TICKTOCK_INPUT_MATRIX="$TT_MATRIX" QT_FORCE_STDERR_LOGGING=1 QT_LOGGING_RULES="js.debug=true;qml.debug=true;org.ticktock.input.debug=true" \
+QML_IMPORT_PATH="$TT_QMLPATH" TICKTOCK_INPUT_MATRIX="$TT_MATRIX" QT_FORCE_STDERR_LOGGING=1 QT_LOGGING_RULES="js.debug=true;org.ticktock.table.info=true;qml.debug=true;org.ticktock.input.debug=true" \
     plasmashell --no-respawn -p org.ticktock.desktop >"$log" 2>&1 &
 pid=$!
 answer=""
@@ -300,7 +300,7 @@ sleep 1
 kill $pid 2>/dev/null
 wait $pid 2>/dev/null
 mv "$log" "$log.first"
-QML_IMPORT_PATH="$TT_QMLPATH" TICKTOCK_INPUT_MATRIX="$TT_MATRIX" QT_FORCE_STDERR_LOGGING=1 QT_LOGGING_RULES="js.debug=true;qml.debug=true;org.ticktock.input.debug=true" \
+QML_IMPORT_PATH="$TT_QMLPATH" TICKTOCK_INPUT_MATRIX="$TT_MATRIX" QT_FORCE_STDERR_LOGGING=1 QT_LOGGING_RULES="js.debug=true;org.ticktock.table.info=true;qml.debug=true;org.ticktock.input.debug=true" \
     plasmashell --no-respawn -p org.ticktock.desktop >"$log" 2>&1 &
 pid=$!
 for i in $(seq 1 90); do

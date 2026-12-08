@@ -6,6 +6,7 @@
   "maxSlices": 8,
   "items": [
     {"id": "widgets", "label": "Widgets", "icon": "tt-addwidget"},
+    {"id": "edit-widgets", "label": "Edit widgets", "icon": "tt-resize"},
     {"id": "paste", "label": "Paste", "icon": "tt-copy"},
     {"id": "new", "label": "New", "icon": "tt-files"},
     {"id": "screens", "label": "Screens", "icon": "tt-desktop"},
@@ -13,5 +14,5 @@
     {"id": "settings", "label": "Settings", "icon": "tt-settings", "fixed": true},
     {"id": "wallpaper", "label": "Wallpaper", "icon": "tt-picture"}
   ],
-  "layout": ["item:widgets", "empty", "item:paste", "item:new", "item:screens", "item:desktops", "item:settings", "item:wallpaper"]
+  "layout": ["item:widgets", "item:edit-widgets", "item:paste", "item:new", "item:screens", "item:desktops", "item:settings", "item:wallpaper"]
 }

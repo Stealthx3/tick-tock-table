@@ -3,6 +3,8 @@
 
 #include "tableactivepie.h"
 
+#include "tablelog.h"
+
 #include <QDBusConnection>
 #include <QDBusConnectionInterface>
 #include <QDBusMessage>
@@ -80,7 +82,7 @@ void TableActivePie::dismissOthers()
     QDBusMessage release = QDBusMessage::createMethodCall(u"org.freedesktop.DBus"_s, u"/org/freedesktop/DBus"_s, u"org.freedesktop.DBus"_s, u"ReleaseName"_s);
     release << ActivePie;
     QDBusConnection::sessionBus().asyncCall(release);
-    qInfo() << "tick-tock-table: a press on the Table closed another pie; no Table pie opens";
+    qCInfo(lcTable) << "tick-tock-table: a press on the Table closed another pie; no Table pie opens";
 }
 
 #include "moc_tableactivepie.cpp"

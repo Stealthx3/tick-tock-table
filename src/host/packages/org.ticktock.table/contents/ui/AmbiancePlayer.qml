@@ -8,10 +8,19 @@
 // sound (a theme change) is no exception: the old one fades out first, then
 // the new one fades in from silence.
 
+import QtQml
 import QtQuick
 import QtMultimedia
 
 Item {
+    // Test and debugging output ("tick-tock-table: ..."), off unless
+    // QT_LOGGING_RULES turns org.ticktock.table.info on (the e2e tests do).
+    LoggingCategory {
+        id: tableLog
+        name: "org.ticktock.table"
+        defaultLogLevel: LoggingCategory.Warning
+    }
+
     id: player
 
     property url source
@@ -38,7 +47,7 @@ Item {
         }
         onErrorOccurred: (error, errorString) => console.warn("tick-tock-table: the ambiance cannot play:", errorString)
         // Test and debugging aid: 1 playing, 2 paused, 0 stopped.
-        onPlaybackStateChanged: console.info("tick-tock-table: ambiance player state", playbackState)
+        onPlaybackStateChanged: console.info(tableLog, "tick-tock-table: ambiance player state", playbackState)
     }
 
     NumberAnimation {
@@ -84,11 +93,11 @@ Item {
     // Test and debugging aid: each player's life, so a test can count them
     // (one in the whole session, rule 1.18).
     Component.onCompleted: {
-        console.info("tick-tock-table: ambiance player created");
+        console.info(tableLog, "tick-tock-table: ambiance player created");
         update();
     }
-    Component.onDestruction: console.info("tick-tock-table: ambiance player destroyed")
+    Component.onDestruction: console.info(tableLog, "tick-tock-table: ambiance player destroyed")
     // Test and debugging aid: each sound as it starts, and the level heard
     // then (0 after a theme change: the old sound faded out first).
-    onPlayingChanged: console.info("tick-tock-table: ambiance player source", String(player.playing).replace(/.*\//, "") || "-", "from heard", Math.round(player.heard * 1000) / 1000)
+    onPlayingChanged: console.info(tableLog, "tick-tock-table: ambiance player source", String(player.playing).replace(/.*\//, "") || "-", "from heard", Math.round(player.heard * 1000) / 1000)
 }

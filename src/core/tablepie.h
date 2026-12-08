@@ -33,6 +33,7 @@ namespace actions
 {
 inline constexpr const char *AddWidget = "table.add-widget"; ///< Opens the widget picker.
 inline constexpr const char *ToggleOverlay = "table.overlay.toggle"; ///< Opens or closes the widget overlay (Widgets ▸ Manage widgets).
+inline constexpr const char *EditWidgets = "table.widgets.edit"; ///< Plasma's edit mode, for moving and changing widgets (slot 2, maintainer decision 2026-12-08).
 inline constexpr const char *RemoveTableWidget = "table.widget.remove"; ///< Widgets ▸ Remove ▸ a widget; args.widget: its id. A pull slice (rule 2.14).
 inline constexpr const char *None = "table.none"; ///< A placeholder slot: always dimmed, never runs.
 inline constexpr const char *Paste = "table.paste"; ///< Pastes onto the Table.
