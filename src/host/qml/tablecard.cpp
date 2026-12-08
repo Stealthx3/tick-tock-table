@@ -177,8 +177,9 @@ namespace
 {
 const QString ContextPies = QStringLiteral("org.ticktock.ContextPies");
 // A context pies that owns its name but does not answer: give up while the
-// user is still at the click, not after D-Bus's default 25 s.
-constexpr int ContextPiesTimeoutMs = 1500;
+// user is still near the click, not after D-Bus's default 25 s (a first
+// call on a slow machine takes more than 1.5 s: Ubuntu CI).
+constexpr int ContextPiesTimeoutMs = 5000;
 }
 
 bool TableCard::showFileActions(const QStringList &urls, const QRectF &globalRect)
