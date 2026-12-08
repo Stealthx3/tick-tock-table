@@ -21,6 +21,8 @@ class TableSettings : public QObject
     QML_SINGLETON
     Q_PROPERTY(bool wallpaperPerDesktop READ wallpaperPerDesktop WRITE setWallpaperPerDesktop NOTIFY changed)
     Q_PROPERTY(bool overlaySummonPieSlice READ overlaySummonPieSlice NOTIFY changed)
+    /// [Table] TableCardShared: one Table card for every screen, not one each.
+    Q_PROPERTY(bool tableCardShared READ tableCardShared NOTIFY changed)
 
 public:
     explicit TableSettings(QObject *parent = nullptr);
@@ -30,6 +32,7 @@ public:
     void setWallpaperPerDesktop(bool on);
 
     bool overlaySummonPieSlice() const;
+    bool tableCardShared() const;
 
     /// The factor for the effect with this [Table] speed key
     /// (WidgetOverlaySpeed, WallpaperChangeSpeed), read afresh.

@@ -61,6 +61,10 @@ JSON
 fi
 cp "$SHELLFILES/layout.js" "$SHELLFILES/defaults" "$pkg/contents/"
 
+# ~/Desktop (the Table card's folder) in the scratch home, as in e2e.card.
+mkdir -p "$home/Desktop"
+printf 'XDG_DESKTOP_DIR="%s/Desktop"\n' "$home" >"$home/config/user-dirs.dirs"
+
 cat >"$home/session.sh" <<'SESSION'
 #!/bin/sh
 export QT_QPA_PLATFORM=wayland
@@ -314,6 +318,43 @@ overlay Summon ""
 sleep 2
 surfaces dismissed
 echo "restart_summon=$(kill -0 $pid 2>/dev/null && echo alive || echo dead) $(grep -c 'widget overlay shown' "$log" | sed 's/^[1-9].*/shown/') $(grep -c 'RangeError' "$log")" >>"$r"
+
+# One shared Table card (maintainer decision, 2026-12-08; audit C-01): with
+# [Table] TableCardShared, New ▸ Folder on each screen adds one card in all;
+# with it off (the default), the second screen adds its own.
+flick() {
+    p=""
+    for d in 30 70 120 180; do
+        p="$p move $(awk -v x="$1" -v y="$2" -v a="$3" -v d="$d" 'BEGIN { r = a * 3.14159265 / 180; printf "%d %d", x + d * sin(r), y - d * cos(r) }') sleep 40"
+    done
+    echo "$p"
+}
+waitcount() { for i in $(seq 1 75); do [ "$(grep -c "$1" "$log")" -gt "$2" ] && return 0; sleep 0.2; done; return 1; }
+newfolder() { # X Y: Table pie ▸ New ▸ Folder at (X, Y)
+    n=$(grep -c 'Table pie open at' "$log")
+    "$TT_FAKE" move "$1" "$2" sleep 300 click right sleep 300
+    waitcount 'Table pie open at' "$n"; sleep 0.8
+    line=$(grep 'Table pie open at' "$log" | tail -n 1 | sed 's/.*open at //; s/ hub .*//')
+    a=$(echo "${line#*:}" | tr ',' '\n' | sed -n 's/^new@//p')
+    subs=$(grep -c 'submenu .* open at' "$log")
+    "$TT_FAKE" move "$1" "$2" sleep 100 $(flick "$1" "$2" "${a:-135}") sleep 200 click left sleep 400
+    waitcount 'submenu .* open at' "$subs"; sleep 0.8
+    sub=$(grep 'submenu .* open at' "$log" | tail -n 1 | sed 's/.*open at //')
+    at=${sub%%:*}; sx=${at%,*}; sy=${at#*,}
+    a2=$(echo "${sub#*:}" | tr ',' '\n' | sed -n 's/^folder@//p')
+    "$TT_FAKE" move "$sx" "$sy" sleep 200 $(flick "$sx" "$sy" "${a2:-0}") sleep 200 click left sleep 2000
+    "$TT_FAKE" key 1 sleep 400
+}
+cards() { script 'var n = 0; var ds = desktops(); for (var i = 0; i < ds.length; ++i) { n += ds[i].widgets("org.kde.plasma.folder").length; } print(n)' | tr -d ' '; }
+kwriteconfig6 --file ticktockrc --group Table --key TableCardShared true --notify
+sleep 1
+newfolder 300 450
+newfolder 1580 450
+echo "shared_card=$(cards) $(ls "$h/Desktop" | grep -c '^New Folder')" >>"$r"
+kwriteconfig6 --file ticktockrc --group Table --key TableCardShared --delete --notify
+sleep 1
+newfolder 1580 450
+echo "card_per_screen=$(cards)" >>"$r"
 kill $pid 2>/dev/null
 wait $pid 2>/dev/null
 exit 0
@@ -359,6 +400,8 @@ check '^seeded_0x0=[1-9]' "the saved layout could not be set up for the restart 
 check '^restart_places=1$' "widgets saved under the 0x0 key were packed into the corner after a restart"
 check '^restart_shortcut=Meta\+Space$' "a restart with a saved overlay and no shortcut did not give Meta+Space back"
 check '^restart_summon=alive shown 0$' "after a restart, summoning the overlay crashed plasmashell or overflowed its stack"
+check '^shared_card=1 2$' "with one shared Table card, New on the second screen added another card, or a folder was missing (C-01)"
+check '^card_per_screen=2$' "with a card per screen (the default), New on the second screen added no card of its own (C-01)"
 if [ "$ok" = 1 ]; then
     echo "ok: a tap opens the overlay on the screen in use and a second closes it; held, it opens on every screen"
     exit 0

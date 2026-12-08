@@ -35,6 +35,11 @@ bool TableSettings::wallpaperPerDesktop() const
     return TableConfig::wallpaperPerDesktop();
 }
 
+bool TableSettings::tableCardShared() const
+{
+    return TableConfig::tableCardShared();
+}
+
 bool TableSettings::overlaySummonPieSlice() const
 {
     return TableConfig::overlaySummonPieSlice();

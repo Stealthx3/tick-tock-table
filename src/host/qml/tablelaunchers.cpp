@@ -68,6 +68,21 @@ void TableLaunchers::remove(QObject *table)
     m_tables.removeAll(table);
 }
 
+bool TableLaunchers::anyOther(QObject *self, const QString &method) const
+{
+    const QByteArray name = method.toUtf8();
+    for (const QPointer<QObject> &t : m_tables) {
+        if (!t || t == self) {
+            continue;
+        }
+        QVariant answer;
+        if (QMetaObject::invokeMethod(t, name.constData(), Q_RETURN_ARG(QVariant, answer)) && answer.toBool()) {
+            return true;
+        }
+    }
+    return false;
+}
+
 QString TableLaunchers::desktopFile(const QString &app) const
 {
     const QString id = appId(app);

@@ -20,6 +20,12 @@
       <label>A wallpaper for each virtual desktop</label>
       <default>false</default>
     </entry>
+    <!-- Maintainer decision, 2026-12-08 (audit C-01): each screen's Table
+         adds its own card (the default), or all screens share one. -->
+    <entry name="TableCardShared" type="Bool">
+      <label>One Table card shared by every screen, instead of one card per screen</label>
+      <default>false</default>
+    </entry>
     <!-- The widget overlay's summons, each on or off (shell settings list,
          Input). Opening only: whatever is up can always be closed. -->
     <entry name="OverlaySummonPieSlice" type="Bool">

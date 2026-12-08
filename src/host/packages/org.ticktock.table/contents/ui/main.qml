@@ -704,10 +704,27 @@ ContainmentItem {
 
     /// True when the card is there (added now or before), false when the
     /// user removed it.
+    /// This Table shows its card.
+    function hasCardShown() {
+        return root.tableCard() !== null;
+    }
+    /// This Table added a card once (it may have been removed since).
+    function hasCardAdded() {
+        return Plasmoid.configuration.tableCardAdded === true || Plasmoid.configuration.tableCard >= 0;
+    }
+    /// [Table] TableCardShared (maintainer decision, 2026-12-08; audit C-01):
+    /// every screen shares one card, so another screen's card counts here.
+    function sharedCardElsewhere(method) {
+        return Host.TableSettings.tableCardShared && Host.TableLaunchers.anyOther(root, method);
+    }
+
     /// The Table card is there, or can be added for what New or Paste makes.
     function cardCanShow() {
-        if (root.tableCard()) {
+        if (root.tableCard() || root.sharedCardElsewhere("hasCardShown")) {
             return true;
+        }
+        if (root.sharedCardElsewhere("hasCardAdded")) {
+            return false; // the shared card was removed on another screen
         }
         const removed = Plasmoid.configuration.tableCardAdded === true || Plasmoid.configuration.tableCard >= 0;
         return !removed && !Plasmoid.immutable;
@@ -724,6 +741,12 @@ ContainmentItem {
         }
         if (Plasmoid.configuration.tableCardAdded === true || Plasmoid.configuration.tableCard >= 0) {
             console.info("tick-tock-table: the Table card was removed; not adding it again");
+            return false;
+        }
+        // One shared card: another screen has it (or had it); the files land
+        // in ~/Desktop, which that card shows.
+        if (root.sharedCardElsewhere("hasCardAdded")) {
+            console.info("tick-tock-table: the shared Table card is on another screen; not adding one here");
             return false;
         }
         const out = Plasmoid.corona.evaluateScript("var t = desktopById(" + Plasmoid.id + "); if (t) { "

@@ -45,6 +45,11 @@ public:
     Q_INVOKABLE void add(QObject *table);
     Q_INVOKABLE void remove(QObject *table);
 
+    /// True when another registered Table's QML function `method` (taking no
+    /// argument) returns true: the shared Table card asks whether another
+    /// screen already has it.
+    Q_INVOKABLE bool anyOther(QObject *self, const QString &method) const;
+
     /// The desktop file of the app with this id (".desktop" optional), or
     /// "" when no such app is installed.
     Q_INVOKABLE QString desktopFile(const QString &app) const;
