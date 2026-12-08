@@ -3,6 +3,8 @@
 
 #include "tableactivities.h"
 
+#include "tablelog.h"
+
 #include <ambiance.h>
 
 #include <QDBusConnection>
@@ -47,7 +49,7 @@ TableActivities::TableActivities(QObject *parent)
         if (reply.isValid()) {
             setCurrentActivity(reply.value());
         } else {
-            qInfo() << "tick-tock-table: no activity manager; every Table counts as the current activity's:" << reply.error().message();
+            qCInfo(lcTable) << "tick-tock-table: no activity manager; every Table counts as the current activity's:" << reply.error().message();
         }
     });
 }
@@ -118,7 +120,7 @@ void TableActivities::elect()
         return;
     }
     m_owner = owner;
-    qInfo().noquote() << "tick-tock-table: ambiance owner is" << (owner ? u"containment %1"_s.arg(id) : u"none"_s);
+    qCInfo(lcTable).noquote() << "tick-tock-table: ambiance owner is" << (owner ? u"containment %1"_s.arg(id) : u"none"_s);
     Q_EMIT ambianceOwnerChanged();
 }
 

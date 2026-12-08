@@ -3,6 +3,8 @@
 
 #include "overlayrouter.h"
 
+#include "tablelog.h"
+
 #include "tableconfig.h"
 
 #include <QDBusConnection>
@@ -90,7 +92,7 @@ bool OverlayRouter::refused(bool (*on)(), const char *key) const
     if (anyShown() || on()) {
         return false;
     }
-    qInfo() << "tick-tock-table: overlay summon ignored: off in [Table]" << key;
+    qCInfo(lcTable) << "tick-tock-table: overlay summon ignored: off in [Table]" << key;
     return true;
 }
 
@@ -120,7 +122,7 @@ void OverlayRouter::shortcutReleased(const QString &, const QString &shortcut, q
 {
     if (isOurs(shortcut)) {
         if (!m_releaseSeen) {
-            qInfo() << "tick-tock-table: kglobalaccel reports the summon's release: it can be held";
+            qCInfo(lcTable) << "tick-tock-table: kglobalaccel reports the summon's release: it can be held";
         }
         m_releaseSeen = true;
         release();
@@ -183,7 +185,7 @@ bool OverlayRouter::anyShown() const
 
 void OverlayRouter::open(QObject *overlay, const QString &why)
 {
-    qInfo().noquote() << "tick-tock-table: overlay summoned on" << overlay->property("screenName").toString() << u"("_s + why + u")"_s;
+    qCInfo(lcTable).noquote() << "tick-tock-table: overlay summoned on" << overlay->property("screenName").toString() << u"("_s + why + u")"_s;
     QMetaObject::invokeMethod(overlay, "open");
 }
 
@@ -228,7 +230,7 @@ QString OverlayRouter::screenInUse() const
     const QDBusMessage call = QDBusMessage::createMethodCall(u"org.kde.KWin"_s, u"/KWin"_s, u"org.kde.KWin"_s, u"activeOutputName"_s);
     const QDBusReply<QString> reply = QDBusConnection::sessionBus().call(call, QDBus::Block, ScreenInUseTimeoutMs);
     if (!reply.isValid()) {
-        qInfo() << "tick-tock-table: KWin did not name the screen in use:" << reply.error().message();
+        qCInfo(lcTable) << "tick-tock-table: KWin did not name the screen in use:" << reply.error().message();
         return QString();
     }
     return reply.value();

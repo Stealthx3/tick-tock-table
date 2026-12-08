@@ -11,6 +11,7 @@
 // minute, too small to see; the cross-fade of a wallpaper change (shell
 // settings list, rule 5.5) is not drawn.
 
+import QtQml
 import QtQuick
 import QtQuick.Shapes
 import org.kde.kirigami as Kirigami
@@ -18,6 +19,14 @@ import org.kde.plasma.plasmoid
 import org.ticktock.table as Table
 
 WallpaperItem {
+    // Test and debugging output ("tick-tock-table: ..."), off unless
+    // QT_LOGGING_RULES turns org.ticktock.table.info on (the e2e tests do).
+    LoggingCategory {
+        id: tableLog
+        name: "org.ticktock.table"
+        defaultLogLevel: LoggingCategory.Warning
+    }
+
     id: root
 
     property date now: new Date()
@@ -34,7 +43,7 @@ WallpaperItem {
 
     function tick() {
         root.now = new Date();
-        console.info("tick-tock-table: dial wallpaper at", Qt.formatTime(root.now, "hh:mm"), "hand", Math.round(root.handAngle));
+        console.info(tableLog, "tick-tock-table: dial wallpaper at", Qt.formatTime(root.now, "hh:mm"), "hand", Math.round(root.handAngle));
         // To the next whole minute, a little after it.
         minute.interval = 60000 - (root.now.getSeconds() * 1000 + root.now.getMilliseconds()) + 50;
         minute.restart();

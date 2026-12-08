@@ -76,7 +76,7 @@ waitlog() { # pattern seconds
 
 # Start plasmashell the way the unit does: no respawn of its own.
 start() { # LOGFILE
-    QML_IMPORT_PATH="$TT_QMLPATH" TICKTOCK_INPUT_MATRIX="$TT_MATRIX" QT_FORCE_STDERR_LOGGING=1 QT_LOGGING_RULES="js.debug=true;qml.debug=true" \
+    QML_IMPORT_PATH="$TT_QMLPATH" TICKTOCK_INPUT_MATRIX="$TT_MATRIX" QT_FORCE_STDERR_LOGGING=1 QT_LOGGING_RULES="js.debug=true;org.ticktock.table.info=true;qml.debug=true" \
         plasmashell --no-respawn -p org.ticktock.desktop >"$1" 2>&1 &
     pid=$!
 }

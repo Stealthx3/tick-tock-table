@@ -75,7 +75,7 @@ waitlog() { # pattern seconds
 }
 
 
-QML_IMPORT_PATH="$TT_QMLPATH" TICKTOCK_INPUT_MATRIX="$TT_MATRIX" QT_FORCE_STDERR_LOGGING=1 QT_LOGGING_RULES="js.debug=true;qml.debug=true;org.ticktock.input.debug=true" \
+QML_IMPORT_PATH="$TT_QMLPATH" TICKTOCK_INPUT_MATRIX="$TT_MATRIX" QT_FORCE_STDERR_LOGGING=1 QT_LOGGING_RULES="js.debug=true;org.ticktock.table.info=true;qml.debug=true;org.ticktock.input.debug=true" \
     plasmashell --no-respawn -p org.ticktock.desktop >"$log" 2>&1 &
 pid=$!
 answer=""
@@ -288,7 +288,7 @@ cfg="$h/config/plasma-org.ticktock.desktop-appletsrc"
 sed -i -e 's/^ItemGeometries-[1-9][0-9]*x[1-9][0-9]*=/ItemGeometries-0x0=/' -e '/^ItemGeometriesHorizontal=/d' "$cfg"
 echo "seeded_0x0=$(grep -c '^ItemGeometries-0x0=' "$cfg")" >>"$r"
 log="$h/plasmashell.restart.log"
-QML_IMPORT_PATH="$TT_QMLPATH" TICKTOCK_INPUT_MATRIX="$TT_MATRIX" QT_FORCE_STDERR_LOGGING=1 QT_LOGGING_RULES="js.debug=true;qml.debug=true" \
+QML_IMPORT_PATH="$TT_QMLPATH" TICKTOCK_INPUT_MATRIX="$TT_MATRIX" QT_FORCE_STDERR_LOGGING=1 QT_LOGGING_RULES="js.debug=true;org.ticktock.table.info=true;qml.debug=true" \
     plasmashell --no-respawn -p org.ticktock.desktop >"$log" 2>&1 &
 pid=$!
 waitlog "widget overlay ready" 40

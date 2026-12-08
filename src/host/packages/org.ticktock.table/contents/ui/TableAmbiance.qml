@@ -15,6 +15,7 @@
 // tick-tock-notifications' (org.ticktock.Notifications, DoNotDisturb): read
 // when its service appears, then followed by its DoNotDisturbChanged signal.
 
+import QtQml
 import QtQuick
 import org.kde.taskmanager as TaskManager
 import org.kde.plasma.workspace.dbus as DBus
@@ -23,6 +24,14 @@ import org.ticktock.themes
 import org.ticktock.table as Table
 
 Item {
+    // Test and debugging output ("tick-tock-table: ..."), off unless
+    // QT_LOGGING_RULES turns org.ticktock.table.info on (the e2e tests do).
+    LoggingCategory {
+        id: tableLog
+        name: "org.ticktock.table"
+        defaultLogLevel: LoggingCategory.Warning
+    }
+
     id: ambiance
 
     /// This Table's screen, for the fullscreen check.
@@ -122,7 +131,7 @@ Item {
         const line = level.reason + " " + Math.round(level.volume * 1000) / 1000 + " " + (hasSound ? String(sound.url).replace(/.*\//, "") : "-");
         if (line !== logged) {
             logged = line;
-            console.info("tick-tock-table: ambiance", line);
+            console.info(tableLog, "tick-tock-table: ambiance", line);
         }
     }
 
