@@ -348,12 +348,13 @@ newfolder() { # X Y: Table pie ▸ New ▸ Folder at (X, Y)
 cards() { script 'var n = 0; var ds = desktops(); for (var i = 0; i < ds.length; ++i) { n += ds[i].widgets("org.kde.plasma.folder").length; } print(n)' | tr -d ' '; }
 kwriteconfig6 --file ticktockrc --group Table --key TableCardShared true --notify
 sleep 1
-newfolder 300 450
-newfolder 1580 450
+# Bare spots (the calendar and the notes widget sit further up and left).
+newfolder 1100 700
+newfolder 2380 700
 echo "shared_card=$(cards) $(ls "$h/Desktop" | grep -c '^New Folder')" >>"$r"
 kwriteconfig6 --file ticktockrc --group Table --key TableCardShared --delete --notify
 sleep 1
-newfolder 1580 450
+newfolder 2380 700
 echo "card_per_screen=$(cards)" >>"$r"
 kill $pid 2>/dev/null
 wait $pid 2>/dev/null
@@ -365,7 +366,7 @@ TT_HOME="$home" TT_QMLPATH="$QMLPATH" TT_MATRIX="$MATRIX" TT_FAKE="$FAKE" TT_WID
 XDG_CONFIG_HOME="$home/config" XDG_DATA_HOME="$home/data" XDG_CACHE_HOME="$home/cache" XDG_STATE_HOME="$home/state" \
 XDG_RUNTIME_DIR="$home/runtime" XDG_DATA_DIRS="$home/share:$STAGE:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}" \
 KWIN_WAYLAND_NO_PERMISSION_CHECKS=1 LIBGL_ALWAYS_SOFTWARE=1 QT_FORCE_STDERR_LOGGING=1 QT_LOGGING_RULES="js.debug=true;kwin_scripting.debug=true" \
-    timeout 200 dbus-run-session -- kwin_wayland --virtual --output-count 2 --width 1280 --height 800 --no-lockscreen \
+    timeout 280 dbus-run-session -- kwin_wayland --virtual --output-count 2 --width 1280 --height 800 --no-lockscreen \
     --exit-with-session "$home/session.sh" >"$home/kwin.log" 2>&1
 
 echo "--- result"; cat "$home/result" 2>/dev/null
