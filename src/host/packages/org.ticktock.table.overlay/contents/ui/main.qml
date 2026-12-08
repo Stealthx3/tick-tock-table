@@ -18,6 +18,7 @@
 // Look (artbook ed. 5.12/5.13): the dim rgba(6,8,12,0.62) over KWin's blur
 // (24 px in the book; KWin's blur strength is its own global setting).
 
+import QtQml
 import QtQuick
 import QtQuick.Window
 
@@ -30,6 +31,14 @@ import org.ticktock.table.host as Host
 import org.ticktock.pieengine as PieEngine
 
 ContainmentItem {
+    // Test and debugging output ("tick-tock-table: ..."), off unless
+    // QT_LOGGING_RULES turns org.ticktock.table.info on (the e2e tests do).
+    LoggingCategory {
+        id: tableLog
+        name: "org.ticktock.table"
+        defaultLogLevel: LoggingCategory.Warning
+    }
+
     id: root
 
     /// The Table that holds this overlay; set by the Table.
@@ -72,7 +81,7 @@ ContainmentItem {
     function moveTo(to, ms) {
         motion.stop();
         motion.duration = Math.round(ms * Host.TableSettings.speedFactor("WidgetOverlaySpeed"));
-        console.info("tick-tock-table: widget overlay", to > 0 ? "rises in" : "falls in", motion.duration, "ms");
+        console.info(tableLog, "tick-tock-table: widget overlay", to > 0 ? "rises in" : "falls in", motion.duration, "ms");
         motion.to = to;
         motion.start();
     }
@@ -100,12 +109,12 @@ ContainmentItem {
         // KWin's blur effect). The book's 24 px cannot be asked per window:
         // KWin's blur strength is one setting for all (docs/status.md).
         Host.TableEffects.blurBehind(overlayWindow, true);
-        console.info("tick-tock-table: overlay blur behind requested, KWin blur", Host.TableEffects.blurAvailable() ? "available" : "not available");
+        console.info(tableLog, "tick-tock-table: overlay blur behind requested, KWin blur", Host.TableEffects.blurAvailable() ? "available" : "not available");
         overlayWindow.requestActivate();
         liftArea.forceActiveFocus();
         root.moveTo(1, root.riseMs);
         liftArea.Accessible.announce(qsTr("Widget overlay opened. Escape closes it."));
-        console.info("tick-tock-table: widget overlay shown, lifting " + root.table.widgetCount() + " widget(s)");
+        console.info(tableLog, "tick-tock-table: widget overlay shown, lifting " + root.table.widgetCount() + " widget(s)");
     }
 
     function close() {
@@ -123,7 +132,7 @@ ContainmentItem {
         if (root.table) {
             root.table.putBack();
         }
-        console.info("tick-tock-table: widget overlay hidden");
+        console.info(tableLog, "tick-tock-table: widget overlay hidden");
     }
 
     function toggle() {

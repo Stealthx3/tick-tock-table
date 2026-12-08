@@ -108,7 +108,7 @@ overlay() {
 for l in /usr/lib/at-spi-bus-launcher /usr/libexec/at-spi-bus-launcher; do [ -x "$l" ] && { "$l" --launch-immediately >"$h/atspi.log" 2>&1 & break; }; done
 sleep 2
 export QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1
-QML_IMPORT_PATH="$TT_QMLPATH" TICKTOCK_INPUT_MATRIX="$TT_MATRIX" QT_FORCE_STDERR_LOGGING=1 QT_LOGGING_RULES="js.debug=true;qml.debug=true" \
+QML_IMPORT_PATH="$TT_QMLPATH" TICKTOCK_INPUT_MATRIX="$TT_MATRIX" QT_FORCE_STDERR_LOGGING=1 QT_LOGGING_RULES="js.debug=true;org.ticktock.table.info=true;qml.debug=true" \
     plasmashell --no-respawn -p org.ticktock.desktop >"$log" 2>&1 &
 pid=$!
 answer=""

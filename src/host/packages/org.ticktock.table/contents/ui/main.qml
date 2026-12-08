@@ -16,6 +16,7 @@
 
 pragma ComponentBehavior: Bound
 
+import QtQml
 import QtQuick
 import QtQuick.Window
 
@@ -37,6 +38,14 @@ import org.ticktock.table.host as Host
 import org.ticktock.pieengine as PieEngine
 
 ContainmentItem {
+    // Test and debugging output ("tick-tock-table: ..."), off unless
+    // QT_LOGGING_RULES turns org.ticktock.table.info on (the e2e tests do).
+    LoggingCategory {
+        id: tableLog
+        name: "org.ticktock.table"
+        defaultLogLevel: LoggingCategory.Warning
+    }
+
     id: root
 
     readonly property string overlayPlugin: "org.ticktock.table.overlay"
@@ -94,8 +103,8 @@ ContainmentItem {
     Host.ScreenLayout {
         id: screenLayout
         screenName: root.Screen.name
-        onAvailableChanged: if (available) console.info("tick-tock-table: screens", description)
-        onApplied: (ok, description) => console.info("tick-tock-table: screens", ok ? "now" : "refused; still", description)
+        onAvailableChanged: if (available) console.info(tableLog, "tick-tock-table: screens", description)
+        onApplied: (ok, description) => console.info(tableLog, "tick-tock-table: screens", ok ? "now" : "refused; still", description)
     }
 
     // ---- the Table pie ------------------------------------------------------
@@ -283,7 +292,7 @@ ContainmentItem {
                     win.backdrop = result.url;
                 }, Qt.size(Math.max(1, Math.round(root.width / 4)), Math.max(1, Math.round(root.height / 4))));
                 if (!asked) {
-                    console.info("tick-tock-table: desktops strip backdrop: the wallpaper cannot be grabbed");
+                    console.info(tableLog, "tick-tock-table: desktops strip backdrop: the wallpaper cannot be grabbed");
                 }
             }
         }
@@ -311,20 +320,20 @@ ContainmentItem {
         if (inputLoader.item) {
             inputLoader.item.forceActiveFocus();
         }
-        console.info("tick-tock-table:", kind, "pie opened", held ? "held" : "as clicked", "mode", mode);
-        console.info("tick-tock-table:", kind, "pie zoom", Math.round(win.controller.zoom * 1000) / 1000, "key", win.controller.activeZoomKey || "-");
+        console.info(tableLog, "tick-tock-table:", kind, "pie opened", held ? "held" : "as clicked", "mode", mode);
+        console.info(tableLog, "tick-tock-table:", kind, "pie zoom", Math.round(win.controller.zoom * 1000) / 1000, "key", win.controller.activeZoomKey || "-");
         const levels = win.controller.levels;
         const slices = levels.length > 0 ? levels[levels.length - 1].slices : [];
         const items = JSON.parse(json).menu.items;
         root.lastPie = Math.round(x) + "," + Math.round(y) + ":" + slices.map(s => items[s.index].id + "@" + Math.round(s.center)).join(",");
-        console.info("tick-tock-table:", kind, "pie open at", root.lastPie, "hub", JSON.parse(json).menu.label);
+        console.info(tableLog, "tick-tock-table:", kind, "pie open at", root.lastPie, "hub", JSON.parse(json).menu.label);
         // Test and debugging aid: the slices that open dimmed.
-        console.info("tick-tock-table:", kind, "pie dimmed:", JSON.parse(json).menu.items.filter(i => i.enabled === false).map(i => i.id).join(",") || "-");
+        console.info(tableLog, "tick-tock-table:", kind, "pie dimmed:", JSON.parse(json).menu.items.filter(i => i.enabled === false).map(i => i.id).join(",") || "-");
         root.loggedDepth = levels.length;
     }
 
     function runAction(path, type, args) {
-        console.info("tick-tock-table: chose", path.join("/"), type, JSON.stringify(args));
+        console.info(tableLog, "tick-tock-table: chose", path.join("/"), type, JSON.stringify(args));
         switch (type) {
         case "table.add-widget":
             Plasmoid.internalAction("add widgets").trigger();
@@ -337,7 +346,7 @@ ContainmentItem {
             // Never the Table's own overlay applet.
             const applet = Plasmoid.applets.find(a => String(a.id) === args.widget && a.pluginName !== root.overlayPlugin);
             if (applet) {
-                console.info("tick-tock-table: removing widget", args.widget, applet.title);
+                console.info(tableLog, "tick-tock-table: removing widget", args.widget, applet.title);
                 applet.internalAction("remove").trigger();
             } else {
                 console.warn("tick-tock-table: the widget is gone:", args.widget);
@@ -392,7 +401,7 @@ ContainmentItem {
         case "table.paste":
             root.ensureTableCard();
             if (Host.TableCard.paste(root.Window.window)) {
-                console.info("tick-tock-table: pasting into the Table card");
+                console.info(tableLog, "tick-tock-table: pasting into the Table card");
             } else {
                 console.warn("tick-tock-table: nothing to paste");
             }
@@ -433,7 +442,7 @@ ContainmentItem {
             }
             root.setListed("lockedWidgets", args.widget, false);
             root.setListed("overlayOnlyWidgets", args.widget, false);
-            console.info("tick-tock-table: widget", args.widget, "to screen", args.screen,
+            console.info(tableLog, "tick-tock-table: widget", args.widget, "to screen", args.screen,
                          Host.TableScreens.moveToScreen(applet, args.screen) ? "moved" : "not moved");
             break;
         case "widget.action": {
@@ -471,7 +480,7 @@ ContainmentItem {
         const resize = items.find(i => i.id === "resize");
         if (resize) {
             const enabled = resize.enabled !== false;
-            console.info("tick-tock-table: widget pie resize", enabled ? "enabled" : "dimmed", c.setEnabled(["resize"], enabled));
+            console.info(tableLog, "tick-tock-table: widget pie resize", enabled ? "enabled" : "dimmed", c.setEnabled(["resize"], enabled));
         }
     }
 
@@ -482,7 +491,7 @@ ContainmentItem {
         }
         Plasmoid.configuration[key] = list;
         Plasmoid.configuration.writeConfig();
-        console.info("tick-tock-table: widget", id, key, on);
+        console.info(tableLog, "tick-tock-table: widget", id, key, on);
     }
 
     // ---- the clock-dial wallpaper (rule 5.4) ---------------------------------
@@ -500,7 +509,7 @@ ContainmentItem {
         }
         if (Plasmoid.wallpaperPlugin === "org.kde.image" && root.dialInstalled) {
             Plasmoid.wallpaperPlugin = root.dialPlugin;
-            console.info("tick-tock-table: the clock-dial wallpaper is the default");
+            console.info(tableLog, "tick-tock-table: the clock-dial wallpaper is the default");
         }
         Plasmoid.configuration.dialDefaulted = true;
         Plasmoid.configuration.writeConfig();
@@ -546,7 +555,7 @@ ContainmentItem {
         if (hold) {
             hold.duration = ms + 500;
         }
-        console.info("tick-tock-table: wallpaper cross-fade", ms, "ms");
+        console.info(tableLog, "tick-tock-table: wallpaper cross-fade", ms, "ms");
     }
     readonly property var shownWallpaper: root.wallpaper
     onShownWallpaperChanged: wallpaperFadeTimer.restart()
@@ -603,7 +612,7 @@ ContainmentItem {
         if (Plasmoid.configuration.wallpaperPerDesktop === true) {
             Host.TableSettings.wallpaperPerDesktop = true;
             Plasmoid.configuration.wallpaperPerDesktop = false;
-            console.info("tick-tock-table: wallpaper scope carried over to ticktockrc");
+            console.info(tableLog, "tick-tock-table: wallpaper scope carried over to ticktockrc");
         }
     }
     readonly property string currentDesktopId: String(virtualDesktops.currentDesktop)
@@ -636,7 +645,7 @@ ContainmentItem {
         }
         map[root.currentDesktopId] = image;
         root.saveDesktopWallpapers(map);
-        console.info("tick-tock-table: wallpaper of desktop", root.currentDesktopId, "is", image);
+        console.info(tableLog, "tick-tock-table: wallpaper of desktop", root.currentDesktopId, "is", image);
     }
     function showDesktopWallpaper() {
         if (!root.wallpaperPerDesktop || !root.wallpaperConfig) {
@@ -659,7 +668,7 @@ ContainmentItem {
         // Image can lag behind what it shows. The Table puts each desktop's
         // image back whenever the wallpaper loads, which should cover a
         // restart (not tested end to end; docs/status.md).
-        console.info("tick-tock-table: wallpaper for desktop", root.currentDesktopId, "shows", String(root.wallpaperConfig.Image));
+        console.info(tableLog, "tick-tock-table: wallpaper for desktop", root.currentDesktopId, "shows", String(root.wallpaperConfig.Image));
     }
     onCurrentDesktopIdChanged: root.showDesktopWallpaper()
     onWallpaperPerDesktopChanged: root.recordDesktopWallpaper()
@@ -719,11 +728,11 @@ ContainmentItem {
         }
         // Locked widgets: the files still land in ~/Desktop, no card is added.
         if (Plasmoid.immutable) {
-            console.info("tick-tock-table: widgets are locked; not adding the Table card");
+            console.info(tableLog, "tick-tock-table: widgets are locked; not adding the Table card");
             return false;
         }
         if (Plasmoid.configuration.tableCardAdded === true || Plasmoid.configuration.tableCard >= 0) {
-            console.info("tick-tock-table: the Table card was removed; not adding it again");
+            console.info(tableLog, "tick-tock-table: the Table card was removed; not adding it again");
             return false;
         }
         const out = Plasmoid.corona.evaluateScript("var t = desktopById(" + Plasmoid.id + "); if (t) { "
@@ -738,7 +747,7 @@ ContainmentItem {
         Plasmoid.configuration.tableCard = id;
         Plasmoid.configuration.tableCardAdded = true;
         Plasmoid.configuration.writeConfig();
-        console.info("tick-tock-table: Table card added, widget", id);
+        console.info(tableLog, "tick-tock-table: Table card added, widget", id);
         cardPlaced.restart();
         return true;
     }
@@ -804,7 +813,7 @@ ContainmentItem {
         root.filePieFallback = Qt.point(x, y);
         root.filePieContainer = container;
         root.contextPieAskedAt = Date.now();
-        console.info("tick-tock-table: file pie asked for", urls.length, "item(s) around", Math.round(rect.x) + "," + Math.round(rect.y) + " " + Math.round(rect.width) + "x" + Math.round(rect.height) + ", middle " + Math.round(at.x) + "," + Math.round(at.y) + ":", urls.map(u => root.fileName(u)).join(", "));
+        console.info(tableLog, "tick-tock-table: file pie asked for", urls.length, "item(s) around", Math.round(rect.x) + "," + Math.round(rect.y) + " " + Math.round(rect.width) + "x" + Math.round(rect.height) + ", middle " + Math.round(at.x) + "," + Math.round(at.y) + ":", urls.map(u => root.fileName(u)).join(", "));
         return true;
     }
     property point filePieFallback
@@ -852,7 +861,7 @@ ContainmentItem {
         root.appPieContainer = container;
         root.appPieAt = Qt.point(x, y);
         root.contextPieAskedAt = Date.now();
-        console.info("tick-tock-table: app pie asked for", app, "at", Math.round(x) + "," + Math.round(y));
+        console.info(tableLog, "tick-tock-table: app pie asked for", app, "at", Math.round(x) + "," + Math.round(y));
         return true;
     }
     property Item appPieContainer: null
@@ -875,7 +884,7 @@ ContainmentItem {
             if (!root.appPieContainer) {
                 return;
             }
-            console.info("tick-tock-table: app pie", opened ? "opened by" : "not opened:", how);
+            console.info(tableLog, "tick-tock-table: app pie", opened ? "opened by" : "not opened:", how);
             if (!opened && root.fallbackWanted()) {
                 root.openWidgetPie(root.appPieContainer, root.appPieAt.x, root.appPieAt.y, false, root.widgetPieMode());
             }
@@ -892,7 +901,7 @@ ContainmentItem {
                 const k = kids[i];
                 if (k.applet && k.applet.plasmoid && k.applet.plasmoid.id === Plasmoid.configuration.tableCard) {
                     const p = k.mapToItem(root, 0, 0);
-                    console.info("tick-tock-table: Table card at " + Math.round(p.x) + "," + Math.round(p.y) + " " + Math.round(k.width) + "x" + Math.round(k.height));
+                    console.info(tableLog, "tick-tock-table: Table card at " + Math.round(p.x) + "," + Math.round(p.y) + " " + Math.round(k.width) + "x" + Math.round(k.height));
                     root.logCardItems();
                 }
             }
@@ -952,7 +961,7 @@ ContainmentItem {
                 view.view.currentIndex = row;
                 model.setSelected(row);
                 view.rename();
-                console.info("tick-tock-table: renaming in the Table card:", url);
+                console.info(tableLog, "tick-tock-table: renaming in the Table card:", url);
                 return true;
             }
         }
@@ -969,14 +978,14 @@ ContainmentItem {
         }
         const urls = Array.from(data.urls || [], String);
         const files = Host.TableCard.filesToLand(urls);
-        console.info("tick-tock-table: drop on bare wallpaper:", urls.length, "URL(s),", files.length, "file(s) to land");
+        console.info(tableLog, "tick-tock-table: drop on bare wallpaper:", urls.length, "URL(s),", files.length, "file(s) to land");
         if (files.length === 0) {
             return false;
         }
         root.ensureTableCard();
         const at = root.mapToGlobal(event.x, event.y);
         Host.TableCard.land(files, event.possibleActions, event.proposedAction, event.modifiers, at, root.Window.window);
-        console.info("tick-tock-table: landing", files.length, "file(s) in the Table card");
+        console.info(tableLog, "tick-tock-table: landing", files.length, "file(s) in the Table card");
         return true;
     }
 
@@ -1004,7 +1013,7 @@ ContainmentItem {
                 out.push(root.fileName(String(view.model.data(view.model.index(r, 0), root.folderUrlRole))) + "@" + Math.round(m.x) + "," + Math.round(m.y));
             }
         }
-        console.info("tick-tock-table: card items:", out.join("; "));
+        console.info(tableLog, "tick-tock-table: card items:", out.join("; "));
     }
     Timer {
         id: cardItemsLog
@@ -1015,7 +1024,7 @@ ContainmentItem {
     Connections {
         target: Host.TableCard
         function onFilePieShown(opened, error) {
-            console.info("tick-tock-table: file pie", opened ? "opened" : "not opened", error);
+            console.info(tableLog, "tick-tock-table: file pie", opened ? "opened" : "not opened", error);
             // Context pies could not read the item: the widget pie instead.
             if (!opened && root.filePieContainer && root.fallbackWanted()) {
                 root.openWidgetPie(root.filePieContainer, root.filePieFallback.x, root.filePieFallback.y, false, root.widgetPieMode());
@@ -1023,7 +1032,7 @@ ContainmentItem {
             root.filePieContainer = null;
         }
         function onLanded(url) {
-            console.info("tick-tock-table: landed in the Table card:", url);
+            console.info(tableLog, "tick-tock-table: landed in the Table card:", url);
             cardItemsLog.restart();
             if (root.renameWhenLanded) {
                 root.renameWhenLanded = false;
@@ -1033,7 +1042,7 @@ ContainmentItem {
         // Test and debugging aid: each card job's result (drop, paste, new).
         function onFinished(ok, error) {
             if (ok) {
-                console.info("tick-tock-table: card job finished");
+                console.info(tableLog, "tick-tock-table: card job finished");
             } else {
                 console.warn("tick-tock-table: card job failed:", error);
             }
@@ -1103,7 +1112,7 @@ ContainmentItem {
         if (item && item !== root.overlay) {
             item.table = root;
             root.overlay = item;
-            console.info("tick-tock-table: widget overlay ready on", root.screenName);
+            console.info(tableLog, "tick-tock-table: widget overlay ready on", root.screenName);
         }
         if (item) {
             root.ensureOverlayShortcut();
@@ -1126,7 +1135,7 @@ ContainmentItem {
             + "var t = desktopById(" + Plasmoid.id + "); if (!held && t && t.widgets(p).length > 0) { "
             + "t.widgets(p)[0].globalShortcut = 'Meta+Space'; print('set'); }")).trim();
         if (out === "set") {
-            console.info("tick-tock-table: widget overlay shortcut Meta+Space set on", root.screenName);
+            console.info(tableLog, "tick-tock-table: widget overlay shortcut Meta+Space set on", root.screenName);
         }
     }
 
@@ -1147,7 +1156,7 @@ ContainmentItem {
         for (let i = kids.length - 1; i >= 0; --i) {
             if (kids[i].isOverlayHost === true) {
                 kids[i].parent = overlayHolder;
-                console.info("tick-tock-table: overlay's own container set aside");
+                console.info(tableLog, "tick-tock-table: overlay's own container set aside");
             }
         }
     }
@@ -1215,7 +1224,7 @@ ContainmentItem {
             + "if (ws[i].readConfig('url') == " + JSON.stringify(url) + ") { dup = true; } } "
             + "if (dup) { print('duplicate'); } else { var w = t.addWidget('" + root.launcherPlugin + "'); "
             + "w.currentConfigGroup = ['General']; w.writeConfig('url', " + JSON.stringify(url) + "); w.reloadConfig(); print('added ' + w.id); } }")).trim();
-        console.info("tick-tock-table: AddLauncher", id, "on", root.screenName + ":", out || "no Table");
+        console.info(tableLog, "tick-tock-table: AddLauncher", id, "on", root.screenName + ":", out || "no Table");
         return out.indexOf("added") === 0;
     }
 
@@ -1230,7 +1239,7 @@ ContainmentItem {
                 shown.push(k.applet.plasmoid.pluginName + "@" + Math.round(k.x) + "," + Math.round(k.y) + " " + Math.round(k.width) + "x" + Math.round(k.height));
             }
         }
-        console.info("tick-tock-table: widgets shown:", shown.length > 0 ? shown.join("; ") : "none");
+        console.info(tableLog, "tick-tock-table: widgets shown:", shown.length > 0 ? shown.join("; ") : "none");
     }
     Timer {
         id: shownLog
@@ -1498,7 +1507,7 @@ ContainmentItem {
             const levels = pieLoader.item.controller.levels;
             if (levels.length > root.loggedDepth) {
                 const l = levels[levels.length - 1];
-                console.info("tick-tock-table: submenu", l.label, "open at", Math.round(l.x) + "," + Math.round(l.y) + ":"
+                console.info(tableLog, "tick-tock-table: submenu", l.label, "open at", Math.round(l.x) + "," + Math.round(l.y) + ":"
                              + l.slices.map(s => s.id + "@" + Math.round(s.center)).join(","));
             }
             root.loggedDepth = levels.length;
@@ -1519,7 +1528,7 @@ ContainmentItem {
             }
         }
         function onClosed(reason) {
-            console.info("tick-tock-table: pie closed, reason", reason);
+            console.info(tableLog, "tick-tock-table: pie closed, reason", reason);
         }
     }
 
@@ -1528,6 +1537,6 @@ ContainmentItem {
         root.carryOverWallpaperScope();
         Host.TableLaunchers.add(root);
         root.enrollActivity();
-        console.info("tick-tock-table: the Table is ready on", root.screenName);
+        console.info(tableLog, "tick-tock-table: the Table is ready on", root.screenName);
     }
 }
