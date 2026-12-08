@@ -392,6 +392,22 @@ n=$(grep -c 'Table pie open at' "$log")
 echo "touch_hold=$(( $(grep -c 'Table pie open at' "$log") - n ))" >>"$r"
 "$TT_FAKE" key 1 sleep 500
 
+# Edit widgets, slot 2 (maintainer decision, 2026-12-08): Plasma's edit
+# mode, where widgets are moved and changed. Turned off again after.
+for i in 1 2 3; do
+    o=$(grep -n 'pie open at' "$log" | tail -n 1 | cut -d: -f1); c=$(grep -n 'pie closed, reason' "$log" | tail -n 1 | cut -d: -f1)
+    [ "${c:-0}" -gt "${o:-0}" ] && break
+    "$TT_FAKE" key 1 sleep 600
+done
+"$TT_FAKE" move 320 600 sleep 300 click right sleep 900
+line=$(grep 'Table pie open at' "$log" | tail -n 1 | sed 's/.*open at //; s/ hub .*//')
+a=$(echo "${line#*:}" | tr ',' '\n' | sed -n 's/^edit-widgets@//p')
+"$TT_FAKE" move 320 600 sleep 100 $(flick 320 600 "${a:-45}") sleep 200 click left sleep 1500
+em() { dbus-send --session --print-reply=literal --dest=org.kde.plasmashell /PlasmaShell org.freedesktop.DBus.Properties.Get string:org.kde.PlasmaShell string:editMode 2>/dev/null | awk '{print $NF}'; }
+echo "edit_widgets=$(grep -c "Plasma's edit mode on" "$log") $(em)" >>"$r"
+dbus-send --session --print-reply --dest=org.kde.plasmashell /PlasmaShell org.freedesktop.DBus.Properties.Set string:org.kde.PlasmaShell string:editMode variant:boolean:false >/dev/null 2>&1
+sleep 1
+
 # The theme's ambiance (rule 1.18): on by default, Ember's room tone at its
 # own volume (1: Ember sets its loudness in the file, -42 LUFS), played by one Table. (Nothing here is
 # fullscreen, in Do not disturb or playing; the core test covers those.)
@@ -457,7 +473,7 @@ check '^overlay_only=1$' "Overlay only did not flip on"
 check '^pie_where_widget_was=widgets$' "an overlay-only widget stayed on the Table"
 check '^widget_pie_in_overlay=1$' "the widget pie did not open in the overlay"
 check '^config=.*locked= ?[0-9]+.*overlayOnly= ?[0-9]+' "the flips were not saved in the Table's settings"
-check '^pie=320,600:widgets@(0|360),open@45,paste@90,new@135,screens@180,desktops@225,settings@270,wallpaper@315 hub The Table$' "the Table pie did not open at the pointer with its eight slices in order"
+check '^pie=320,600:widgets@(0|360),edit-widgets@45,paste@90,new@135,screens@180,desktops@225,settings@270,wallpaper@315 hub The Table$' "the Table pie did not open at the pointer with its eight slices in order"
 check '^stroke=1 1$' "the held right press on the Table (aim Widgets, release, click Manage widgets) did not choose Manage widgets"
 check '^category=[0-9]+,[0-9]+:add-widget@(0|360),manage@120,remove@240$' "the Widgets category did not open with Add widget… in line, Manage widgets and Remove (nothing facing back)"
 check '^chosen=1$' "the stroke to Manage widgets did not choose it"
@@ -488,6 +504,7 @@ check '^(after_fallthrough=1|fallthrough=skipped)' "after another pie closed, a 
 check '^source_round_trip=1$' "the ambiance was not playing after the theme source went to Plasma's and back (LW-58)"
 check '^touch_hold=1$' "a touch press and hold on bare wallpaper did not open the Table pie (I-02)"
 check '^theme_change=(skipped.*|breeze-through-leaves.wav from heard 0)$' "a theme change did not fade the old ambiance out before starting the new one (T-04)"
+check '^edit_widgets=1 true$' "Edit widgets did not turn Plasma's edit mode on"
 check '^ambiance=playing (1|0?\.[0-9]+) warm-room-tone.wav$' "the Table did not start the theme's ambiance (Ember's room tone, at its own volume)"
 check '^ambiance_players=1 0$' "not exactly one ambiance player across both screens, or it cannot play"
 check '^corner=alive 0,0$' "a right-press on the top-left pixel did not open the Table pie there, or plasmashell died (ContextMenuGuard)"
