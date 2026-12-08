@@ -144,6 +144,23 @@ ContainmentItem {
         root.openPie("Table", Table.TablePieMenu.document(root.tableState()), x, y, mode, held);
     }
 
+    /// Menu or Shift+F10 on the Table (rules 1.8, 2.18: "at the focused item
+    /// or text caret"): the widget pie at the centre of the widget that holds
+    /// the focus, else the Table pie at the centre of the Table's free area.
+    function openFromKeyboard(held, mode) {
+        let item = root.Window.activeFocusItem;
+        while (item && item.parent !== appletsLayout) {
+            item = item.parent;
+        }
+        if (item && item.applet !== undefined && item.visible) {
+            const c = item.mapToItem(root, item.width / 2, item.height / 2);
+            root.openWidgetPie(item, c.x, c.y, held, mode);
+            return;
+        }
+        const c = widgetLayer.mapToItem(root, widgetLayer.width / 2, widgetLayer.height / 2);
+        root.openTablePie(Math.round(c.x), Math.round(c.y), held, mode);
+    }
+
     /// The widget pie (rule 2.39) on the widget in `container`, on the Table
     /// or lifted into the overlay. PLACEHOLDER: always a full pie at the
     /// pointer; the hollow ring around a small widget (atlas p. 74) needs a
@@ -1390,14 +1407,29 @@ ContainmentItem {
                 Connections {
                     target: inputLoader.item
                     function onSummonRequested(kind, x, y, held, mode) {
-                        if (kind === "context") {
-                            const p = inputLoader.item.mapToItem(root, x, y);
-                            const widget = root.widgetAt(x, y);
-                            if (widget) {
-                                root.openWidgetPie(widget, p.x, p.y, held, mode);
-                            } else {
-                                root.openTablePie(p.x, p.y, held, mode);
-                            }
+                        if (kind !== "context") {
+                            return;
+                        }
+                        // Another process's pie is open (the Timepiece's, a
+                        // context pie): this press fell through it, so it
+                        // closes that pie and opens nothing here, as a click
+                        // outside a menu does (live walk LW-13).
+                        if (Host.TableActivePie.open && !(pieLoader.item && pieLoader.item.controller.open)) {
+                            Host.TableActivePie.dismissOthers();
+                            return;
+                        }
+                        // Menu and Shift+F10 have no position (the intent's
+                        // 0,0): the pie opens at the focused item (rule 2.18).
+                        if (inputLoader.item.activeInput === "keyboard") {
+                            root.openFromKeyboard(held, mode);
+                            return;
+                        }
+                        const p = inputLoader.item.mapToItem(root, x, y);
+                        const widget = root.widgetAt(x, y);
+                        if (widget) {
+                            root.openWidgetPie(widget, p.x, p.y, held, mode);
+                        } else {
+                            root.openTablePie(p.x, p.y, held, mode);
                         }
                     }
                 }
