@@ -349,6 +349,12 @@ echo "corner=$(kill -0 $pid 2>/dev/null && echo alive || echo dead) $(grep 'Tabl
 
 # Touch (the input matrix's touch-screen row): a press and hold on bare
 # wallpaper opens the Table pie (audit I-02: the layout took every touch).
+# First no pie may be open (the corner step's can still be): Esc until closed.
+for i in 1 2 3; do
+    o=$(grep -n 'pie open at' "$log" | tail -n 1 | cut -d: -f1); c=$(grep -n 'pie closed, reason' "$log" | tail -n 1 | cut -d: -f1)
+    [ "${c:-0}" -gt "${o:-0}" ] && break
+    "$TT_FAKE" key 1 sleep 600
+done
 n=$(grep -c 'Table pie open at' "$log")
 "$TT_FAKE" sleep 150 touch-down 0 320 600 touch-frame sleep 900 touch-up 0 touch-frame sleep 900
 echo "touch_hold=$(( $(grep -c 'Table pie open at' "$log") - n ))" >>"$r"
