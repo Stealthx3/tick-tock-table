@@ -35,7 +35,8 @@ TestCase {
         compare(widgets[2].items[0].action.type, "table.widget.remove");
         compare(widgets[2].items[0].action.args.widget, "12");
         compare(widgets[2].items[0].control.type, "pull");
-        compare(doc.menu.items[1].enabled, false); // the freed slot, a placeholder
+        compare(doc.menu.items[1].gap, true); // the freed slot: an empty gap, no text (LW-33)
+        compare(doc.menu.items[1].label, undefined);
         compare(doc.menu.items[2].enabled, false); // nothing to paste: dimmed in place
         const desktops = doc.menu.items[5].items;
         compare(desktops.map(i => i.label), ["Work", "Play", "New"]);
