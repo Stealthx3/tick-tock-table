@@ -129,15 +129,31 @@ screens() {
     sleep 1.5
     grep 'tick-tock-table: screens now\|tick-tock-table: screens refused' "$log" | tail -n 1 | sed 's/.*tick-tock-table: screens //'
 }
+# answer keep|revert: the Keep or Revert pie that follows Mirror and Only
+# this (maintainer decision, 2026-12-08; audit M-01), as the log draws it.
+answer() {
+    for i in $(seq 1 20); do grep -q 'Screens pie open at' "$log" && break; sleep 0.25; done
+    line=$(grep 'Screens pie open at' "$log" | tail -n 1 | sed 's/.*open at //; s/ hub .*//')
+    at=${line%%:*}; px=${at%,*}; py=${at#*,}
+    a=$(echo "${line#*:}" | tr ',' '\n' | sed -n "s/^$1@//p")
+    "$TT_FAKE" move "$px" "$py" sleep 200 $(flick "$px" "$py" "${a:-0}") sleep 200 click left sleep 1200
+}
 doctor() { command -v kscreen-doctor >/dev/null && kscreen-doctor -o 2>/dev/null | grep -c -i 'enabled' || echo none; }
 
 echo "only_this=$(screens only-this)" >>"$r"
 echo "screens_submenu=$(grep 'submenu Screens open at' "$log" | tail -n 1 | sed 's/.*open at [0-9,-]*://')" >>"$r"
+answer keep
+echo "kept=$(grep -c 'tick-tock-table: screens kept' "$log")" >>"$r"
 echo "doctor_only_this=$(doctor)" >>"$r"
 echo "extend=$(screens extend)" >>"$r"
 echo "doctor_extend=$(doctor)" >>"$r"
 echo "mirror=$(screens mirror)" >>"$r"
+answer keep
 echo "extend_again=$(screens extend)" >>"$r"
+# No answer: after 15 s the layout from before Only this comes back.
+screens only-this >/dev/null
+sleep 17
+echo "unanswered=$(grep 'tick-tock-table: screens reverted' "$log" | tail -n 1 | sed 's/.*screens reverted //')" >>"$r"
 echo "tables_after=$(script 'print(desktops().filter(function (d) { return d.screen >= 0; }).length)')" >>"$r"
 echo "widget_kept=$(script 'var d = desktopForScreen(1); print(d ? d.widgets("org.ticktock.test.storewidget").length : -1)')" >>"$r"
 
@@ -176,6 +192,8 @@ check '^extend=now [^ ]+ on 0,0 1280x800 primary; [^ ]+ on 1280,0 1280x800$' "Ex
 check '^doctor_extend=(2|none)$' "kscreen-doctor does not see two outputs enabled after Extend"
 check '^mirror=now [^ ]+ on 0,0 1280x800 primary; [^ ]+ mirrors [^ ]+$' "Mirror did not make the second screen mirror the first"
 check '^extend_again=now [^ ]+ on 0,0 1280x800 primary; [^ ]+ on 1280,0 1280x800$' "Extend did not undo Mirror"
+check '^kept=1$' "choosing Keep after Only this did not keep the layout (M-01)"
+check '^unanswered=to [^ ]+ on 0,0 1280x800( primary)?; [^ ]+ on 1280,0 1280x800( primary)?$' "with no answer, Only this was not reverted after 15 s (M-01)"
 check '^tables_after= ?2$' "there is not a Table on each screen at the end"
 check '^widget_kept= ?1$' "the second screen's Table lost the widget"
 if [ "$ok" = 1 ]; then

@@ -50,6 +50,8 @@ ContainmentItem {
     readonly property var pieWindow: pieLoader.item
     /// Test and debugging aid: the last Table pie opened, as "x,y:id,id,...".
     property string lastPie: ""
+    /// Which pie opened last: "Table", "widget" or "Screens".
+    property string lastPieKind: ""
     /// Test and debugging aid: how many levels of the open pie are logged.
     property int loggedDepth: 0
 
@@ -95,7 +97,53 @@ ContainmentItem {
         id: screenLayout
         screenName: root.Screen.name
         onAvailableChanged: if (available) console.info("tick-tock-table: screens", description)
-        onApplied: (ok, description) => console.info("tick-tock-table: screens", ok ? "now" : "refused; still", description)
+        onApplied: (ok, description) => {
+            console.info("tick-tock-table: screens", ok ? "now" : "refused; still", description);
+            if (ok && (root.screensAsked === "mirror" || root.screensAsked === "only-this")) {
+                root.askKeepScreens();
+            }
+            root.screensAsked = "";
+        }
+        onReverted: (ok, description) => console.info("tick-tock-table: screens reverted", ok ? "to" : "refused; still", description)
+    }
+
+    // Keep or Revert after Mirror or Only this (maintainer decision,
+    // 2026-12-08; audit M-01): a two-slice pie under the pointer, and the
+    // old layout comes back after 15 s with no answer, as System Settings'
+    // Display page does. Closing the pie is no answer.
+    property string screensAsked: ""
+    Timer {
+        id: screensRevert
+        interval: 15000
+        onTriggered: {
+            console.info("tick-tock-table: screens: no answer in 15 s; reverting");
+            if (root.pieWindow && root.pieWindow.controller.open && root.lastPieKind === "Screens") {
+                root.pieWindow.controller.dismiss();
+            }
+            screenLayout.revert();
+        }
+    }
+    function askKeepScreens() {
+        const doc = {
+            format: "org.ticktock.menu",
+            version: 2,
+            menu: {
+                id: "screens-confirm",
+                label: "Keep this layout?", // PLACEHOLDER wording: no document gives it
+                description: "Reverts in 15 seconds",
+                items: [
+                    { id: "keep", label: "Keep", icon: "dialog-ok-apply", action: { type: "table.screens.keep", args: {} } },
+                    { id: "revert", label: "Revert", icon: "edit-undo", action: { type: "table.screens.revert", args: {} } },
+                ],
+            },
+        };
+        // Where the Table pie was opened, kept on this screen (its size may
+        // have changed with the layout).
+        const x = Math.max(0, Math.min(root.width - 1, root.pieAt.x));
+        const y = Math.max(0, Math.min(root.height - 1, root.pieAt.y));
+        root.pieWidget = null;
+        root.openPie("Screens", JSON.stringify(doc), x, y, root.widgetPieMode(), false);
+        screensRevert.restart();
     }
 
     // ---- the Table pie ------------------------------------------------------
@@ -246,6 +294,7 @@ ContainmentItem {
     }
 
     function openPie(kind, json, x, y, mode, held) {
+        root.lastPieKind = kind;
         if (!pieLoader.item) {
             console.warn("tick-tock-table: the pie cannot open:", pieLoader.errorString);
             return;
@@ -366,9 +415,20 @@ ContainmentItem {
                 // The display settings (kscreen's module), as Plasma's own
                 // "Configure Display Settings" action does.
                 KCM.KCMLauncher.openSystemSettings("kcm_kscreen");
-            } else if (!screenLayout.apply(args.mode)) {
+            } else if (screenLayout.apply(args.mode)) {
+                root.screensAsked = args.mode;
+            } else {
                 console.warn("tick-tock-table: the screens cannot change to", args.mode);
             }
+            break;
+        case "table.screens.keep":
+            screensRevert.stop();
+            screenLayout.keep();
+            console.info("tick-tock-table: screens kept");
+            break;
+        case "table.screens.revert":
+            screensRevert.stop();
+            screenLayout.revert();
             break;
         case "widget.configure":
         case "widget.resize":

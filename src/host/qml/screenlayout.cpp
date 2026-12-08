@@ -31,6 +31,7 @@ public:
     bool busy = false;
 #ifdef TICKTOCK_WITH_KSCREEN
     KScreen::ConfigPtr config;
+    KScreen::ConfigPtr previous; ///< The layout before the last apply, until kept or reverted.
 
     void read()
     {
@@ -175,6 +176,7 @@ bool ScreenLayout::apply(const QString &modeName)
         return false;
     }
     d->busy = true;
+    d->previous = d->config->clone();
     connect(new KScreen::SetConfigOperation(next), &KScreen::ConfigOperation::finished, this, [this](KScreen::ConfigOperation *op) {
         d->busy = false;
         const bool ok = !op->hasError();
@@ -195,6 +197,44 @@ bool ScreenLayout::apply(const QString &modeName)
     return true;
 #else
     return false;
+#endif
+}
+
+bool ScreenLayout::revert()
+{
+#ifdef TICKTOCK_WITH_KSCREEN
+    if (!d->previous || d->busy) {
+        return false;
+    }
+    const KScreen::ConfigPtr old = d->previous;
+    d->previous.reset();
+    d->busy = true;
+    connect(new KScreen::SetConfigOperation(old), &KScreen::ConfigOperation::finished, this, [this](KScreen::ConfigOperation *op) {
+        d->busy = false;
+        const bool ok = !op->hasError();
+        if (!ok) {
+            qWarning() << "tick-tock-table: the compositor refused the old screen layout:" << op->errorString();
+        }
+        connect(new KScreen::GetConfigOperation(), &KScreen::ConfigOperation::finished, this, [this, ok](KScreen::ConfigOperation *get) {
+            if (!get->hasError()) {
+                d->config = qobject_cast<KScreen::GetConfigOperation *>(get)->config();
+                KScreen::ConfigMonitor::instance()->addConfig(d->config);
+                d->read();
+                Q_EMIT changed();
+            }
+            Q_EMIT reverted(ok, description());
+        });
+    });
+    return true;
+#else
+    return false;
+#endif
+}
+
+void ScreenLayout::keep()
+{
+#ifdef TICKTOCK_WITH_KSCREEN
+    d->previous.reset();
 #endif
 }
 

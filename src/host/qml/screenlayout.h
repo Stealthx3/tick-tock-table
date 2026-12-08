@@ -47,11 +47,20 @@ public:
     /// it cannot (unknown mode, one output, libkscreen missing or busy).
     Q_INVOKABLE bool apply(const QString &mode);
 
+    /// After apply: puts back the layout from before it (audit M-01: Keep or
+    /// Revert, reverted after 15 s without an answer). False when there is
+    /// nothing to put back.
+    Q_INVOKABLE bool revert();
+    /// After apply: the new layout stays; nothing to revert any more.
+    Q_INVOKABLE void keep();
+
 Q_SIGNALS:
     void changed();
     void availableChanged();
     /// After apply: whether the compositor took the layout, and the layout then.
     void applied(bool ok, const QString &description);
+    /// After revert: whether the compositor took the old layout back.
+    void reverted(bool ok, const QString &description);
 
 private:
     std::unique_ptr<ScreenLayoutPrivate> d;
