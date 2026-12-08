@@ -64,6 +64,10 @@ if(TICKTOCK_BUILD_HOST AND KWIN_WAYLAND_EXECUTABLE AND PLASMASHELL_EXECUTABLE
     # build it may be configured after this project (version-pins.txt order).
     # tick-tock-shell stages its shell package in <build>/share at build time.
     set(_shell_package "${CMAKE_BINARY_DIR}/share/plasma/shells/org.ticktock.desktop")
+    # Holds org.ticktock.ActivePie as an open pie of another process does.
+    find_package(Qt6 ${QT_MIN_VERSION} REQUIRED COMPONENTS DBus)
+    add_executable(table-name-holder e2e/name-holder.cpp)
+    target_link_libraries(table-name-holder PRIVATE Qt6::DBus)
     add_test(NAME tick-tock-table.e2e.table
         COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/e2e/test-table.sh"
             "${CMAKE_BINARY_DIR}/bin"
@@ -72,7 +76,8 @@ if(TICKTOCK_BUILD_HOST AND KWIN_WAYLAND_EXECUTABLE AND PLASMASHELL_EXECUTABLE
             "${TICKTOCK_TABLE_SHELL_FILES_DIR}"
             "${CMAKE_CURRENT_SOURCE_DIR}/e2e/test-widget"
             $<TARGET_FILE:ticktock-fake-input>
-            "$<TARGET_PROPERTY:TickTockInputQml,SOURCE_DIR>/../../data/desktop-release1.json")
+            "$<TARGET_PROPERTY:TickTockInputQml,SOURCE_DIR>/../../data/desktop-release1.json"
+            $<TARGET_FILE:table-name-holder>)
     set_tests_properties(tick-tock-table.e2e.table PROPERTIES LABELS e2e TIMEOUT 240)
     # The Table card (rule 5.6): a file dragged from another window onto bare
     # wallpaper adds the card and lands in ~/Desktop.

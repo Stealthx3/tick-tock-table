@@ -144,6 +144,23 @@ ContainmentItem {
         root.openPie("Table", Table.TablePieMenu.document(root.tableState()), x, y, mode, held);
     }
 
+    /// Menu or Shift+F10 on the Table (rules 1.8, 2.18: "at the focused item
+    /// or text caret"): the widget pie at the centre of the widget that holds
+    /// the focus, else the Table pie at the centre of the Table's free area.
+    function openFromKeyboard(held, mode) {
+        let item = root.Window.activeFocusItem;
+        while (item && item.parent !== appletsLayout) {
+            item = item.parent;
+        }
+        if (item && item.applet !== undefined && item.visible) {
+            const c = item.mapToItem(root, item.width / 2, item.height / 2);
+            root.openWidgetPie(item, c.x, c.y, held, mode);
+            return;
+        }
+        const c = widgetLayer.mapToItem(root, widgetLayer.width / 2, widgetLayer.height / 2);
+        root.openTablePie(Math.round(c.x), Math.round(c.y), held, mode);
+    }
+
     /// The widget pie (rule 2.39) on the widget in `container`, on the Table
     /// or lifted into the overlay. PLACEHOLDER: always a full pie at the
     /// pointer; the hollow ring around a small widget (atlas p. 74) needs a
@@ -251,14 +268,24 @@ ContainmentItem {
         win.desktops = ids.map((id, i) => ({ id: String(id), name: virtualDesktops.desktopNames[i] || ("Desktop " + (i + 1)) }));
         win.currentDesktop = root.currentDesktopId;
         win.screenGeometry = Qt.rect(root.Screen.virtualX, root.Screen.virtualY, root.width, root.height);
-        // The desktops strip's tiles show the wallpaper (LW-48): a small
-        // picture of it, taken as the Table pie opens.
-        if (kind === "Table" && root.wallpaper && root.wallpaper.visible && typeof root.wallpaper.grabToImage === "function") {
+        // The desktops strip's tiles show the wallpaper (LW-48): an image
+        // wallpaper's own file, else a small picture of the wallpaper taken
+        // as the Table pie opens (the dial). A grab can fail where nothing is
+        // rendered yet (Arch CI), so the file comes first.
+        if (kind === "Table") {
             win.backdropOnAll = !root.wallpaperPerDesktop;
-            root.wallpaper.grabToImage(result => {
-                win.backdropGrab = result; // its url lives as long as it does
-                win.backdrop = result.url;
-            }, Qt.size(Math.max(1, Math.round(root.width / 4)), Math.max(1, Math.round(root.height / 4))));
+            const image = root.wallpaperImage;
+            if (image !== "") {
+                win.backdrop = image.indexOf(":") > 0 ? image : "file://" + image;
+            } else if (root.wallpaper && root.wallpaper.visible && typeof root.wallpaper.grabToImage === "function") {
+                const asked = root.wallpaper.grabToImage(result => {
+                    win.backdropGrab = result; // its url lives as long as it does
+                    win.backdrop = result.url;
+                }, Qt.size(Math.max(1, Math.round(root.width / 4)), Math.max(1, Math.round(root.height / 4))));
+                if (!asked) {
+                    console.info("tick-tock-table: desktops strip backdrop: the wallpaper cannot be grabbed");
+                }
+            }
         }
         root.loggedDepth = 1; // the first level is logged below, as the pie
         win.strokeHeld = held === true;
@@ -784,12 +811,13 @@ ContainmentItem {
     property Item filePieContainer: null
 
     /// When context pies was last asked for a pie. Its answer comes within
-    /// 1.5 s (TableCard, TableLaunchers); the widget pie stands in for a
+    /// 5 s (TableCard, TableLaunchers; a first call on a slow machine takes
+    /// more than 1.5 s); the widget pie stands in for a
     /// failed one only while the user can still be waiting for it, and not
     /// once another pie has opened.
     property double contextPieAskedAt: 0
     function fallbackWanted() {
-        return Date.now() - root.contextPieAskedAt < 2000 && !(pieLoader.item && pieLoader.item.controller.open);
+        return Date.now() - root.contextPieAskedAt < 6000 && !(pieLoader.item && pieLoader.item.controller.open);
     }
 
     /// The desktop file id of the app a launcher widget starts, or "" when it
@@ -1390,14 +1418,29 @@ ContainmentItem {
                 Connections {
                     target: inputLoader.item
                     function onSummonRequested(kind, x, y, held, mode) {
-                        if (kind === "context") {
-                            const p = inputLoader.item.mapToItem(root, x, y);
-                            const widget = root.widgetAt(x, y);
-                            if (widget) {
-                                root.openWidgetPie(widget, p.x, p.y, held, mode);
-                            } else {
-                                root.openTablePie(p.x, p.y, held, mode);
-                            }
+                        if (kind !== "context") {
+                            return;
+                        }
+                        // Another process's pie is open (the Timepiece's, a
+                        // context pie): this press fell through it, so it
+                        // closes that pie and opens nothing here, as a click
+                        // outside a menu does (live walk LW-13).
+                        if (Host.TableActivePie.open && !(pieLoader.item && pieLoader.item.controller.open)) {
+                            Host.TableActivePie.dismissOthers();
+                            return;
+                        }
+                        // Menu and Shift+F10 have no position (the intent's
+                        // 0,0): the pie opens at the focused item (rule 2.18).
+                        if (inputLoader.item.activeInput === "keyboard") {
+                            root.openFromKeyboard(held, mode);
+                            return;
+                        }
+                        const p = inputLoader.item.mapToItem(root, x, y);
+                        const widget = root.widgetAt(x, y);
+                        if (widget) {
+                            root.openWidgetPie(widget, p.x, p.y, held, mode);
+                        } else {
+                            root.openTablePie(p.x, p.y, held, mode);
                         }
                     }
                 }

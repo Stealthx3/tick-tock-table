@@ -24,6 +24,15 @@ Slice leaf(std::string id, std::string label, const char *type, std::map<std::st
     return s;
 }
 
+Slice gapSlot(std::string id)
+{
+    Slice s;
+    s.id = std::move(id);
+    s.gap = true;
+    s.enabled = false;
+    return s;
+}
+
 Slice submenu(std::string id, std::string label, std::vector<Slice> items)
 {
     Slice s;
@@ -70,6 +79,10 @@ void appendItem(std::string &out, const Slice &s)
 {
     out += "{\"id\":";
     appendEscaped(out, s.id);
+    if (s.gap) {
+        out += ",\"gap\":true}";
+        return;
+    }
     out += ",\"label\":";
     appendEscaped(out, s.label);
     if (!s.icon.empty()) {
@@ -132,9 +145,7 @@ void applyLayout(Slice &root, const std::vector<std::string> &layout, const std:
             break;
         }
         if (entry == "empty") {
-            // PLACEHOLDER: the engine has no true gap yet, so an empty,
-            // dimmed slice.
-            out.push_back(leaf("gap-" + std::to_string(++gaps), "(empty)", actions::None, {}, false));
+            out.push_back(gapSlot("gap-" + std::to_string(++gaps)));
             continue;
         }
         if (entry.rfind("item:", 0) != 0) {
@@ -257,9 +268,10 @@ Slice tablePie(const TableState &state)
     root.items = {
         std::move(widgets),
         // The slot Widgets (the overlay) had, freed by the Widgets category
-        // (maintainer decision, 2026-11-30). PLACEHOLDER until the maintainer
-        // or the artbook fills it (docs/status.md, open points).
-        leaf("open", "(open)", actions::None, {}, false),
+        // (maintainer decision, 2026-11-30): an empty slot, drawn as nothing,
+        // until the maintainer or the artbook fills it (docs/status.md, open
+        // points; live walk LW-33).
+        gapSlot("open"),
         // Files land in ~/Desktop, as New's do: locked widgets do not stop
         // either (the card is then not added).
         leaf("paste", "Paste", actions::Paste, {}, state.canPaste),
@@ -448,7 +460,7 @@ void sanitizeItems(Slice &parent, const std::string &path, std::vector<std::stri
     std::map<std::string, int> ids;
     for (Slice &item : parent.items) {
         const std::string where = path + "/" + item.id;
-        if (blank(item.label)) {
+        if (blank(item.label) && !item.gap) {
             changes.push_back("dropped " + where + ": no label");
             continue;
         }

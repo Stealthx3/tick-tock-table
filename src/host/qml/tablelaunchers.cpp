@@ -135,8 +135,8 @@ void TableLaunchers::callAppPie(const QString &method, const QString &app, const
 {
     QDBusMessage call = QDBusMessage::createMethodCall(ContextPies, u"/ContextPies"_s, ContextPies, method);
     call << app << at.x() << at.y();
-    // As TableCard: no answer in 1.5 s is a failed pie, not a 25 s wait.
-    auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(call, 1500), this);
+    // As TableCard: no answer in 5 s is a failed pie, not a 25 s wait.
+    auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(call, 5000), this);
     connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, method, app, at](QDBusPendingCallWatcher *w) {
         const QDBusPendingReply<bool> reply = *w;
         w->deleteLater();
