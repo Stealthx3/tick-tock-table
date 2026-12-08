@@ -333,7 +333,7 @@ ContainmentItem {
             // Slot 2 (maintainer decision, 2026-12-08): Plasma's edit mode,
             // where widgets are moved and changed.
             Plasmoid.corona.editMode = true;
-            console.info(tableLog, "tick-tock-table: Plasma's edit mode on");
+            console.info("tick-tock-table: Plasma's edit mode on");
             break;
         case "table.overlay.toggle":
             root.toggleOverlay();

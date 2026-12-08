@@ -181,7 +181,7 @@ static void testDocument()
     CHECK(doc.rfind("{\"format\":\"org.ticktock.menu\",\"version\":2,\"menu\":{\"id\":\"table\"", 0) == 0);
     CHECK(doc.find("Odd \\\"name\\\"\\\\\\n") != std::string::npos);
     CHECK(doc.find("\"enabled\":false") == std::string::npos); // nothing dimmed: the freed slot is a gap
-    CHECK(doc.find("{\"id\":\"open\",\"gap\":true}") != std::string::npos);
+    CHECK(doc.find("{\"id\":\"edit-widgets\",\"label\":\"Edit widgets\"") != std::string::npos);
 
 #ifdef TICKTOCK_WITH_PIEENGINE
     namespace pe = ticktock::pieengine;
