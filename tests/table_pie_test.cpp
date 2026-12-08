@@ -86,12 +86,12 @@ static void testOrder()
 {
     const Slice pie = tablePie(everythingPossible());
     // Rule 5.5: clockwise from the top.
-    CHECK((labels(pie) == std::vector<std::string>{"Widgets", "", "Paste", "New", "Screens", "Desktops", "Settings", "Wallpaper"}));
+    CHECK((labels(pie) == std::vector<std::string>{"Widgets", "Edit widgets", "Paste", "New", "Screens", "Desktops", "Settings", "Wallpaper"}));
     // No slice shows placeholder text (live walk LW-33): the freed slot is a gap.
     for (const Slice &s : pie.items) {
         CHECK(s.label.empty() == s.gap && (s.label.empty() || s.label[0] != '('));
     }
-    CHECK((ids(pie) == std::vector<std::string>{"widgets", "open", "paste", "new", "screens", "desktops", "settings", "wallpaper"}));
+    CHECK((ids(pie) == std::vector<std::string>{"widgets", "edit-widgets", "paste", "new", "screens", "desktops", "settings", "wallpaper"}));
     // Paste keeps its anchored slot on the right: item 2 of 8 points to 3 o'clock.
     CHECK(pie.items.size() == 8 && pie.items[2].id == "paste");
 
@@ -136,7 +136,7 @@ static void testOrder()
     CHECK(remove && remove->items[1].actionArgs.at("widget") == "9");
     CHECK(tablePieDocument(everythingPossible()).find("\"id\":\"widget:7\",\"label\":\"Clock\",\"control\":{\"type\":\"pull\"}") != std::string::npos);
     // The freed 1:30 slot: an empty gap.
-    CHECK(child(pie, "open") && child(pie, "open")->gap && !child(pie, "open")->enabled);
+    CHECK(child(pie, "edit-widgets") && child(pie, "edit-widgets")->enabled && child(pie, "edit-widgets")->actionType == std::string(actions::EditWidgets));
     CHECK(child(pie, "settings")->actionType == std::string(actions::Settings));
     CHECK(wallpaper && wallpaper->actionType.empty());
 }
@@ -149,12 +149,12 @@ static void testDimmingKeepsSlots()
     st.currentDesktop = "d1";
     const Slice pie = tablePie(st);
     // Same eight slots in the same order (rules 2.28, 2.30): nothing closes up.
-    CHECK((ids(pie) == std::vector<std::string>{"widgets", "open", "paste", "new", "screens", "desktops", "settings", "wallpaper"}));
+    CHECK((ids(pie) == std::vector<std::string>{"widgets", "edit-widgets", "paste", "new", "screens", "desktops", "settings", "wallpaper"}));
     // Locked, with no overlay: nothing in Widgets can run, so it dims whole;
     // with no widgets, Remove stays in its place, dimmed.
     CHECK(!child(pie, "widgets")->enabled);
     CHECK(child(pie, "widgets")->items.size() == 3 && !child(pie, "widgets")->items[2].enabled && child(pie, "widgets")->items[2].items.empty());
-    CHECK(!child(pie, "open")->enabled);
+    CHECK(!child(pie, "edit-widgets")->enabled); // locked widgets: no edit mode
     CHECK(!child(pie, "paste")->enabled);
     CHECK(!child(pie, "new")->enabled); // nothing to create: New dims whole
     CHECK(child(pie, "settings")->enabled);
@@ -180,8 +180,8 @@ static void testDocument()
     const std::string doc = tablePieDocument(st);
     CHECK(doc.rfind("{\"format\":\"org.ticktock.menu\",\"version\":2,\"menu\":{\"id\":\"table\"", 0) == 0);
     CHECK(doc.find("Odd \\\"name\\\"\\\\\\n") != std::string::npos);
-    CHECK(doc.find("\"enabled\":false") == std::string::npos); // nothing dimmed: the freed slot is a gap
-    CHECK(doc.find("{\"id\":\"open\",\"gap\":true}") != std::string::npos);
+    CHECK(doc.find("\"enabled\":false") == std::string::npos); // everything possible: nothing dimmed
+    CHECK(doc.find("{\"id\":\"edit-widgets\",\"label\":\"Edit widgets\"") != std::string::npos);
 
 #ifdef TICKTOCK_WITH_PIEENGINE
     namespace pe = ticktock::pieengine;

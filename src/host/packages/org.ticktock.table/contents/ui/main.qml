@@ -350,6 +350,12 @@ ContainmentItem {
         case "table.add-widget":
             Plasmoid.internalAction("add widgets").trigger();
             break;
+        case "table.widgets.edit":
+            // Slot 2 (maintainer decision, 2026-12-08): Plasma's edit mode,
+            // where widgets are moved and changed.
+            Plasmoid.corona.editMode = true;
+            console.info("tick-tock-table: Plasma's edit mode on");
+            break;
         case "table.overlay.toggle":
             root.toggleOverlay();
             break;

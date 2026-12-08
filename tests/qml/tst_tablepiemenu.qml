@@ -25,7 +25,7 @@ TestCase {
         compare(doc.version, 2);
         compare(doc.menu.label, "The Table");
         compare(doc.menu.description, "Play · Screen 2");
-        compare(doc.menu.items.map(i => i.id), ["widgets", "open", "paste", "new", "screens", "desktops", "settings", "wallpaper"]);
+        compare(doc.menu.items.map(i => i.id), ["widgets", "edit-widgets", "paste", "new", "screens", "desktops", "settings", "wallpaper"]);
         // Widgets: Add widget…, Manage widgets (the overlay), Remove ▸.
         const widgets = doc.menu.items[0].items;
         compare(widgets.map(i => i.id), ["add-widget", "manage", "remove"]);
@@ -35,8 +35,7 @@ TestCase {
         compare(widgets[2].items[0].action.type, "table.widget.remove");
         compare(widgets[2].items[0].action.args.widget, "12");
         compare(widgets[2].items[0].control.type, "pull");
-        compare(doc.menu.items[1].gap, true); // the freed slot: an empty gap, no text (LW-33)
-        compare(doc.menu.items[1].label, undefined);
+        compare(doc.menu.items[1].action.type, "table.widgets.edit"); // slot 2: Edit widgets
         compare(doc.menu.items[2].enabled, false); // nothing to paste: dimmed in place
         const desktops = doc.menu.items[5].items;
         compare(desktops.map(i => i.label), ["Work", "Play", "New"]);
