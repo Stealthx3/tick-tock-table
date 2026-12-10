@@ -242,7 +242,7 @@ bool WidgetHoldDrag::release(const QPointF &scenePos)
     m_pointId = -1;
     if (container) {
         container->setZ(0);
-        qCInfo(lcTable).nospace() << "tick-tock-table: widget " << container->property("widgetId").toString() << " dropped at "
+        qCInfo(lcTable).nospace().noquote() << "tick-tock-table: widget " << container->property("widgetId").toString() << " dropped at "
                                   << qRound(container->x()) << "," << qRound(container->y());
         Q_EMIT dropped(container);
     }
@@ -278,7 +278,7 @@ void WidgetHoldDrag::timerEvent(QTimerEvent *event)
     m_timer.stop();
     if (m_state == State::Pending && m_container) {
         m_state = State::Held;
-        qCInfo(lcTable).nospace() << "tick-tock-table: widget " << m_container->property("widgetId").toString() << " held after "
+        qCInfo(lcTable).nospace().noquote() << "tick-tock-table: widget " << m_container->property("widgetId").toString() << " held after "
                                   << m_pressTime.elapsed() << " ms";
         setHeldItem(m_container);
         Q_EMIT held(m_container);
