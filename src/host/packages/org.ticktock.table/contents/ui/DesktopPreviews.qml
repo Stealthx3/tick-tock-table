@@ -229,7 +229,7 @@ Row {
         Text {
             width: strip.previewWidth
             horizontalAlignment: Text.AlignHCenter
-            text: "New"
+            text: i18ndc("tick-tock-table", "the desktops strip's tile that adds a desktop", "New")
             color: "white"
             font.pixelSize: 13
             font.weight: Font.DemiBold

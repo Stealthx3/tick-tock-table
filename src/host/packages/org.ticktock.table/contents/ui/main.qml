@@ -74,7 +74,7 @@ ContainmentItem {
         if (n < 0) {
             n = Qt.application.screens.findIndex(s => s.name === root.Screen.name);
         }
-        return "Screen " + (Math.max(n, 0) + 1);
+        return i18ndc("tick-tock-table", "a screen by its number", "Screen %1", Math.max(n, 0) + 1);
     }
     /// This Table's output by connector name (such as DP-1), as KWin names it.
     readonly property string outputName: root.Screen.name
@@ -150,7 +150,7 @@ ContainmentItem {
     function openTablePie(x, y, held, mode) {
         root.pieWidget = null;
         root.pieAt = Qt.point(x, y);
-        root.openPie("Table", Table.TablePieMenu.document(root.tableState()), x, y, mode, held);
+        root.openPie("Table", Host.TableI18n.menu(Table.TablePieMenu.document(root.tableState())), x, y, mode, held);
     }
 
     /// Menu or Shift+F10 on the Table (rules 1.8, 2.18: "at the focused item
@@ -188,7 +188,7 @@ ContainmentItem {
     /// pie form the engine does not have yet.
     function openWidgetPie(container, x, y, held, mode) {
         root.pieWidget = container;
-        root.openPie("widget", Table.TablePieMenu.widgetDocument(root.widgetState(container)), x, y, mode, held);
+        root.openPie("widget", Host.TableI18n.menu(Table.TablePieMenu.widgetDocument(root.widgetState(container))), x, y, mode, held);
     }
 
     /// The mode the widget pie's right-button catcher opens it in: the
