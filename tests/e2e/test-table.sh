@@ -477,6 +477,63 @@ kwriteconfig6 --file ticktockrc --group Theme --key Source --delete --notify
 sleep 4
 echo "source_round_trip=$(grep 'ambiance player state' "$log" | tail -n 1 | sed 's/.*state //')" >>"$r"
 
+# Moving a widget (maintainer decision, 2026-12-10): press and hold on it,
+# then drag; letting go drops it, and the place is saved. A short click still
+# reaches the widget, and a drag with no hold first is the widget's own (it
+# stays put). The hold is the input matrix's touch-screen one (500 ms).
+for i in 1 2 3; do
+    o=$(grep -n 'pie open at' "$log" | tail -n 1 | cut -d: -f1); c=$(grep -n 'pie closed, reason' "$log" | tail -n 1 | cut -d: -f1)
+    [ "${c:-0}" -gt "${o:-0}" ] && break
+    "$TT_FAKE" key 1 sleep 600
+done
+script 'desktops()[0].addWidget("org.ticktock.test.storewidget", 320, 320, 192, 96)' >/dev/null
+sleep 2
+mid=$(script 'var ws = desktops()[0].widgets("org.ticktock.test.storewidget"); print(ws.length ? ws[ws.length - 1].id : -1)' | tr -d ' ')
+geo() { # the moved widget's top-left, as "x y"
+    script "var ws = desktops()[0].widgets(); for (var i = 0; i < ws.length; ++i) { if (ws[i].id == $mid) { var g = ws[i].geometry; print(Math.round(g.x) + ' ' + Math.round(g.y)); } }" | sed 's/^ *//; s/ *$//'
+}
+mid_center() { # its centre, as "x y"
+    script "var ws = desktops()[0].widgets(); for (var i = 0; i < ws.length; ++i) { if (ws[i].id == $mid) { var g = ws[i].geometry; print(Math.round(g.x + g.width / 2) + ' ' + Math.round(g.y + g.height / 2)); } }" | sed 's/^ *//; s/ *$//'
+}
+steps() { # X Y DX DY: eight pointer moves from (X, Y) by (DX, DY)
+    p=""
+    for i in 1 2 3 4 5 6 7 8; do p="$p move $(( $1 + $3 * i / 8 )) $(( $2 + $4 * i / 8 )) sleep 50"; done
+    echo "$p"
+}
+tsteps() { # X Y DX DY: eight moves of touch point 0
+    p=""
+    for i in 1 2 3 4 5 6 7 8; do p="$p touch-move 0 $(( $1 + $3 * i / 8 )) $(( $2 + $4 * i / 8 )) touch-frame sleep 50"; done
+    echo "$p"
+}
+moved_by() { # "X0 Y0" "X1 Y1" DX DY: "moved" when the widget moved by about (DX, DY) (the layout snaps to 16 px), else "stayed" or where
+    echo "$1 $2 $3 $4" | awk '{ dx = $3 - $1; dy = $4 - $2; if (dx == 0 && dy == 0) { print "stayed"; exit }
+        print (dx >= $5 - 24 && dx <= $5 + 24 && dy >= $6 - 24 && dy <= $6 + 24) ? "moved" : "off(" dx "," dy ")" }'
+}
+g0=$(geo); set -- $(mid_center); cx=$1; cy=$2
+clicks=$(grep -c 'tick-tock-test-widget: clicked' "$log")
+"$TT_FAKE" move "$cx" "$cy" sleep 300 click left sleep 800
+echo "move_click=$(( $(grep -c 'tick-tock-test-widget: clicked' "$log") - clicks )) $(moved_by "$g0" "$(geo)" 0 0)" >>"$r"
+"$TT_FAKE" move "$cx" "$cy" sleep 300 down left sleep 100 $(steps "$cx" "$cy" 240 160) sleep 300 up left sleep 1200
+echo "move_no_hold=$(moved_by "$g0" "$(geo)" 240 160)" >>"$r"
+"$TT_FAKE" move "$cx" "$cy" sleep 300 down left sleep 900 $(steps "$cx" "$cy" 240 160) sleep 300 up left sleep 1500
+g1=$(geo)
+echo "move_hold=$(moved_by "$g0" "$g1" 240 160) $(grep -c 'tick-tock-table: widget [0-9]* placed at' "$log")" >>"$r"
+set -- $(mid_center); cx=$1; cy=$2
+"$TT_FAKE" sleep 150 touch-down 0 "$cx" "$cy" touch-frame sleep 900 $(tsteps "$cx" "$cy" -160 96) sleep 300 touch-up 0 touch-frame sleep 1500
+g2=$(geo)
+echo "move_touch=$(moved_by "$g1" "$g2" -160 96)" >>"$r"
+# The place is kept: plasmashell started again puts the widget there.
+sleep 2
+kill $pid 2>/dev/null
+wait $pid 2>/dev/null
+log="$h/plasmashell.restart.log"
+QML_IMPORT_PATH="$TT_QMLPATH" TICKTOCK_INPUT_MATRIX="$TT_MATRIX" QT_FORCE_STDERR_LOGGING=1 QT_LOGGING_RULES="js.debug=true;org.ticktock.table.info=true;qml.debug=true" \
+    plasmashell --no-respawn -p org.ticktock.desktop >"$log" 2>&1 &
+pid=$!
+waitlog "widget overlay ready" 40
+sleep 4
+echo "move_restart=$(moved_by "$g2" "$(geo)" 0 0)" >>"$r"
+
 kill $pid 2>/dev/null
 wait $pid 2>/dev/null
 exit 0
@@ -547,6 +604,11 @@ check '^(after_fallthrough=1|fallthrough=skipped)' "after another pie closed, a 
 check '^source_round_trip=1$' "the ambiance was not playing after the theme source went to Plasma's and back (LW-58)"
 check '^touch_hold=1$' "a touch press and hold on bare wallpaper did not open the Table pie (I-02)"
 check '^theme_change=(skipped.*|breeze-through-leaves.wav from heard 0)$' "a theme change did not fade the old ambiance out before starting the new one (T-04)"
+check '^move_click=1 stayed$' "a short left click on a widget did not reach it, or moved it"
+check '^move_no_hold=stayed$' "a drag with no press and hold first moved the widget (it is the widget's own)"
+check '^move_hold=moved [1-9]' "a press and hold, then a drag, did not move the widget"
+check '^move_touch=moved$' "a touch press and hold, then a drag, did not move the widget"
+check '^move_restart=stayed$' "the moved widget was not where it was dropped after plasmashell started again"
 check '^edit_widgets=1 true$' "Edit widgets did not turn Plasma's edit mode on"
 check '^ambiance=playing (1|0?\.[0-9]+) warm-room-tone.wav$' "the Table did not start the theme's ambiance (Ember's room tone, at its own volume)"
 check '^ambiance_players=1 0$' "not exactly one ambiance player across both screens, or it cannot play"
