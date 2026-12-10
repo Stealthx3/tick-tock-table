@@ -370,7 +370,9 @@ echo "tab_widget=${focused:-none} $(grep 'widget pie open at' "$log" | tail -n 1
 # engine does): a right press that falls through to the Table closes that
 # pie and opens no Table pie (live walk LW-13). The next one opens it.
 if [ -n "$TT_HOLDER" ]; then
-    "$TT_HOLDER" org.ticktock.ActivePie >"$h/holder.log" 2>&1 &
+    # Its stdout only: Qt's warnings (a non-UTF-8 locale on Ubuntu CI) go
+    # to stderr, apart from the lines the check reads.
+    "$TT_HOLDER" org.ticktock.ActivePie >"$h/holder.log" 2>"$h/holder.err" &
     hp=$!
     for i in $(seq 1 25); do grep -q owned "$h/holder.log" && break; sleep 0.2; done
     sleep 0.5

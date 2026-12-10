@@ -169,10 +169,17 @@ choose() {
     if [ -n "${4:-}" ]; then
         waitcount 'submenu .* open at' "$subs"
         sleep 0.8
-        sub=$(grep 'submenu .* open at' "$log" | tail -n 1 | sed 's/.*open at //')
-        at=${sub%%:*}; sx=${at%,*}; sy=${at#*,}
-        a2=$(echo "${sub#*:}" | tr ',' '\n' | sed -n "s/^$4@//p")
-        "$TT_FAKE" move "$sx" "$sy" sleep 200 $(flick "$sx" "$sy" "$a2") sleep 200 click left sleep 1500
+        # The item's own point (a child arc turns near an edge, so a
+        # direction from the level's point can miss it); else a flick.
+        pt=$(grep 'submenu .* points:' "$log" | tail -n 1 | sed 's/.*points: //' | tr ';' '\n' | sed -n "s/^$4=//p")
+        if [ -n "$pt" ]; then
+            "$TT_FAKE" move "${pt%,*}" "${pt#*,}" sleep 300 click left sleep 1500
+        else
+            sub=$(grep 'submenu .* open at' "$log" | tail -n 1 | sed 's/.*open at //')
+            at=${sub%%:*}; sx=${at%,*}; sy=${at#*,}
+            a2=$(echo "${sub#*:}" | tr ',' '\n' | sed -n "s/^$4@//p")
+            "$TT_FAKE" move "$sx" "$sy" sleep 200 $(flick "$sx" "$sy" "$a2") sleep 200 click left sleep 1500
+        fi
     else
         sleep 0.6
     fi
