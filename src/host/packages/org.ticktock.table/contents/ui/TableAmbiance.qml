@@ -11,10 +11,9 @@
 //
 // The settings are tick-tock-themes' Look and Sound page's (ticktockrc
 // [Sound]), read through its ThemeSettings: Theme sounds (off silences the
-// ambiance too) and Ambiance volume (audit T-01, themes TH-03).
-// PLACEHOLDER: the All sounds master stays at full level until the settings
-// list says whether it is a setting of its own or Feedback volume (an open
-// design question). Do not disturb is tick-tock-notifications'
+// ambiance too), Ambiance volume (audit T-01, themes TH-03) and the All
+// sounds master over both (maintainer decision, 2026-12-08; themes#116).
+// Do not disturb is tick-tock-notifications'
 // (org.ticktock.Notifications, DoNotDisturb): read when its service
 // appears, then followed by its DoNotDisturbChanged signal.
 
@@ -43,7 +42,8 @@ Item {
     // ---- the settings (ticktockrc [Sound], through ThemeSettings) ----
     // A ThemeSettings from before ambianceVolume: full level.
     readonly property real ambianceVolume: ThemeSettings.ambianceVolume ?? 1
-    property real allSounds: 1 // PLACEHOLDER, see above
+    // A ThemeSettings from before allSounds: full level.
+    readonly property real allSounds: ThemeSettings.allSounds ?? 1
     readonly property bool soundOn: ThemeSettings.themeSounds !== false
 
     readonly property var sound: ActiveTheme.theme.ambiance

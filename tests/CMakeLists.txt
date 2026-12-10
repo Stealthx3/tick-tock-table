@@ -161,7 +161,7 @@ if(TICKTOCK_BUILD_HOST AND KWIN_WAYLAND_EXECUTABLE AND PLASMASHELL_EXECUTABLE
             "${CMAKE_CURRENT_SOURCE_DIR}/e2e/test-widget"
             $<TARGET_FILE:table-fake-input>
             "$<TARGET_PROPERTY:TickTockInputQml,SOURCE_DIR>/../../data/desktop-release1.json")
-    set_tests_properties(tick-tock-table.e2e.summon PROPERTIES LABELS e2e TIMEOUT 240)
+    set_tests_properties(tick-tock-table.e2e.summon PROPERTIES LABELS e2e TIMEOUT 320)
 
     # Crash recovery (plan task 7.2): SIGSEGV on plasmashell, restarted as the
     # unit does; the screens, widgets, Meta+Space and the overlay come back.

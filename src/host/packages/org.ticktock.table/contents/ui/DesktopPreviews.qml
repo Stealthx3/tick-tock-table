@@ -14,6 +14,7 @@ import QtQuick.Effects
 import QtQuick.Shapes
 import org.kde.kirigami as Kirigami
 import org.kde.taskmanager as TaskManager
+import org.ticktock.themes
 
 Row {
     id: strip
@@ -21,6 +22,17 @@ Row {
     // A picture of what the Desktops slices already say: the pie's slices are
     // the controls, so nothing here is read out (plan task 7.1).
     Accessible.ignored: true
+
+    // The active theme's colours (audit V-03), so the strip reads on
+    // Petal's light surfaces as on Ember's dark ones; Ember's values when a
+    // theme leaves a token out. The current desktop keeps Plasma's
+    // highlight (decision 43).
+    readonly property var tones: ActiveTheme.theme ? ActiveTheme.theme.colors : null
+    readonly property color label: tones && tones.label ? tones.label : "white"
+    readonly property color labelMuted: tones && tones.labelMuted ? tones.labelMuted : Qt.rgba(1, 1, 1, 0.6)
+    readonly property color edge: tones && tones.surfaceEdge ? tones.surfaceEdge : Qt.rgba(1, 1, 1, 0.25)
+    readonly property color tile: tones && tones.surface ? tones.surface : Qt.rgba(0.1, 0.1, 0.12, 0.85)
+    readonly property color pill: tones && tones.hub ? tones.hub : Qt.rgba(0.06, 0.06, 0.08, 0.72)
 
     /// [{ id, name }] in the window manager's order.
     property var desktops: []
@@ -76,7 +88,7 @@ Row {
             height: strip.previewHeight
             radius: 10
             antialiasing: true
-            color: Qt.rgba(0.1, 0.1, 0.12, 0.85)
+            color: strip.tile
             // The current desktop: an outline in Plasma's highlight colour (rule
             // 5.8; decision 43, 2026-12-01, which accepts the overlap with rule
             // 1.17's aim accent); the aimed one: white.
@@ -128,9 +140,9 @@ Row {
                     height: g.height * sy
                     // Fractional places and sizes: smooth edges, not snapped ones.
                     antialiasing: true
-                    color: Qt.rgba(1, 1, 1, 0.12)
+                    color: Qt.alpha(strip.label, 0.12)
                     border.width: 1
-                    border.color: Qt.rgba(1, 1, 1, 0.5)
+                    border.color: Qt.alpha(strip.label, 0.5)
                 }
             }
             }
@@ -158,8 +170,8 @@ Row {
                 antialiasing: true
                 color: "transparent"
                 border.width: entry.modelData.id === strip.aimedDesktop || entry.current ? 3 : 1
-                border.color: entry.modelData.id === strip.aimedDesktop ? "white"
-                            : entry.current ? Kirigami.Theme.highlightColor : Qt.rgba(1, 1, 1, 0.25)
+                border.color: entry.modelData.id === strip.aimedDesktop ? strip.label
+                            : entry.current ? Kirigami.Theme.highlightColor : strip.edge
             }
 
             }
@@ -175,7 +187,7 @@ Row {
                     height: parent.height
                     radius: height / 2
                     antialiasing: true
-                    color: Qt.rgba(0.06, 0.06, 0.08, 0.72)
+                    color: strip.pill
                 }
                 Text {
                     id: nameText
@@ -184,7 +196,8 @@ Row {
                     horizontalAlignment: Text.AlignHCenter
                     elide: Text.ElideRight
                     text: entry.name
-                    color: entry.current ? Kirigami.Theme.highlightColor : "white"
+                    color: entry.current ? Kirigami.Theme.highlightColor : strip.label
+                    font.family: Kirigami.Theme.defaultFont.family
                     font.pixelSize: 13
                     font.weight: Font.DemiBold
                 }
@@ -203,8 +216,8 @@ Row {
                 anchors.fill: parent
                 preferredRendererType: Shape.CurveRenderer
                 ShapePath {
-                    fillColor: Qt.rgba(1, 1, 1, 0.03)
-                    strokeColor: strip.aimedNew ? "white" : Qt.rgba(1, 1, 1, 0.25)
+                    fillColor: Qt.alpha(strip.label, 0.03)
+                    strokeColor: strip.aimedNew ? strip.label : strip.edge
                     strokeWidth: strip.aimedNew ? 3 : 2
                     strokeStyle: ShapePath.DashLine
                     dashPattern: [5, 4]
@@ -221,7 +234,7 @@ Row {
             Text {
                 anchors.centerIn: parent
                 text: "+"
-                color: Qt.rgba(1, 1, 1, 0.6)
+                color: strip.labelMuted
                 font.pixelSize: parent.height * 0.35
                 font.weight: Font.Light
             }
@@ -230,7 +243,8 @@ Row {
             width: strip.previewWidth
             horizontalAlignment: Text.AlignHCenter
             text: i18ndc("tick-tock-table", "the desktops strip's tile that adds a desktop", "New")
-            color: "white"
+            color: strip.label
+            font.family: Kirigami.Theme.defaultFont.family
             font.pixelSize: 13
             font.weight: Font.DemiBold
         }
