@@ -223,6 +223,10 @@ ContainmentItem {
         const c = container.mapToItem(root, container.width / 2, container.height / 2);
         root.openWidgetPie(container, Math.round(c.x), Math.round(c.y), held, mode);
     }
+    /// A hold timing value from the input matrix, else `fallback`.
+    function timingValue(value, fallback) {
+        return typeof value === "number" && value >= 0 ? value : fallback;
+    }
     /// The keyboard row's pie mode (tick-tock-input's modeFor), else a node chain.
     function keyboardPieMode() {
         const area = inputLoader.item;
@@ -1583,6 +1587,46 @@ ContainmentItem {
                         } else {
                             root.openTablePie(p.x, p.y, held, mode);
                         }
+                    }
+                }
+
+                // Moving a widget (maintainer decision, 2026-12-10): press and
+                // hold on it, then drag; letting go drops it, and the layout
+                // saves the place. Mouse and touch, with the shell's one press
+                // and hold: the input matrix's touch-screen timing. A press
+                // that moves or lets go sooner stays the widget's own.
+                Host.WidgetHoldDrag {
+                    id: holdDrag
+                    layout: appletsLayout
+                    readonly property var timing: inputLoader.item && typeof inputLoader.item.holdTiming === "function"
+                        ? inputLoader.item.holdTiming("touch-screen") : ({})
+                    // PLACEHOLDER 500 ms and 12 px when the matrix gives none
+                    // (its own are guesses too: tick-tock-input open point 14).
+                    holdMs: root.timingValue(timing.ms, 500)
+                    tolerance: root.timingValue(timing.tolerance, 12)
+                    // On the Table only, not lifted into the overlay; never
+                    // with the widgets locked, a widget locked in place, the
+                    // overlay's host, or a widget showing its resize handles.
+                    enabled: !root.lifted && !Plasmoid.immutable
+                    movable: container => !container.isOverlayHost && !container.editMode && root.resizing === null
+                        && root.lockedWidgets.indexOf(container.widgetId) < 0
+                    onHeld: container => console.info(tableLog, "tick-tock-table: widget", container.widgetId, "held; a drag moves it")
+                    onStarted: container => {
+                        // A touch hold on a widget that takes no touch may
+                        // have opened its pie: the drag is a move, not a pick.
+                        const c = pieLoader.item ? pieLoader.item.controller : null;
+                        if (c && c.open) {
+                            c.dismiss();
+                        }
+                        appletsLayout.releaseSpace(container);
+                    }
+                    onMoved: container => appletsLayout.showPlaceHolderForItem(container)
+                    onDropped: container => {
+                        appletsLayout.hidePlaceHolder();
+                        appletsLayout.positionItem(container);
+                        appletsLayout.save();
+                        console.info(tableLog, "tick-tock-table: widget", container.widgetId, "placed at",
+                                     Math.round(container.x) + "," + Math.round(container.y));
                     }
                 }
 
