@@ -462,7 +462,9 @@ fi
 echo "ambiance_half=$(lvl)$renotified" >>"$r"
 kwriteconfig6 --file ticktockrc --group Sound --key AmbianceVolume --delete --notify
 # The All sounds master scales it too (maintainer decision, 2026-12-08):
-# Ember at 1 times 0.5 is 0.5.
+# Ember at 1 times 0.5 is 0.5. First the full level again.
+for i in $(seq 1 50); do [ "$(lvl)" = "playing 1" ] && break; sleep 0.2; done
+sleep 1
 kwriteconfig6 --file ticktockrc --group Sound --key AllSounds 0.5 --notify
 for i in $(seq 1 50); do [ "$(lvl)" = "playing 0.5" ] && break; sleep 0.2; done
 echo "all_sounds_half=$(lvl)" >>"$r"
