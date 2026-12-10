@@ -337,12 +337,20 @@ newfolder() { # X Y OX: Table pie ▸ New ▸ Folder at global (X, Y), on the sc
     line=$(grep 'Table pie open at' "$log" | tail -n 1 | sed 's/.*open at //; s/ hub .*//')
     a=$(echo "${line#*:}" | tr ',' '\n' | sed -n 's/^new@//p')
     subs=$(grep -c 'submenu .* open at' "$log")
+    pts=$(grep -c 'submenu .* points:' "$log")
     "$TT_FAKE" move "$1" "$2" sleep 100 $(flick "$1" "$2" "${a:-135}") sleep 200 click left sleep 400
     waitcount 'submenu .* open at' "$subs"; sleep 0.8
     sub=$(grep 'submenu .* open at' "$log" | tail -n 1 | sed 's/.*open at //')
-    at=${sub%%:*}; sx=$(( ${at%,*} + $3 )); sy=${at#*,}
-    a2=$(echo "${sub#*:}" | tr ',' '\n' | sed -n 's/^folder@//p')
-    "$TT_FAKE" move "$sx" "$sy" sleep 200 $(flick "$sx" "$sy" "${a2:-0}") sleep 200 click left sleep 2000
+    # The item's own point where the Table logs it (a child arc turns near
+    # an edge), else a flick; both in the screen's coordinates.
+    pt=$(grep 'submenu .* points:' "$log" | tail -n 1 | sed 's/.*points: //' | tr ';' '\n' | sed -n 's/^folder=//p')
+    if [ -n "$pt" ] && [ "$(grep -c 'submenu .* points:' "$log")" -gt "$pts" ]; then
+        "$TT_FAKE" move $(( ${pt%,*} + $3 )) "${pt#*,}" sleep 300 click left sleep 2000
+    else
+        at=${sub%%:*}; sx=$(( ${at%,*} + $3 )); sy=${at#*,}
+        a2=$(echo "${sub#*:}" | tr ',' '\n' | sed -n 's/^folder@//p')
+        "$TT_FAKE" move "$sx" "$sy" sleep 200 $(flick "$sx" "$sy" "${a2:-0}") sleep 200 click left sleep 2000
+    fi
     "$TT_FAKE" key 1 sleep 400
 }
 cards() { script 'var n = 0; var ds = desktops(); for (var i = 0; i < ds.length; ++i) { n += ds[i].widgets("org.kde.plasma.folder").length; } print(n)' | tr -d ' '; }
