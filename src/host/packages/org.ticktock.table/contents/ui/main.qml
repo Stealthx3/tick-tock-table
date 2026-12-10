@@ -773,7 +773,7 @@ ContainmentItem {
         // One shared card: another screen has it (or had it); the files land
         // in ~/Desktop, which that card shows.
         if (root.sharedCardElsewhere("hasCardAdded")) {
-            console.info("tick-tock-table: the shared Table card is on another screen; not adding one here");
+            console.info(tableLog, "tick-tock-table: the shared Table card is on another screen; not adding one here");
             return false;
         }
         const out = Plasmoid.corona.evaluateScript("var t = desktopById(" + Plasmoid.id + "); if (t) { "
