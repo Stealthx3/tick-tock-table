@@ -461,6 +461,12 @@ if [ "$(lvl)" != "playing 0.5" ]; then
 fi
 echo "ambiance_half=$(lvl)$renotified" >>"$r"
 kwriteconfig6 --file ticktockrc --group Sound --key AmbianceVolume --delete --notify
+# The All sounds master scales it too (maintainer decision, 2026-12-08):
+# Ember at 1 times 0.5 is 0.5.
+kwriteconfig6 --file ticktockrc --group Sound --key AllSounds 0.5 --notify
+for i in $(seq 1 50); do [ "$(lvl)" = "playing 0.5" ] && break; sleep 0.2; done
+echo "all_sounds_half=$(lvl)" >>"$r"
+kwriteconfig6 --file ticktockrc --group Sound --key AllSounds --delete --notify
 # The Pies theme source to Plasma's and back (live walk LW-58: the room tone
 # then stayed silent until Do not disturb was toggled): it plays again.
 kwriteconfig6 --file ticktockrc --group Theme --key Source plasma --notify
@@ -530,6 +536,7 @@ check '^layout_pie=settings,wallpaper,gap-1,paste( hub|$)' "a stored [Layouts] t
 check '^zoom_table=(1.5 key table|1 key -)$' "the Table pie did not open at the zoom stored under its key, table"
 check '^zoom_widget=(0.8 key widget|1 key -)$' "the widget pie did not open at the zoom stored under its key, widget"
 check '^sound_off=sound off 0$' "Theme sounds off in the Look and Sound settings did not silence the ambiance (T-01)"
+check '^all_sounds_half=playing 0.5$' "the All sounds master at 0.5 did not halve the ambiance (needs ThemeSettings.allSounds, themes#116)"
 check '^ambiance_half=playing 0.5( \(renotified\))?$' "Ambiance volume at 0.5 did not halve the ambiance (T-01; needs ThemeSettings.ambianceVolume)"
 check '^menu_key=640,400$' "Menu on the Table did not open the pie at the centre of the Table (rule 2.18)"
 check '^tab_widget=([0-9]+,[0-9]+) \1$' "Tab did not reach a widget, or Menu did not open its pie at its centre (P-06)"
