@@ -1558,6 +1558,11 @@ ContainmentItem {
                 const l = levels[levels.length - 1];
                 console.info(tableLog, "tick-tock-table: submenu", l.label, "open at", Math.round(l.x) + "," + Math.round(l.y) + ":"
                              + l.slices.map(s => s.id + "@" + Math.round(s.center)).join(","));
+                // Where each slice is, whatever the level's form: a child
+                // arc turns to stay on screen (tick-tock-pie-engine#94), so
+                // a direction from the level's point does not find it.
+                console.info(tableLog, "tick-tock-table: submenu", l.label, "points:",
+                             l.slices.filter(s => s.iconX !== undefined).map(s => s.id + "=" + Math.round(s.iconX) + "," + Math.round(s.iconY)).join(";"));
             }
             root.loggedDepth = levels.length;
         }
