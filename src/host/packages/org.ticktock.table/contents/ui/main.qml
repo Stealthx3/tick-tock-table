@@ -19,6 +19,7 @@ pragma ComponentBehavior: Bound
 import QtQml
 import QtQuick
 import QtQuick.Window
+import QtQuick.Effects
 
 import org.kde.plasma.plasmoid
 import org.kde.plasma.core as PlasmaCore
@@ -31,6 +32,7 @@ import org.kde.plasma.private.containmentlayoutmanager as ContainmentLayoutManag
 
 import org.ticktock.table as Table
 import org.ticktock.table.host as Host
+import org.ticktock.themes as Themes
 // Imported here, not only by the pie window (loaded on first use), so that
 // its context-menu guard is in place before the first press: a right-press on
 // the screen's top-left pixel crashes Qt 6.11 and 6.12 with no active focus
@@ -1477,6 +1479,36 @@ ContainmentItem {
                             console.info(tableLog, "tick-tock-table: keyboard focus on widget", applet ? applet.plasmoid.title : "", "at", Math.round(c.x) + "," + Math.round(c.y));
                         }
                     }
+                    // Lifted while held to move (the integration session's
+                    // decision, 2026-12-10): from the moment the hold is
+                    // reached until it is let go, the widget scales up a
+                    // little over a soft shadow, and drops back on release.
+                    // With reduced motion ([Animation] AllEffects off) only
+                    // the shadow, no scale. PLACEHOLDER values (no theme key
+                    // for a lift yet): 1.04 times, a 120 ms ease, the shadow
+                    // in the theme's shadow colour, blurred and 6 px down.
+                    readonly property bool lifted: holdDrag.heldItem === container
+                    readonly property real liftScale: lifted && PieEngine.AnimationSpeed.allEffects > 0 ? 1.04 : 1
+                    scale: liftScale
+                    transformOrigin: Item.Center
+                    Behavior on scale {
+                        NumberAnimation {
+                            duration: 120 * PieEngine.AnimationSpeed.allEffects
+                            easing.type: Easing.OutCubic
+                        }
+                    }
+                    layer.enabled: lifted
+                    layer.smooth: true
+                    layer.effect: MultiEffect {
+                        autoPaddingEnabled: true
+                        shadowEnabled: true
+                        shadowColor: Themes.ActiveTheme.theme?.colors?.shadow ?? "#73000000"
+                        shadowBlur: 0.8
+                        shadowVerticalOffset: 6
+                    }
+                    onLiftedChanged: console.info(tableLog, "tick-tock-table: widget", widgetId, lifted ? "lifted, scale" : "set down, scale",
+                                                  lifted && PieEngine.AnimationSpeed.allEffects > 0 ? 1.04 : 1, "shadow", lifted)
+
                     Rectangle {
                         anchors.fill: parent
                         anchors.margins: -3
