@@ -7,6 +7,7 @@
 // it in the active theme's look (tick-tock-themes' ActiveTheme; Ember by
 // default).
 
+import QtQml
 import QtQuick
 import org.kde.layershell as LayerShell
 import org.ticktock.pieengine
@@ -16,6 +17,14 @@ import org.ticktock.controls.desktop
 import org.ticktock.themes
 
 Window {
+    // Test and debugging output ("tick-tock-table: ..."), off unless
+    // QT_LOGGING_RULES turns org.ticktock.table.info on (the e2e tests do).
+    LoggingCategory {
+        id: tableLog
+        name: "org.ticktock.table"
+        defaultLogLevel: LoggingCategory.Warning
+    }
+
     id: win
     color: "transparent"
     // While the closed pie's look plays out (pie engine docs/looks.md,
@@ -48,7 +57,7 @@ Window {
     property var backdropGrab: null
     property bool backdropOnAll: true
     // Test and debugging aid.
-    onBackdropChanged: console.info("tick-tock-table: desktops strip backdrop", String(backdrop) !== "" ? "taken" : "none")
+    onBackdropChanged: console.info(tableLog, "tick-tock-table: desktops strip backdrop", String(backdrop) !== "" ? "taken" : "none")
 
     /// The newest level when it is the ring of desktops, else null.
     readonly property var desktopRing: {
@@ -67,7 +76,7 @@ Window {
     property bool ringShown: false
     onDesktopRingChanged: {
         if (desktopRing && !ringShown) {
-            Qt.callLater(() => console.info("tick-tock-table: desktop previews:", previews.summary()));
+            Qt.callLater(() => console.info(tableLog, "tick-tock-table: desktop previews:", previews.summary()));
         }
         ringShown = desktopRing !== null;
     }
@@ -97,7 +106,7 @@ Window {
         }
     }
     onActiveChanged: {
-        console.info("tick-tock-table: pie window", active ? "active" : "inactive");
+        console.info(tableLog, "tick-tock-table: pie window", active ? "active" : "inactive");
         // Lost while the pie is open and not held: ask again, within the
         // same ten tries.
         if (!active && visible && !view.closing && !strokeHeld && pie.open && activateRetry.tries <= 10) {
@@ -114,7 +123,7 @@ Window {
                 // Released on the pie: it stays open as clicked and now
                 // takes every input (rule 1.11).
                 win.strokeHeld = false;
-                console.info("tick-tock-table: stroke released, pie", open ? "open" : "closed");
+                console.info(tableLog, "tick-tock-table: stroke released, pie", open ? "open" : "closed");
                 if (open) {
                     win.takeKeyboard();
                 }
@@ -134,7 +143,7 @@ Window {
         // pie is summoned again first.
         onCloseFinished: {
             win.visible = false;
-            console.info("tick-tock-table: pie window hidden");
+            console.info(tableLog, "tick-tock-table: pie window hidden");
         }
         controller: pie
         look: ActiveTheme.look

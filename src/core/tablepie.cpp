@@ -267,11 +267,10 @@ Slice tablePie(const TableState &state)
 
     root.items = {
         std::move(widgets),
-        // The slot Widgets (the overlay) had, freed by the Widgets category
-        // (maintainer decision, 2026-11-30): an empty slot, drawn as nothing,
-        // until the maintainer or the artbook fills it (docs/status.md, open
-        // points; live walk LW-33).
-        gapSlot("open"),
+        // Slot 2, freed by the Widgets category (maintainer decision,
+        // 2026-11-30), holds Edit widgets (maintainer decision, 2026-12-08):
+        // Plasma's edit mode, for moving and changing the widgets.
+        leaf("edit-widgets", "Edit widgets", actions::EditWidgets, {}, unlocked),
         // Files land in ~/Desktop, as New's do: locked widgets do not stop
         // either (the card is then not added).
         leaf("paste", "Paste", actions::Paste, {}, state.canPaste),
@@ -284,7 +283,7 @@ Slice tablePie(const TableState &state)
 
     // The artbook's icons, from tick-tock-themes (its docs/icons.md), as plate
     // dk-pie draws them. Submenu items use their labels (rule 1.14).
-    const char *icons[] = {"tt-addwidget", "", "tt-copy", "tt-files", "tt-desktop", "tt-nextdesk", "tt-settings", "tt-picture"};
+    const char *icons[] = {"tt-addwidget", "tt-resize", "tt-copy", "tt-files", "tt-desktop", "tt-nextdesk", "tt-settings", "tt-picture"};
     for (std::size_t i = 0; i < root.items.size(); ++i) {
         root.items[i].icon = icons[i];
     }

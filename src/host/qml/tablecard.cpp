@@ -3,6 +3,8 @@
 
 #include "tablecard.h"
 
+#include "tablelog.h"
+
 #include <KFileUtils>
 #include <KIO/DropJob>
 #include <KIO/MkdirJob>
@@ -76,11 +78,11 @@ bool TableCard::land(const QStringList &urls, int possibleActions, int proposedA
         KJobWindows::setWindow(job, w);
     }
     connect(job, &KIO::DropJob::popupMenuAboutToShow, job, [] {
-        qInfo() << "tick-tock-table: KIO asks Move, Copy or Link";
+        qCInfo(lcTable) << "tick-tock-table: KIO asks Move, Copy or Link";
     });
     connect(job, &KIO::DropJob::itemCreated, this, &TableCard::landed);
     connect(job, &KJob::result, this, [this](KJob *j) {
-        qInfo() << "tick-tock-table: the drop job ended:" << (j->error() ? j->errorString() : QStringLiteral("done"));
+        qCInfo(lcTable) << "tick-tock-table: the drop job ended:" << (j->error() ? j->errorString() : QStringLiteral("done"));
         Q_EMIT finished(j->error() == 0, j->errorString());
     });
     return true;
@@ -118,7 +120,7 @@ bool TableCard::paste(QObject *window)
     for (const QString &format : data->formats()) {
         copy->setData(format, data->data(format));
     }
-    qInfo() << "tick-tock-table: pasting" << copy->urls() << "formats" << copy->formats();
+    qCInfo(lcTable) << "tick-tock-table: pasting" << copy->urls() << "formats" << copy->formats();
     KIO::PasteJob *job = KIO::paste(copy, folder());
     copy->setParent(job);
     if (auto *w = qobject_cast<QWindow *>(window)) {
