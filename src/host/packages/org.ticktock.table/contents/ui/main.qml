@@ -354,7 +354,7 @@ ContainmentItem {
             // Slot 2 (maintainer decision, 2026-12-08): Plasma's edit mode,
             // where widgets are moved and changed.
             Plasmoid.corona.editMode = true;
-            console.info("tick-tock-table: Plasma's edit mode on");
+            console.info(tableLog, "tick-tock-table: Plasma's edit mode on");
             break;
         case "table.overlay.toggle":
             root.toggleOverlay();
@@ -1387,7 +1387,7 @@ ContainmentItem {
                     onActiveFocusChanged: {
                         if (activeFocus) {
                             const c = container.mapToItem(root, container.width / 2, container.height / 2);
-                            console.info("tick-tock-table: keyboard focus on widget", applet ? applet.plasmoid.title : "", "at", Math.round(c.x) + "," + Math.round(c.y));
+                            console.info(tableLog, "tick-tock-table: keyboard focus on widget", applet ? applet.plasmoid.title : "", "at", Math.round(c.x) + "," + Math.round(c.y));
                         }
                     }
                     Rectangle {
