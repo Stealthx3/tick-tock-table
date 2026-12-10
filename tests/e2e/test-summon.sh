@@ -247,6 +247,10 @@ sc() { script 'var s = ""; var ds = desktops(); for (var i = 0; i < ds.length; +
 waitsc() { # grep -E pattern, seconds: 0 when the Tables' state matches in time
     for i in $(seq 1 $(($2 * 2))); do sc | grep -Eq "$1" && return 0; sleep 0.5; done; return 1
 }
+# An output turned back on goes back beside the other: KWin on Plasma 6.6
+# puts it at 0,0 over the second one, and the steps after it click the second
+# screen at x >= 1280.
+sidebyside() { kscreen-doctor output.Virtual-0.position.0,0 output.Virtual-1.position.1280,0 >>"$h/kscreen.log" 2>&1; }
 echo "late_0=$(sc)" >>"$r"
 script 'var ds = desktops(); for (var i = 0; i < ds.length; ++i) { var w = ds[i].widgets("org.ticktock.table.overlay"); for (var j = 0; j < w.length; ++j) { w[j].globalShortcut = ""; } }' >/dev/null
 kscreen-doctor output.Virtual-0.disable >>"$h/kscreen.log" 2>&1
@@ -259,6 +263,7 @@ else
     echo "late_a=skipped: no Table lost its screen number here ($(sc))" >>"$r"
 fi
 kscreen-doctor output.Virtual-0.enable >>"$h/kscreen.log" 2>&1
+sidebyside
 waitsc '^[0-9]+:[^,]*,[0-9]+:[^,]*,$' 10 || true
 sleep 2
 if [ "$lost" = 1 ]; then echo "late_b=$(sc)" >>"$r"; else echo "late_b=skipped" >>"$r"; fi
@@ -275,6 +280,7 @@ echo "places_before=$(shownset)" >>"$r"
 kscreen-doctor output.Virtual-0.disable >>"$h/kscreen.log" 2>&1
 sleep 3
 kscreen-doctor output.Virtual-0.enable >>"$h/kscreen.log" 2>&1
+sidebyside
 sleep 4
 overlay Summon Virtual-1
 sleep 3
@@ -354,6 +360,7 @@ newfolder() { # X Y OX: Table pie ▸ New ▸ Folder at global (X, Y), on the sc
     "$TT_FAKE" key 1 sleep 400
 }
 cards() { script 'var n = 0; var ds = desktops(); for (var i = 0; i < ds.length; ++i) { n += ds[i].widgets("org.kde.plasma.folder").length; } print(n)' | tr -d ' '; }
+echo "screens_card=$(grep 'tick-tock-table: screens ' "$log" | tail -n 1 | sed 's/.*screens //')" >>"$r"
 kwriteconfig6 --file ticktockrc --group Table --key TableCardShared true --notify
 sleep 1
 # Bare spots (the calendar and the notes widget sit further up and left).
@@ -409,6 +416,7 @@ check '^seeded_0x0=[1-9]' "the saved layout could not be set up for the restart 
 check '^restart_places=1$' "widgets saved under the 0x0 key were packed into the corner after a restart"
 check '^restart_shortcut=Meta\+Space$' "a restart with a saved overlay and no shortcut did not give Meta+Space back"
 check '^restart_summon=alive shown 0$' "after a restart, summoning the overlay crashed plasmashell or overflowed its stack"
+check '^screens_card=Virtual-0 on 0,0 1280x800 primary; Virtual-1 on 1280,0 1280x800$' "the screens were not side by side again for the Table card steps"
 check '^shared_card=1 2$' "with one shared Table card, New on the second screen added another card, or a folder was missing (C-01)"
 check '^card_per_screen=2$' "with a card per screen (the default), New on the second screen added no card of its own (C-01)"
 if [ "$ok" = 1 ]; then
