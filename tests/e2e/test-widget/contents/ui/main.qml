@@ -59,6 +59,7 @@ PlasmoidItem {
             anchors.fill: parent
             acceptedButtons: Qt.LeftButton | Qt.RightButton
             onPressed: mouse => console.warn("tick-tock-test-widget: took a", mouse.button === Qt.RightButton ? "right" : "left", "press")
+            onClicked: mouse => console.warn("tick-tock-test-widget: clicked")
         }
     }
 
