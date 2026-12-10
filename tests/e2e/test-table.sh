@@ -337,6 +337,34 @@ a=$(echo "${sub#*:}" | tr ',' '\n' | head -n 1 | sed 's/.*@//')
     move $(along "$sx" "$sy" "${a:-0}" 220) sleep 60 move $(along "$sx" "$sy" "${a:-0}" 245) sleep 400 up left sleep 1500
 echo "table_remove=$(script 'print(desktops()[0].widgets("org.ticktock.test.storewidget").length)') $(grep -c 'removing widget' "$log")" >>"$r"
 
+# Two widgets removed in a row, each from its own widget pie (the maintainer
+# on the Dell, 2026-12-10: after one removal, Remove on the next widget did
+# nothing). The second sits against the bottom edge, as the maintainer's
+# sticky note did on a 768 px screen: its pie's Remove points down, with less
+# room below than the pull past the rim needs. Each Remove pulled past the
+# rim along the slice's logged angle.
+pullremove() { # X Y: the widget pie on the widget at (X, Y), Remove pulled out
+    n=$(grep -c 'widget pie open at' "$log")
+    "$TT_FAKE" move "$1" "$2" sleep 400 click right sleep 300
+    for i in $(seq 1 25); do [ "$(grep -c 'widget pie open at' "$log")" -gt "$n" ] && break; sleep 0.2; done
+    sleep 0.5
+    line=$(grep 'widget pie open at' "$log" | tail -n 1 | sed 's/.*open at //; s/ hub .*//')
+    at=${line%%:*}; px=${at%,*}; py=${at#*,}
+    a=$(echo "${line#*:}" | tr ',' '\n' | sed -n 's/^remove@//p')
+    "$TT_FAKE" move $(along "$px" "$py" "${a:-180}" 100) sleep 200 down left sleep 150 \
+        move $(along "$px" "$py" "${a:-180}" 140) sleep 60 move $(along "$px" "$py" "${a:-180}" 180) sleep 60 \
+        move $(along "$px" "$py" "${a:-180}" 220) sleep 60 move $(along "$px" "$py" "${a:-180}" 245) sleep 400 up left sleep 1500
+}
+script 'var d = desktops()[0]; d.addWidget("org.ticktock.test.storewidget", 160, 160, 192, 192); d.addWidget("org.ticktock.test.storewidget", 880, 608, 192, 192)' >/dev/null
+sleep 2
+two=$(script 'var ws = desktops()[0].widgets("org.ticktock.test.storewidget"); var s = ""; for (var i = 0; i < ws.length; ++i) { var g = ws[i].geometry; s += Math.round(g.x + g.width / 2) + "," + Math.round(g.y + g.height / 2) + " "; } print(s)')
+echo "two_added=$two" >>"$r"
+chosen=$(grep -c 'chose remove widget.remove' "$log")
+for at in $two; do
+    pullremove "${at%,*}" "${at#*,}"
+done
+echo "two_removed=$(script 'print(desktops()[0].widgets("org.ticktock.test.storewidget").length)') $(( $(grep -c 'chose remove widget.remove' "$log") - chosen ))" >>"$r"
+
 # The screen's top-left pixel: Qt takes a context-menu event at (0, 0) for a
 # keyboard one and crashed plasmashell there (2026-11-30; tick-tock-pie-engine's
 # ContextMenuGuard, installed when the Table imports the engine).
@@ -360,10 +388,18 @@ echo "menu_key=$(grep 'Table pie open at' "$log" | tail -n 1 | sed 's/.*open at 
 "$TT_FAKE" key 1 sleep 500
 
 # Tab from the focused Table reaches the widget, and Menu opens its widget
-# pie at its centre (audit P-06).
+# pie at its centre (audit P-06). A widget of its own (the earlier ones are
+# removed by now), and only the lines this step logs.
+script 'desktops()[0].addWidget("org.ticktock.test.storewidget", 880, 160, 192, 96)' >/dev/null
+sleep 2
+nf=$(grep -c 'keyboard focus on widget' "$log"); np=$(grep -c 'widget pie open at' "$log")
 "$TT_FAKE" move 1180 700 sleep 300 click left sleep 400 key 15 sleep 400 key 127 sleep 900
-focused=$(grep 'keyboard focus on widget' "$log" | tail -n 1 | sed 's/.* at //')
-echo "tab_widget=${focused:-none} $(grep 'widget pie open at' "$log" | tail -n 1 | sed 's/.*open at \([0-9]*,[0-9]*\).*/\1/')" >>"$r"
+focused=$(grep 'keyboard focus on widget' "$log" | tail -n +$((nf + 1)) | tail -n 1 | sed 's/.* at //')
+opened=$(grep 'widget pie open at' "$log" | tail -n +$((np + 1)) | tail -n 1 | sed 's/.*open at \([0-9]*,[0-9]*\).*/\1/')
+echo "tab_widget=${focused:-none} ${opened:-none}" >>"$r"
+"$TT_FAKE" key 1 sleep 600
+script 'var ws = desktops()[0].widgets("org.ticktock.test.storewidget"); for (var i = 0; i < ws.length; ++i) { ws[i].remove(); }' >/dev/null
+sleep 1
 "$TT_FAKE" key 1 sleep 500
 
 # Another process's pie is open (it owns org.ticktock.ActivePie, as the
@@ -604,6 +640,7 @@ check '^(after_fallthrough=1|fallthrough=skipped)' "after another pie closed, a 
 check '^source_round_trip=1$' "the ambiance was not playing after the theme source went to Plasma's and back (LW-58)"
 check '^touch_hold=1$' "a touch press and hold on bare wallpaper did not open the Table pie (I-02)"
 check '^theme_change=(skipped.*|breeze-through-leaves.wav from heard 0)$' "a theme change did not fade the old ambiance out before starting the new one (T-04)"
+check '^two_removed= ?0 2$' "after one widget was removed from its widget pie, Remove on the next widget's pie did not remove it"
 check '^move_click=1 stayed$' "a short left click on a widget did not reach it, or moved it"
 check '^move_no_hold=stayed$' "a drag with no press and hold first moved the widget (it is the widget's own)"
 check '^move_hold=moved [1-9]' "a press and hold, then a drag, did not move the widget"
