@@ -18,6 +18,7 @@
 #include <QJsonObject>
 #include <clocale>
 #include <cstdio>
+#include <cstring>
 
 using namespace ticktock::table;
 
@@ -27,6 +28,23 @@ int main(int argc, char **argv)
     if (argc < 2) {
         std::fprintf(stderr, "usage: %s LOCALEDIR\n", argv[0]);
         return 2;
+    }
+    // gettext ignores the language it is given in C and C.UTF-8, which is
+    // what CI's containers run in; a Plasma session always has a real locale.
+    // Any installed one will do: the language is set below.
+    const auto isC = [](const char *name) {
+        return name == nullptr || std::strcmp(name, "POSIX") == 0 || std::strcmp(name, "C") == 0 || std::strncmp(name, "C.", 2) == 0;
+    };
+    if (isC(std::setlocale(LC_MESSAGES, nullptr))) {
+        for (const char *name : {"en_US.UTF-8", "en_GB.UTF-8", "de_DE.UTF-8", "fr_FR.UTF-8", "en_US.utf8", "de_DE.utf8"}) {
+            if (std::setlocale(LC_MESSAGES, name) != nullptr) {
+                break;
+            }
+        }
+    }
+    if (isC(std::setlocale(LC_MESSAGES, nullptr))) {
+        std::printf("skip: no locale but C installed, and gettext ignores the language there\n");
+        return 77;
     }
     KLocalizedString::addDomainLocaleDir("tick-tock-table", QString::fromLocal8Bit(argv[1]));
     KLocalizedString::setLanguages({QStringLiteral("de")});
@@ -61,7 +79,6 @@ int main(int argc, char **argv)
     if (failures == 0) {
         std::printf("ok: the pies' labels are translated\n");
     } else {
-        // gettext ignores the language in the C locale.
         std::fprintf(stderr, "messages locale: %s\n", std::setlocale(LC_MESSAGES, nullptr));
     }
     return failures == 0 ? 0 : 1;

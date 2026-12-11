@@ -62,9 +62,9 @@ if(TICKTOCK_BUILD_HOST AND TICKTOCK_MSGFMT)
     target_include_directories(table_host_i18n_test PRIVATE ${PROJECT_SOURCE_DIR}/src/host/qml)
     target_link_libraries(table_host_i18n_test PRIVATE TickTock::TableCore Qt6::Core Qt6::Qml KF6::I18n)
     add_test(NAME tick-tock-table.host.i18n COMMAND table_host_i18n_test "${CMAKE_CURRENT_BINARY_DIR}/locale")
-    # gettext ignores the language it is given in the C locale, which is what
-    # CI's containers run in; a Plasma session always has a real one.
-    set_tests_properties(tick-tock-table.host.i18n PROPERTIES ENVIRONMENT "LC_ALL=C.UTF-8")
+    # Skipped (77) where no locale but C and C.UTF-8 is installed: gettext
+    # ignores the language it is given in those.
+    set_tests_properties(tick-tock-table.host.i18n PROPERTIES SKIP_RETURN_CODE 77)
 endif()
 
 # The exit check, end to end (e2e/test-table.sh): in a headless nested KWin,
