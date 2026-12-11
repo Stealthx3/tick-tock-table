@@ -1,11 +1,19 @@
 # Status
 
-## e2e.summon's C-01 step writes false instead of deleting: in review (branch `fix-summon-card-shared-off`)
+## A TableCardShared change takes effect even with no notification: in review (branch `fix-card-shared-reread`)
+
+- shell#96 (pins round 22; Ubuntu 26.04 and Arch) failed `e2e.summon` at C-01 after #116, and its kept logs gave the cause. The false write reached `ticktockrc`, but neither Table reread it, even late: KConfig's notification never came.
+- Reproduced on the Dell by giving the nested session no system bus, as in CI's containers. `dbus-monitor` on the scratch bus saw the true write's `ConfigChanged` but not the false write's: the signal was lost on the sender's side. KConfig sends it with an asynchronous `QDBusConnection::send()` and `kwriteconfig6` exits at once, so a queued signal can be lost; without a system bus, here it always was. With a system bus it arrived and the test passed.
+- A real Table bug, not only a test race: any writer that exits straight after writing (a script, `kwriteconfig6`) could leave the Table on the old value until plasmashell restarts. Fix: New and Paste read `TableCardShared` afresh when they decide (`TableSettings.tableCardSharedNow()`, which emits `changed` if the value moved), the same pattern as the speed factors. The Table also logs each notification it hears.
+- Test: the off step writes with no `--notify` at all, so it checks the reread path deterministically. The checks are what New does (`card_per_screen=2`) and the reread reaching both Tables (`card_shared_reread=1 2`); the signals on the bus and those heard are evidence only.
+- Interface note for the others: every host that relies on a `KConfigWatcher` for `ticktockrc` can miss a write made by `kwriteconfig6 --notify`. Reread at the point of use where it matters. A flush before `kwriteconfig6` exits would be an upstream KConfig merge request (not filed).
+
+## e2e.summon's C-01 step writes false instead of deleting: done, merged (#116)
 
 - shell#80's Ubuntu 26.10 leg failed `e2e.summon` again after #115: both Tables logged `TableCardShared` true (`card_shared_on=2`), but neither logged anything within 15 s of `kwriteconfig6 --delete --notify` (`card_shared_off=0`), so the next New ▸ Folder still went into the shared card.
 - Not a missing notification on delete, as far as the code shows: KConfig 6.29 (26.10's version) marks a deleted key dirty and notifies it like a write, and the Table rereads `[Table]` on any notification for the group. The cause is not proven: the failure printed the first plasmashell's log, not that of the restarted plasmashell that runs these steps, and the scratch config was not kept as an artifact.
 - Fix: the step writes false (the default) instead of deleting the key; both waits allow 30 s. The result also records, unchecked, the value on disk after each write and any notification that arrived late. On failure the test prints the last plasmashell's log and more of KWin's.
-- Open point: if it fails again, `card_shared_file_off` and `card_shared_off_late` tell a write that did not land from a plasmashell that was too busy to read it.
+- Its evidence lines answered the open point on shell#96: the write landed, the notification did not (see above).
 
 ## e2e.summon's C-01 steps wait for the setting to arrive: done, merged (#115)
 
