@@ -808,8 +808,12 @@ ContainmentItem {
     /// [Table] TableCardShared (maintainer decision, 2026-12-08; audit C-01):
     /// every screen shares one card, so another screen's card counts here.
     function sharedCardElsewhere(method) {
-        return Host.TableSettings.tableCardShared && Host.TableLaunchers.anyOther(root, method);
+        return root.tableCardShared && Host.TableLaunchers.anyOther(root, method);
     }
+    readonly property bool tableCardShared: Host.TableSettings.tableCardShared
+    // Test aid: the setting as this Table now reads it (it changes on
+    // KConfig's notification, a moment after the write).
+    onTableCardSharedChanged: console.info(tableLog, "tick-tock-table: Table card shared", root.tableCardShared)
 
     /// The Table card is there, or can be added for what New or Paste makes.
     function cardCanShow() {

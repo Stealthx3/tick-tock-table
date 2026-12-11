@@ -1,6 +1,12 @@
 # Status
 
-## Intended test crashes leave no core and no DrKonqi: in review (branch `fix-crash-no-core`)
+## e2e.summon's C-01 steps wait for the setting to arrive: in review (branch `fix-summon-card-shared-wait`)
+
+- shell#93 (pins round 20) failed `e2e.summon` on Ubuntu 26.10 only, at C-01: the third New ▸ Folder ran while the Table still read the just-deleted `[Table] TableCardShared` as true ("the shared Table card is on another screen"), so no card of its own was added. The test waited a fixed second after `kwriteconfig6 --notify`.
+- Not the hold-drag filter or the lift cue (#111, #113): the "Wayland connection broke" lines are the normal end of the session, once the session script exits, and every other leg passed all the Table's e2e tests.
+- Fix: each Table logs "Table card shared <value>" when it reads the setting anew; the test waits for that line from both Tables (up to 15 s) before the next step, and checks it came.
+
+## Intended test crashes leave no core and no DrKonqi: done, merged (#114)
 
 - `e2e.crash` used to leave a systemd-coredump entry for each run; every entry starts `drkonqi-coredump-processor`, and its "crashed" notification reaches the maintainer's real session, not the nested one. Now plasmashell runs under `ulimit -c 0`, with `KDE_DEBUG=1` and with `table-no-core` preloaded (`tests/e2e/no-core.c`): it sets RLIMIT_CORE to 0 and makes the process undumpable (`PR_SET_DUMPABLE` 0) before `main`.
 - Why not `ulimit -c 0` alone: with a pipe `core_pattern`, the kernel ignores RLIMIT_CORE and runs systemd-coredump anyway, which still writes an entry when it stores no core. An undumpable process is never dumped. A wrapper that calls `prctl` and then `exec`s does not work: `execve` makes the process dumpable again, hence the preload. KCrash (KF6) under systemd-coredump only re-raises the signal; `KDE_DEBUG=1` stops it from starting DrKonqi itself when `core_pattern` is a file.
