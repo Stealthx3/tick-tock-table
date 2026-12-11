@@ -113,7 +113,7 @@ ContainmentItem {
         overlayWindow.requestActivate();
         liftArea.forceActiveFocus();
         root.moveTo(1, root.riseMs);
-        liftArea.Accessible.announce(qsTr("Widget overlay opened. Escape closes it."));
+        liftArea.Accessible.announce(i18nd("tick-tock-table", "Widget overlay opened. Escape closes it."));
         console.info(tableLog, "tick-tock-table: widget overlay shown, lifting " + root.table.widgetCount() + " widget(s)");
     }
 
@@ -128,7 +128,7 @@ ContainmentItem {
     function hide() {
         root.closing = false;
         overlayWindow.visible = false;
-        liftArea.Accessible.announce(qsTr("Widget overlay closed."));
+        liftArea.Accessible.announce(i18nd("tick-tock-table", "Widget overlay closed."));
         if (root.table) {
             root.table.putBack();
         }
@@ -205,8 +205,8 @@ ContainmentItem {
             // lifted widgets, which are Plasma's own and say their own names.
             Accessible.role: Accessible.Pane
             Accessible.ignored: !root.shown
-            Accessible.name: qsTr("Widget overlay")
-            Accessible.description: qsTr("Your widgets, brought to the front. Press Escape to put them back.")
+            Accessible.name: i18nd("tick-tock-table", "Widget overlay")
+            Accessible.description: i18nd("tick-tock-table", "Your widgets, brought to the front. Press Escape to put them back.")
             // PLACEHOLDER distance: the widgets rise to the front.
             transform: Translate { y: Math.round((1 - root.rise) * 24) }
             Keys.onEscapePressed: root.close()

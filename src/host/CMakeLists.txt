@@ -20,7 +20,7 @@ install(FILES ticktock_table_host.h DESTINATION "${KDE_INSTALL_INCLUDEDIR}/TickT
 # The Table card's drops on KIO.
 find_package(Qt6 ${QT_MIN_VERSION} REQUIRED COMPONENTS Qml Quick Gui DBus)
 find_package(KF6Screen 6 QUIET)
-find_package(KF6 ${KF_MIN_VERSION} REQUIRED COMPONENTS KIO GuiAddons Package WindowSystem Config Service)
+find_package(KF6 ${KF_MIN_VERSION} REQUIRED COMPONENTS KIO GuiAddons Package WindowSystem Config Service I18n)
 # The Table's package draws its pies in the active theme (org.ticktock.themes).
 ecm_add_qml_module(TickTockTableHostQml URI "org.ticktock.table.host" VERSION 0.1 GENERATE_PLUGIN_SOURCE
     DEPENDENCIES "QtQuick" "org.ticktock.themes")
@@ -29,6 +29,7 @@ target_sources(TickTockTableHostQml PRIVATE qml/screenlayout.cpp qml/screenlayou
     qml/tablecard.cpp qml/tablecard.h qml/tablepackages.cpp qml/tablepackages.h
     qml/overlayrouter.cpp qml/overlayrouter.h qml/tableeffects.cpp qml/tableeffects.h
     qml/tablesettings.cpp qml/tablesettings.h qml/tablelaunchers.cpp qml/tablelaunchers.h
+    qml/tablei18n.cpp qml/tablei18n.h
     qml/tableactivepie.cpp qml/tableactivepie.h
     qml/tableactivities.cpp qml/tableactivities.h
     qml/widgetholddrag.cpp qml/widgetholddrag.h
@@ -38,7 +39,9 @@ target_sources(TickTockTableHostQml PRIVATE qml/screenlayout.cpp qml/screenlayou
 # settings app can read its entries.
 kconfig_add_kcfg_files(TickTockTableHostQml settings/tableconfig.kcfgc)
 install(FILES settings/table.kcfg DESTINATION ${KDE_INSTALL_KCFGDIR})
-target_link_libraries(TickTockTableHostQml PRIVATE Qt6::Qml Qt6::Quick Qt6::Gui Plasma::Plasma KF6::KIOWidgets KF6::GuiAddons KF6::Package KF6::WindowSystem KF6::ConfigCore KF6::ConfigGui KF6::Service Qt6::DBus TickTock::TableCore)
+target_link_libraries(TickTockTableHostQml PRIVATE Qt6::Qml Qt6::Quick Qt6::Gui Plasma::Plasma KF6::KIOWidgets KF6::GuiAddons KF6::Package KF6::WindowSystem KF6::ConfigCore KF6::ConfigGui KF6::Service KF6::I18n Qt6::DBus TickTock::TableCore)
+# One catalogue for the Table's words, C++ and QML alike (Messages.sh).
+target_compile_definitions(TickTockTableHostQml PRIVATE TRANSLATION_DOMAIN="tick-tock-table")
 if(KF6Screen_FOUND)
     target_link_libraries(TickTockTableHostQml PRIVATE KF6::Screen)
     target_compile_definitions(TickTockTableHostQml PRIVATE TICKTOCK_WITH_KSCREEN)

@@ -1,0 +1,15 @@
+# SPDX-FileCopyrightText: Tick-Tock contributors
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Test catalogue: a few made-up "translations" the host i18n test expects.
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: de\n"
+
+msgctxt "Table pie slice"
+msgid "Widgets"
+msgstr "Widgets-de"
+
+msgctxt "Screens submenu"
+msgid "Only this"
+msgstr "Nur dieser"

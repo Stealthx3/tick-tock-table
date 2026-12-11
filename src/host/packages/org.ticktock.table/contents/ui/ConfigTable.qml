@@ -32,10 +32,10 @@ KCM.SimpleKCM {
     Kirigami.FormLayout {
         QQC2.CheckBox {
             id: perDesktop
-            Kirigami.FormData.label: "Wallpaper scope:"
-            text: "A wallpaper for each virtual desktop"
+            Kirigami.FormData.label: i18nd("tick-tock-table", "Wallpaper scope:")
+            text: i18nd("tick-tock-table", "A wallpaper for each virtual desktop")
             checked: Host.TableSettings.wallpaperPerDesktop
-            Accessible.description: qsTr("Each virtual desktop keeps its own wallpaper, and gets it back when it comes up.")
+            Accessible.description: i18nd("tick-tock-table", "Each virtual desktop keeps its own wallpaper, and gets it back when it comes up.")
             onToggled: Host.TableSettings.wallpaperPerDesktop = checked
         }
     }
