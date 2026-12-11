@@ -120,12 +120,13 @@ ring() {
 
 a="file://$h/a.png"; b="file://$h/b.png"
 # Wallpaper scope "per virtual desktop" on: ticktockrc's [Table] group
-# (decision 18), written as a settings app would, with change notification.
+# (decision 18), written with no change notification at all, as when
+# kwriteconfig6 --notify loses its signal: the Table reads the scope afresh
+# when the wallpaper changes, so the first image is recorded all the same.
 kwriteconfig6 --file ticktockrc --group Table --key WallpaperPerDesktop true
-# Sent by hand: kwriteconfig6 --notify can lose its signal.
-gdbus emit --session --object-path /ticktockrc --signal org.kde.kconfig.notify.ConfigChanged "{'Table': [b'WallpaperPerDesktop']}"
 sleep 1
 set_image "$a"
+echo "perdesktop_reread=$(grep -c 'WallpaperPerDesktop changed with no notification heard; now true' "$log")" >>"$r"
 echo "desktops_start=$(kwin_count)" >>"$r"
 
 # One window on the first desktop, so its preview has something to draw (Qt's
@@ -198,6 +199,7 @@ fi
 check '^desktops_after_new= ?2$' "New in the ring did not add a desktop"
 check '^previews_two=Desktop 1 \([0-9]+ windows\), Desktop 2 \([0-9]+ windows\)$' "the strip did not show both desktops"
 check '^chose_desktop=1$' "a desktop slice did not switch desktops"
+check '^perdesktop_reread=1$' "the Table did not read WallpaperPerDesktop afresh when the wallpaper changed, with no notification"
 check '^recorded=a.png a.png b.png $' "the Table did not keep each desktop's image (first desktop a, the new one found a, then b)"
 check '^image_desktop1=a.png' "the first desktop's image did not come back"
 check '^image_desktop2=b.png' "the second desktop's image did not come back"

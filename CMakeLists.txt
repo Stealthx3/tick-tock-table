@@ -15,6 +15,11 @@ list(APPEND CMAKE_MODULE_PATH ${ECM_MODULE_PATH})
 
 include(KDEInstallDirs6)
 include(KDECompilerSettings NO_POLICY_SCOPE)
+# Qt's strict string casts for every target here, tests included, whatever
+# settings level ECM is used at: no char array turns into a QString or a
+# QUrl unseen, nor a QString into a char array. Directory scope: they do not
+# reach the projects beside this one in tick-tock-shell's build.
+add_compile_definitions(QT_NO_CAST_FROM_ASCII QT_NO_CAST_TO_ASCII QT_NO_URL_CAST_FROM_STRING)
 if(PROJECT_IS_TOP_LEVEL)
     # Global settings (uninstall target, output folders) belong to the top level
     # only; tick-tock-shell includes this project with FetchContent.
