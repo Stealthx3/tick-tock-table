@@ -33,10 +33,16 @@ public:
 
     bool overlaySummonPieSlice() const;
     bool tableCardShared() const;
-    /// TableCardShared read afresh from the file, for the moment New or Paste
-    /// decides: a change whose notification did not reach this process still
-    /// counts. If it differs from the value held, `changed` is emitted.
+
+    // Read afresh from the file at the moment of use: a change whose
+    // notification did not reach this process (kwriteconfig6 can lose it)
+    // still counts. If a value moved, `changed` is emitted.
+    /// TableCardShared, as New or Paste decides.
     Q_INVOKABLE bool tableCardSharedNow();
+    /// WallpaperPerDesktop, as the desktop or its wallpaper changes.
+    Q_INVOKABLE bool wallpaperPerDesktopNow();
+    /// OverlaySummonPieSlice, as the Table pie opens.
+    Q_INVOKABLE bool overlaySummonPieSliceNow();
 
     /// The factor for the effect with this [Table] speed key
     /// (WidgetOverlaySpeed, WallpaperChangeSpeed), read afresh.
@@ -51,5 +57,18 @@ Q_SIGNALS:
     void changed();
 
 private:
+    /// The [Table] values the properties last announced.
+    struct Held {
+        bool wallpaperPerDesktop = false;
+        bool tableCardShared = false;
+        bool overlaySummonPieSlice = false;
+        bool operator==(const Held &) const = default;
+    };
+    static Held current();
+    /// Rereads [Table]; logs each value that moved with no notification
+    /// heard, and emits `changed` if any did.
+    void reread();
+
     KConfigWatcher::Ptr m_watcher;
+    Held m_held;
 };

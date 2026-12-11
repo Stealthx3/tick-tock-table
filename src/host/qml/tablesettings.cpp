@@ -32,11 +32,39 @@ TableSettings::TableSettings(QObject *parent)
         qCInfo(lcTable).noquote() << "tick-tock-table: ticktockrc notified:" << group.name() << keys.join(u',');
         if (group.name() == QLatin1String("Table")) {
             TableConfig::self()->read();
+            m_held = current();
             Q_EMIT changed();
         } else if (group.name() == QLatin1String("Animation")) {
             Q_EMIT changed();
         }
     });
+    m_held = current();
+}
+
+TableSettings::Held TableSettings::current()
+{
+    return {TableConfig::wallpaperPerDesktop(), TableConfig::tableCardShared(), TableConfig::overlaySummonPieSlice()};
+}
+
+void TableSettings::reread()
+{
+    TableConfig *config = TableConfig::self();
+    config->sharedConfig()->reparseConfiguration();
+    config->read();
+    const Held now = current();
+    if (now == m_held) {
+        return;
+    }
+    const auto note = [](const char *key, bool was, bool is) {
+        if (was != is) {
+            qCInfo(lcTable) << "tick-tock-table:" << key << "changed with no notification heard; now" << is;
+        }
+    };
+    note("WallpaperPerDesktop", m_held.wallpaperPerDesktop, now.wallpaperPerDesktop);
+    note("TableCardShared", m_held.tableCardShared, now.tableCardShared);
+    note("OverlaySummonPieSlice", m_held.overlaySummonPieSlice, now.overlaySummonPieSlice);
+    m_held = now;
+    Q_EMIT changed();
 }
 
 bool TableSettings::wallpaperPerDesktop() const
@@ -51,16 +79,20 @@ bool TableSettings::tableCardShared() const
 
 bool TableSettings::tableCardSharedNow()
 {
-    TableConfig *config = TableConfig::self();
-    const bool before = TableConfig::tableCardShared();
-    config->sharedConfig()->reparseConfiguration();
-    config->read();
-    const bool now = TableConfig::tableCardShared();
-    if (now != before) {
-        qCInfo(lcTable) << "tick-tock-table: TableCardShared changed with no notification heard; now" << now;
-        Q_EMIT changed();
-    }
-    return now;
+    reread();
+    return TableConfig::tableCardShared();
+}
+
+bool TableSettings::wallpaperPerDesktopNow()
+{
+    reread();
+    return TableConfig::wallpaperPerDesktop();
+}
+
+bool TableSettings::overlaySummonPieSliceNow()
+{
+    reread();
+    return TableConfig::overlaySummonPieSlice();
 }
 
 bool TableSettings::overlaySummonPieSlice() const
@@ -90,5 +122,6 @@ void TableSettings::setWallpaperPerDesktop(bool on)
     }
     TableConfig::setWallpaperPerDesktop(on);
     TableConfig::self()->save();
+    m_held = current();
     Q_EMIT changed();
 }

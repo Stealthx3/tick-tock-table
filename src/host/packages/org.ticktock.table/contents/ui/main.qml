@@ -177,7 +177,7 @@ ContainmentItem {
             // Widgets ▸ Remove: every widget on this Table, the card included.
             widgets: Host.TableScreens.widgets(Plasmoid),
             // Dimmed too when this summon is off ([Table] OverlaySummonPieSlice).
-            overlayAvailable: root.overlay !== null && Host.TableSettings.overlaySummonPieSlice,
+            overlayAvailable: root.overlay !== null && Host.TableSettings.overlaySummonPieSliceNow(),
             // Paste, New folder and New file land in the Table card (rule 5.6).
             // Dimmed while no card can show them: one removed stays removed,
             // and with widgets locked none is added. They would land in
@@ -349,7 +349,7 @@ ContainmentItem {
         // as the Table pie opens (the dial). A grab can fail where nothing is
         // rendered yet (Arch CI), so the file comes first.
         if (kind === "Table") {
-            win.backdropOnAll = !root.wallpaperPerDesktop;
+            win.backdropOnAll = !Host.TableSettings.wallpaperPerDesktopNow();
             const image = root.wallpaperImage;
             if (image !== "") {
                 win.backdrop = image.indexOf(":") > 0 ? image : "file://" + image;
@@ -718,8 +718,10 @@ ContainmentItem {
         Plasmoid.configuration.desktopWallpapers = Object.keys(map).filter(id => known.indexOf(id) >= 0).map(id => id + " " + map[id]);
         Plasmoid.configuration.writeConfig();
     }
+    // The scope is read afresh here and as the Table pie opens: a change
+    // whose notification was lost still counts.
     function recordDesktopWallpaper() {
-        if (!root.wallpaperPerDesktop || !root.wallpaperConfig || root.applyingWallpaper) {
+        if (root.applyingWallpaper || !root.wallpaperConfig || !Host.TableSettings.wallpaperPerDesktopNow()) {
             return;
         }
         const image = root.wallpaperImage;
@@ -732,6 +734,9 @@ ContainmentItem {
         console.info(tableLog, "tick-tock-table: wallpaper of desktop", root.currentDesktopId, "is", image);
     }
     function showDesktopWallpaper() {
+        // The scope as last read: reread here, a scope turned on mid-switch
+        // would record the image of the desktop just left on every screen.
+        // The Desktops ring reads it afresh as the Table pie opens.
         if (!root.wallpaperPerDesktop || !root.wallpaperConfig) {
             return;
         }
