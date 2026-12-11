@@ -368,14 +368,23 @@ if [ -n "$TT_CONTEXTPIES" ] && [ -x "$TT_CONTEXTPIES" ] && [ -n "$at" ]; then
     slice() { dbus-send --session --print-reply=literal --dest=org.ticktock.ContextPies /ContextPies org.ticktock.ContextPies.SlicePoint "string:$1" 2>/dev/null | tr -d ' \n'; }
     pos=${at% *}; size=${at#* }
     wp=$(grep -c 'widget pie open at' "$log")
-    "$TT_FAKE" move $(( ${pos%,*} + ${size%x*} / 2 )) $(( ${pos#*,} + ${size#*x} / 2 )) sleep 400 click right sleep 1500
+    asked=$(grep -c 'app pie \(opened by\|not opened\)' "$log")
+    "$TT_FAKE" move $(( ${pos%,*} + ${size%x*} / 2 )) $(( ${pos#*,} + ${size#*x} / 2 )) sleep 400 click right
+    # The Table logs how the pie opened when context pies answers, which a
+    # context pies just started can take longer than 1.5 s to do (Ubuntu
+    # 26.04 CI, pins round 24): wait for that line, bounded.
+    waitcount 'app pie \(opened by\|not opened\)' "$asked"
+    sleep 0.5
     how=$(grep 'app pie opened by' "$log" | tail -n 1 | sed 's/.*app pie opened by *//')
     echo "app_pie=$how $(( $(grep -c 'widget pie open at' "$log") - wp ))" >>"$r"
-    # More, then its widget-pie slice (each a click on the slice).
+    # More, then its widget-pie slice (each a click on the slice, once
+    # context pies shows it).
     for label in More 'Widget actions'; do
-        p=$(slice "$label")
-        [ -n "$p" ] && "$TT_FAKE" move "${p%,*}" "${p#*,}" sleep 300 click left sleep 1500
+        p=
+        for i in $(seq 1 25); do p=$(slice "$label"); [ -n "$p" ] && break; sleep 0.2; done
+        [ -n "$p" ] && "$TT_FAKE" move "${p%,*}" "${p#*,}" sleep 300 click left sleep 1000
     done
+    waitcount 'widget pie open at' "$wp"
     echo "app_pie_widget=$(( $(grep -c 'widget pie open at' "$log") - wp ))" >>"$r"
     "$TT_FAKE" key 1 sleep 300
     kill $cp_pid 2>/dev/null
