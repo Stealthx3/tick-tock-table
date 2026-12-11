@@ -807,8 +807,10 @@ ContainmentItem {
     }
     /// [Table] TableCardShared (maintainer decision, 2026-12-08; audit C-01):
     /// every screen shares one card, so another screen's card counts here.
+    /// Read afresh: a change must take effect even if its notification was
+    /// not heard (shell#80, shell#96).
     function sharedCardElsewhere(method) {
-        return root.tableCardShared && Host.TableLaunchers.anyOther(root, method);
+        return Host.TableSettings.tableCardSharedNow() && Host.TableLaunchers.anyOther(root, method);
     }
     readonly property bool tableCardShared: Host.TableSettings.tableCardShared
     // Test aid: the setting as this Table now reads it (it changes on

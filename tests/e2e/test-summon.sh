@@ -366,6 +366,10 @@ echo "screens_card=$(grep 'tick-tock-table: screens ' "$log" | tail -n 1 | sed '
 # Each Table logs the setting once KConfig's notification reaches it; a
 # fixed second was too short on a busy runner (shell#93, Ubuntu 26.10), and
 # 15 s once too (shell#80), so the waits allow 30 s.
+# Evidence: KConfig's notifications as the scratch bus carries them.
+dbus-monitor --session "type='signal',interface='org.kde.kconfig.notify'" >"$h/kconfig-notify.log" 2>&1 &
+mon=$!
+sleep 0.5
 n=$(grep -c 'Table card shared true' "$log")
 kwriteconfig6 --file ticktockrc --group Table --key TableCardShared true --notify
 waitcount 'Table card shared true' $((n + 1)) 30; sleep 0.5
@@ -384,10 +388,14 @@ kwriteconfig6 --file ticktockrc --group Table --key TableCardShared false --noti
 waitcount 'Table card shared false' $((off + 1)) 30; sleep 0.5
 echo "card_shared_off=$(( $(grep -c 'Table card shared false' "$log") - off ))" >>"$r"
 echo "card_shared_file_off=$(kreadconfig6 --file ticktockrc --group Table --key TableCardShared 2>/dev/null)" >>"$r"
+# Evidence only: ticktockrc signals on the bus so far, and those the Table heard.
+echo "card_notify_bus=$(grep -c 'path=/ticktockrc; interface=org.kde.kconfig.notify; member=ConfigChanged' "$h/kconfig-notify.log")" >>"$r"
+echo "card_notify_heard=$(grep -c 'ticktockrc notified: Table' "$log")" >>"$r"
 newfolder 2380 700 1280
 echo "card_per_screen=$(cards)" >>"$r"
 # Evidence only: whether a late notification arrived after all.
 echo "card_shared_off_late=$(( $(grep -c 'Table card shared false' "$log") - off ))" >>"$r"
+kill $mon 2>/dev/null
 kill $pid 2>/dev/null
 wait $pid 2>/dev/null
 exit 0
