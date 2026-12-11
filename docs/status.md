@@ -1,6 +1,11 @@
 # Status
 
-## A TableCardShared change takes effect even with no notification: in review (branch `fix-card-shared-reread`)
+## The Table's log stays text: in review (branch `fix-notified-log-nul`)
+
+- shell#96 (run 48776782370, table de8bfc5 with #117) failed `e2e.desktops` on Arch and Ubuntu 26.10: the Desktops ring "never opened". It did open, but #117's new log line "ticktockrc notified: <group> <keys>" printed the key names as KConfig sent them, and there they end in a NUL byte (for plasmashell's own `WallpaperPerDesktop` save; 26.04's and the Dell's KConfig send none). grep then took `plasmashell.log` for binary ("binary file matches"), and every step that reads a line from it found nothing.
+- Fix: the names are read up to a NUL before they are logged. `e2e.desktops` now checks that its log has no NUL byte (`log_nul=0`), so a recurrence names its cause.
+
+## A TableCardShared change takes effect even with no notification: done, merged (#117)
 
 - shell#96 (pins round 22; Ubuntu 26.04 and Arch) failed `e2e.summon` at C-01 after #116, and its kept logs gave the cause. The false write reached `ticktockrc`, but neither Table reread it, even late: KConfig's notification never came.
 - Reproduced on the Dell by giving the nested session no system bus, as in CI's containers. `dbus-monitor` on the scratch bus saw the true write's `ConfigChanged` but not the false write's: the signal was lost on the sender's side. KConfig sends it with an asynchronous `QDBusConnection::send()` and `kwriteconfig6` exits at once, so a queued signal can be lost; without a system bus, here it always was. With a system bus it arrived and the test passed.
