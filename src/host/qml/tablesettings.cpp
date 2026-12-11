@@ -22,8 +22,14 @@ TableSettings::TableSettings(QObject *parent)
     }
     m_watcher = KConfigWatcher::create(config->sharedConfig());
     connect(m_watcher.data(), &KConfigWatcher::configChanged, this, [this](const KConfigGroup &group, const QByteArrayList &names) {
-        // Test aid: each notification as it reaches the Table.
-        qCInfo(lcTable).noquote() << "tick-tock-table: ticktockrc notified:" << group.name() << names.join(',');
+        // Test aid: each notification as it reaches the Table. The names are
+        // read up to a NUL: some KConfig versions send one at the end, which
+        // made the log binary to grep (shell#96, Arch and Ubuntu 26.10).
+        QStringList keys;
+        for (const QByteArray &name : names) {
+            keys << QString::fromUtf8(name.constData());
+        }
+        qCInfo(lcTable).noquote() << "tick-tock-table: ticktockrc notified:" << group.name() << keys.join(u',');
         if (group.name() == QLatin1String("Table")) {
             TableConfig::self()->read();
             Q_EMIT changed();
