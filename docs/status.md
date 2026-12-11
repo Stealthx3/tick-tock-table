@@ -1,6 +1,13 @@
 # Status
 
-## e2e.summon's C-01 steps wait for the setting to arrive: in review (branch `fix-summon-card-shared-wait`)
+## e2e.summon's C-01 step writes false instead of deleting: in review (branch `fix-summon-card-shared-off`)
+
+- shell#80's Ubuntu 26.10 leg failed `e2e.summon` again after #115: both Tables logged `TableCardShared` true (`card_shared_on=2`), but neither logged anything within 15 s of `kwriteconfig6 --delete --notify` (`card_shared_off=0`), so the next New ▸ Folder still went into the shared card.
+- Not a missing notification on delete, as far as the code shows: KConfig 6.29 (26.10's version) marks a deleted key dirty and notifies it like a write, and the Table rereads `[Table]` on any notification for the group. The cause is not proven: the failure printed the first plasmashell's log, not that of the restarted plasmashell that runs these steps, and the scratch config was not kept as an artifact.
+- Fix: the step writes false (the default) instead of deleting the key; both waits allow 30 s. The result also records, unchecked, the value on disk after each write and any notification that arrived late. On failure the test prints the last plasmashell's log and more of KWin's.
+- Open point: if it fails again, `card_shared_file_off` and `card_shared_off_late` tell a write that did not land from a plasmashell that was too busy to read it.
+
+## e2e.summon's C-01 steps wait for the setting to arrive: done, merged (#115)
 
 - shell#93 (pins round 20) failed `e2e.summon` on Ubuntu 26.10 only, at C-01: the third New ▸ Folder ran while the Table still read the just-deleted `[Table] TableCardShared` as true ("the shared Table card is on another screen"), so no card of its own was added. The test waited a fixed second after `kwriteconfig6 --notify`.
 - Not the hold-drag filter or the lift cue (#111, #113): the "Wayland connection broke" lines are the normal end of the session, once the session script exits, and every other leg passed all the Table's e2e tests.
