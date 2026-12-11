@@ -1,5 +1,11 @@
 # Status
 
+## e2e.summon's C-01 steps wait for the setting to arrive: in review (branch `fix-summon-card-shared-wait`)
+
+- shell#93 (pins round 20) failed `e2e.summon` on Ubuntu 26.10 only, at C-01: the third New ▸ Folder ran while the Table still read the just-deleted `[Table] TableCardShared` as true ("the shared Table card is on another screen"), so no card of its own was added. The test waited a fixed second after `kwriteconfig6 --notify`.
+- Not the hold-drag filter or the lift cue (#111, #113): the "Wayland connection broke" lines are the normal end of the session, once the session script exits, and every other leg passed all the Table's e2e tests.
+- Fix: each Table logs "Table card shared <value>" when it reads the setting anew; the test waits for that line from both Tables (up to 15 s) before the next step, and checks it came.
+
 ## Phase 7.1 screen readers: done, merged (#82)
 
 - The summoned widget overlay is a described `Pane` "Widget overlay" on the AT-SPI tree (gone when closed, announced when it opens and closes); the desktop strip and the dim are ignored; the settings check box is described. `e2e.atspi` walks plasmashell's tree (skipped without at-spi2-core and python-gobject). Details: `docs/accessibility.md`.
