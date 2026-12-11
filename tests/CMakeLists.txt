@@ -163,8 +163,13 @@ if(TICKTOCK_BUILD_HOST AND KWIN_WAYLAND_EXECUTABLE AND PLASMASHELL_EXECUTABLE
             "$<TARGET_PROPERTY:TickTockInputQml,SOURCE_DIR>/../../data/desktop-release1.json")
     set_tests_properties(tick-tock-table.e2e.summon PROPERTIES LABELS e2e TIMEOUT 320)
 
+    # Preloaded into a process a test crashes on purpose: no core, no DrKonqi.
+    add_library(table-no-core MODULE e2e/no-core.c)
+    set_target_properties(table-no-core PROPERTIES AUTOMOC OFF LINKER_LANGUAGE C PREFIX "")
+
     # Crash recovery (plan task 7.2): SIGSEGV on plasmashell, restarted as the
     # unit does; the screens, widgets, Meta+Space and the overlay come back.
+    # The crash leaves no core dump and starts no DrKonqi (table-no-core).
     add_test(NAME tick-tock-table.e2e.crash
         COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/e2e/test-crash.sh"
             "${CMAKE_BINARY_DIR}/bin"
@@ -173,7 +178,8 @@ if(TICKTOCK_BUILD_HOST AND KWIN_WAYLAND_EXECUTABLE AND PLASMASHELL_EXECUTABLE
             "${TICKTOCK_TABLE_SHELL_FILES_DIR}"
             "${CMAKE_CURRENT_SOURCE_DIR}/e2e/test-widget"
             $<TARGET_FILE:table-fake-input>
-            "$<TARGET_PROPERTY:TickTockInputQml,SOURCE_DIR>/../../data/desktop-release1.json")
+            "$<TARGET_PROPERTY:TickTockInputQml,SOURCE_DIR>/../../data/desktop-release1.json"
+            $<TARGET_FILE:table-no-core>)
     set_tests_properties(tick-tock-table.e2e.crash PROPERTIES LABELS e2e TIMEOUT 240)
 
     # Screen readers (plan task 7.1): the summoned widget overlay on the AT-SPI tree.

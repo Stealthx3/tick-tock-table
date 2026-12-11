@@ -1,5 +1,38 @@
 # Status
 
+## The Table's log stays text: in review (branch `fix-notified-log-nul`)
+
+- shell#96 (run 48776782370, table de8bfc5 with #117) failed `e2e.desktops` on Arch and Ubuntu 26.10: the Desktops ring "never opened". It did open, but #117's new log line "ticktockrc notified: <group> <keys>" printed the key names as KConfig sent them, and there they end in a NUL byte (for plasmashell's own `WallpaperPerDesktop` save; 26.04's and the Dell's KConfig send none). grep then took `plasmashell.log` for binary ("binary file matches"), and every step that reads a line from it found nothing.
+- Fix: the names are read up to a NUL before they are logged. `e2e.desktops` now checks that its log has no NUL byte (`log_nul=0`), so a recurrence names its cause.
+
+## A TableCardShared change takes effect even with no notification: done, merged (#117)
+
+- shell#96 (pins round 22; Ubuntu 26.04 and Arch) failed `e2e.summon` at C-01 after #116, and its kept logs gave the cause. The false write reached `ticktockrc`, but neither Table reread it, even late: KConfig's notification never came.
+- Reproduced on the Dell by giving the nested session no system bus, as in CI's containers. `dbus-monitor` on the scratch bus saw the true write's `ConfigChanged` but not the false write's: the signal was lost on the sender's side. KConfig sends it with an asynchronous `QDBusConnection::send()` and `kwriteconfig6` exits at once, so a queued signal can be lost; without a system bus, here it always was. With a system bus it arrived and the test passed.
+- A real Table bug, not only a test race: any writer that exits straight after writing (a script, `kwriteconfig6`) could leave the Table on the old value until plasmashell restarts. Fix: New and Paste read `TableCardShared` afresh when they decide (`TableSettings.tableCardSharedNow()`, which emits `changed` if the value moved), the same pattern as the speed factors. The Table also logs each notification it hears.
+- Test: the off step writes with no `--notify` at all, so it checks the reread path deterministically. The checks are what New does (`card_per_screen=2`) and the reread reaching both Tables (`card_shared_reread=1 2`); the signals on the bus and those heard are evidence only.
+- Interface note for the others: every host that relies on a `KConfigWatcher` for `ticktockrc` can miss a write made by `kwriteconfig6 --notify`. Reread at the point of use where it matters. A flush before `kwriteconfig6` exits would be an upstream KConfig merge request (not filed).
+
+## e2e.summon's C-01 step writes false instead of deleting: done, merged (#116)
+
+- shell#80's Ubuntu 26.10 leg failed `e2e.summon` again after #115: both Tables logged `TableCardShared` true (`card_shared_on=2`), but neither logged anything within 15 s of `kwriteconfig6 --delete --notify` (`card_shared_off=0`), so the next New ▸ Folder still went into the shared card.
+- Not a missing notification on delete, as far as the code shows: KConfig 6.29 (26.10's version) marks a deleted key dirty and notifies it like a write, and the Table rereads `[Table]` on any notification for the group. The cause is not proven: the failure printed the first plasmashell's log, not that of the restarted plasmashell that runs these steps, and the scratch config was not kept as an artifact.
+- Fix: the step writes false (the default) instead of deleting the key; both waits allow 30 s. The result also records, unchecked, the value on disk after each write and any notification that arrived late. On failure the test prints the last plasmashell's log and more of KWin's.
+- Its evidence lines answered the open point on shell#96: the write landed, the notification did not (see above).
+
+## e2e.summon's C-01 steps wait for the setting to arrive: done, merged (#115)
+
+- shell#93 (pins round 20) failed `e2e.summon` on Ubuntu 26.10 only, at C-01: the third New ▸ Folder ran while the Table still read the just-deleted `[Table] TableCardShared` as true ("the shared Table card is on another screen"), so no card of its own was added. The test waited a fixed second after `kwriteconfig6 --notify`.
+- Not the hold-drag filter or the lift cue (#111, #113): the "Wayland connection broke" lines are the normal end of the session, once the session script exits, and every other leg passed all the Table's e2e tests.
+- Fix: each Table logs "Table card shared <value>" when it reads the setting anew; the test waits for that line from both Tables (up to 15 s) before the next step, and checks it came.
+
+## Intended test crashes leave no core and no DrKonqi: done, merged (#114)
+
+- `e2e.crash` used to leave a systemd-coredump entry for each run; every entry starts `drkonqi-coredump-processor`, and its "crashed" notification reaches the maintainer's real session, not the nested one. Now plasmashell runs under `ulimit -c 0`, with `KDE_DEBUG=1` and with `table-no-core` preloaded (`tests/e2e/no-core.c`): it sets RLIMIT_CORE to 0 and makes the process undumpable (`PR_SET_DUMPABLE` 0) before `main`.
+- Why not `ulimit -c 0` alone: with a pipe `core_pattern`, the kernel ignores RLIMIT_CORE and runs systemd-coredump anyway, which still writes an entry when it stores no core. An undumpable process is never dumped. A wrapper that calls `prctl` and then `exec`s does not work: `execve` makes the process dumpable again, hence the preload. KCrash (KF6) under systemd-coredump only re-raises the signal; `KDE_DEBUG=1` stops it from starting DrKonqi itself when `core_pattern` is a file.
+- The test checks that the preload took effect in the crashed process, that the files in its `/proc` entry (`/proc/PID/status`) are root's (as for any undumpable process, when the test is not run as root), and, where systemd-coredump runs, that `coredumpctl` has no entry for the crashed pid.
+- The pattern, for any repository's crash test: build `no-core.c` as a `MODULE` library; start the process to crash with `ulimit -c 0` and `LD_PRELOAD=<lib>${LD_PRELOAD:+:$LD_PRELOAD} KDE_DEBUG=1`.
+
 ## Phase 7.1 screen readers: done, merged (#82)
 
 - The summoned widget overlay is a described `Pane` "Widget overlay" on the AT-SPI tree (gone when closed, announced when it opens and closes); the desktop strip and the dim are ignored; the settings check box is described. `e2e.atspi` walks plasmashell's tree (skipped without at-spi2-core and python-gobject). Details: `docs/accessibility.md`.

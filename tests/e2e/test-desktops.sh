@@ -165,6 +165,10 @@ echo "image_desktop1=$(shows)" >>"$r"
 ring 2
 echo "image_desktop2=$(shows)" >>"$r"
 echo "config=$(script 'var d = desktops()[0]; d.currentConfigGroup = ["General"]; print(d.readConfig("desktopWallpapers"))' | tr -c 'a-z0-9 ' ' ' | grep -o 'png' | wc -l)" >>"$r"
+# The steps above read the log with grep, which stops at a NUL byte: the
+# Table's log must stay text (shell#96: a notification's key names ended
+# in one on Arch and Ubuntu 26.10).
+echo "log_nul=$(tr -cd '\000' <"$log" | wc -c)" >>"$r"
 
 kill $pid 2>/dev/null
 wait $pid 2>/dev/null
@@ -198,6 +202,7 @@ check '^recorded=a.png a.png b.png $' "the Table did not keep each desktop's ima
 check '^image_desktop1=a.png' "the first desktop's image did not come back"
 check '^image_desktop2=b.png' "the second desktop's image did not come back"
 check '^config=2$' "the images were not saved in the Table's settings"
+check '^log_nul=0$' "plasmashell's log has NUL bytes, so grep reads it as binary and every step above finds nothing"
 if [ "$ok" = 1 ]; then
     echo "ok: the ring of desktops with previews, New, switching, and a wallpaper per desktop"
     exit 0

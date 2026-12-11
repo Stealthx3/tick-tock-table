@@ -10,11 +10,16 @@
 #   2. every widget where it was;
 #   3. Meta+Space registered again, held by exactly one overlay;
 #   4. the overlay working: a summon opens it and a second closes it, and the
-#      overlay's own global shortcut, through kglobalaccel, opens it too.
+#      overlay's own global shortcut, through kglobalaccel, opens it too;
+#   5. no core dump and no DrKonqi for this intended crash. plasmashell runs
+#      under `ulimit -c 0`, with KDE_DEBUG=1 (KCrash starts no DrKonqi itself)
+#      and with table-no-core preloaded, which makes it undumpable: under
+#      systemd-coredump the kernel ignores RLIMIT_CORE, and every dump it
+#      pipes there starts DrKonqi's notification in the real session.
 #
-# Usage: as test-table.sh.
+# Usage: as test-table.sh, then the table-no-core library.
 set -u
-QMLPATH="$1"; STAGE="$2"; SHELLPKG="$3"; SHELLFILES="$4"; WIDGET="$5"; FAKE="$6"; MATRIX="$7"
+QMLPATH="$1"; STAGE="$2"; SHELLPKG="$3"; SHELLFILES="$4"; WIDGET="$5"; FAKE="$6"; MATRIX="$7"; NOCORE="$8"
 SHELL_ID=org.ticktock.desktop
 
 if [ -n "${TICKTOCK_TEST_KEEP:-}" ]; then
@@ -74,8 +79,11 @@ waitlog() { # pattern seconds
 
 
 
-# Start plasmashell the way the unit does: no respawn of its own.
+# Start plasmashell the way the unit does: no respawn of its own. The crash is
+# intended: no core, no DrKonqi (see the top of test-crash.sh).
+ulimit -c 0
 start() { # LOGFILE
+    LD_PRELOAD="$TT_NOCORE${LD_PRELOAD:+:$LD_PRELOAD}" TICKTOCK_NO_CORE_LOG=1 KDE_DEBUG=1 \
     QML_IMPORT_PATH="$TT_QMLPATH" TICKTOCK_INPUT_MATRIX="$TT_MATRIX" QT_FORCE_STDERR_LOGGING=1 QT_LOGGING_RULES="js.debug=true;org.ticktock.table.info=true;qml.debug=true" \
         plasmashell --no-respawn -p org.ticktock.desktop >"$1" 2>&1 &
     pid=$!
@@ -109,7 +117,13 @@ sleep 2
 echo "before_state=$(state)" >>"$r"
 echo "before_places=$(placed "$log")" >>"$r"
 
-# The crash: SIGSEGV, as the integration session sent it on the Dell.
+# The crash: SIGSEGV, as the integration session sent it on the Dell. First,
+# that it will leave no core: the preload ran in this very process, and the
+# kernel made the files in its /proc entry root's, as it does for an undumpable
+# process (the folder itself keeps its owner).
+echo "no_core=$(grep -c "tick-tock-no-core: pid $pid core limit 0, undumpable" "$log")" >>"$r"
+echo "proc_owner=$(stat -c %u /proc/$pid/status) me=$(id -u)" >>"$r"
+echo "crashed=$pid at $(date +%s)" >>"$r"
 kill -SEGV $pid
 for i in $(seq 1 50); do kill -0 $pid 2>/dev/null || break; sleep 0.2; done
 kill -0 $pid 2>/dev/null && { kill -KILL $pid; echo "crash_exit=survived" >>"$r"; } || echo "crash_exit=gone" >>"$r"
@@ -157,13 +171,24 @@ exit 0
 SESSION
 chmod +x "$home/session.sh"
 
-TT_HOME="$home" TT_QMLPATH="$QMLPATH" TT_MATRIX="$MATRIX" TT_FAKE="$FAKE" TT_WIDGET="$WIDGET" \
+TT_HOME="$home" TT_NOCORE="$NOCORE" TT_QMLPATH="$QMLPATH" TT_MATRIX="$MATRIX" TT_FAKE="$FAKE" TT_WIDGET="$WIDGET" \
 XDG_CONFIG_HOME="$home/config" XDG_DATA_HOME="$home/data" XDG_CACHE_HOME="$home/cache" XDG_STATE_HOME="$home/state" \
 XDG_RUNTIME_DIR="$home/runtime" XDG_DATA_DIRS="$home/share:$STAGE:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}" \
 KWIN_WAYLAND_NO_PERMISSION_CHECKS=1 LIBGL_ALWAYS_SOFTWARE=1 QT_FORCE_STDERR_LOGGING=1 QT_LOGGING_RULES="js.debug=true;kwin_scripting.debug=true" \
     timeout 200 dbus-run-session -- kwin_wayland --virtual --output-count 2 --width 1280 --height 800 --no-lockscreen \
     --exit-with-session "$home/session.sh" >"$home/kwin.log" 2>&1
 
+
+# Where systemd-coredump runs, it has no entry for the crash (an entry, even
+# one with no core stored, is what starts DrKonqi in the real session).
+# Elsewhere (CI containers) there is nothing to ask.
+crashed=$(sed -n 's/^crashed=\([0-9]*\) at .*/\1/p' "$home/result"); at=$(sed -n 's/^crashed=.* at //p' "$home/result")
+if [ -n "$crashed" ] && command -v coredumpctl >/dev/null 2>&1 && [ -d /run/systemd/system ] && grep -q systemd-coredump /proc/sys/kernel/core_pattern; then
+    sleep 3
+    echo "core_entries=$(coredumpctl --no-pager list --no-legend --since="@$((at - 1))" "$crashed" 2>/dev/null | grep -c .)" >>"$home/result"
+else
+    echo "core_entries=n/a" >>"$home/result"
+fi
 
 echo "--- result"; cat "$home/result" 2>/dev/null
 ok=1
@@ -176,6 +201,10 @@ check '^summon_opened=1$' "after the crash, a summon did not open the overlay"
 check '^summon_closed=1$' "after the crash, a second summon did not close the overlay"
 check '^shortcut_opened=1$' "after the crash, Meta+Space (the overlay's global shortcut) did not open the overlay"
 check '^alive=yes$' "plasmashell died after the crash"
+check '^no_core=1$' "the crashed plasmashell did not load table-no-core (core limit 0, undumpable)"
+# Root owns every /proc entry anyway (a container run as root): then only the preload's own word counts.
+check '^proc_owner=0 me=[0-9]+$' "the crashed plasmashell was still dumpable (its /proc/PID/status not root's)"
+check '^core_entries=(0|n/a)$' "the intended crash left a systemd-coredump entry (and with it a DrKonqi notification)"
 # Same screens, same shortcut holder, same places as before.
 b=$(sed -n 's/^before_state=//p' "$home/result"); a=$(sed -n 's/^after_state=//p' "$home/result")
 [ -n "$b" ] && [ "$b" = "$a" ] || { echo "FAIL: the Tables' screens or Meta+Space's holder changed over the crash ($b, then $a)"; ok=0; }

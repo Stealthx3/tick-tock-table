@@ -337,6 +337,34 @@ a=$(echo "${sub#*:}" | tr ',' '\n' | head -n 1 | sed 's/.*@//')
     move $(along "$sx" "$sy" "${a:-0}" 220) sleep 60 move $(along "$sx" "$sy" "${a:-0}" 245) sleep 400 up left sleep 1500
 echo "table_remove=$(script 'print(desktops()[0].widgets("org.ticktock.test.storewidget").length)') $(grep -c 'removing widget' "$log")" >>"$r"
 
+# Two widgets removed in a row, each from its own widget pie (the maintainer
+# on the Dell, 2026-12-10: after one removal, Remove on the next widget did
+# nothing). The second sits against the bottom edge, as the maintainer's
+# sticky note did on a 768 px screen: its pie's Remove points down, with less
+# room below than the pull past the rim needs. Each Remove pulled past the
+# rim along the slice's logged angle.
+pullremove() { # X Y: the widget pie on the widget at (X, Y), Remove pulled out
+    n=$(grep -c 'widget pie open at' "$log")
+    "$TT_FAKE" move "$1" "$2" sleep 400 click right sleep 300
+    for i in $(seq 1 25); do [ "$(grep -c 'widget pie open at' "$log")" -gt "$n" ] && break; sleep 0.2; done
+    sleep 0.5
+    line=$(grep 'widget pie open at' "$log" | tail -n 1 | sed 's/.*open at //; s/ hub .*//')
+    at=${line%%:*}; px=${at%,*}; py=${at#*,}
+    a=$(echo "${line#*:}" | tr ',' '\n' | sed -n 's/^remove@//p')
+    "$TT_FAKE" move $(along "$px" "$py" "${a:-180}" 100) sleep 200 down left sleep 150 \
+        move $(along "$px" "$py" "${a:-180}" 140) sleep 60 move $(along "$px" "$py" "${a:-180}" 180) sleep 60 \
+        move $(along "$px" "$py" "${a:-180}" 220) sleep 60 move $(along "$px" "$py" "${a:-180}" 245) sleep 400 up left sleep 1500
+}
+script 'var d = desktops()[0]; d.addWidget("org.ticktock.test.storewidget", 160, 160, 192, 192); d.addWidget("org.ticktock.test.storewidget", 880, 608, 192, 192)' >/dev/null
+sleep 2
+two=$(script 'var ws = desktops()[0].widgets("org.ticktock.test.storewidget"); var s = ""; for (var i = 0; i < ws.length; ++i) { var g = ws[i].geometry; s += Math.round(g.x + g.width / 2) + "," + Math.round(g.y + g.height / 2) + " "; } print(s)')
+echo "two_added=$two" >>"$r"
+chosen=$(grep -c 'chose remove widget.remove' "$log")
+for at in $two; do
+    pullremove "${at%,*}" "${at#*,}"
+done
+echo "two_removed=$(script 'print(desktops()[0].widgets("org.ticktock.test.storewidget").length)') $(( $(grep -c 'chose remove widget.remove' "$log") - chosen ))" >>"$r"
+
 # The screen's top-left pixel: Qt takes a context-menu event at (0, 0) for a
 # keyboard one and crashed plasmashell there (2026-11-30; tick-tock-pie-engine's
 # ContextMenuGuard, installed when the Table imports the engine).
@@ -360,10 +388,18 @@ echo "menu_key=$(grep 'Table pie open at' "$log" | tail -n 1 | sed 's/.*open at 
 "$TT_FAKE" key 1 sleep 500
 
 # Tab from the focused Table reaches the widget, and Menu opens its widget
-# pie at its centre (audit P-06).
+# pie at its centre (audit P-06). A widget of its own (the earlier ones are
+# removed by now), and only the lines this step logs.
+script 'desktops()[0].addWidget("org.ticktock.test.storewidget", 880, 160, 192, 96)' >/dev/null
+sleep 2
+nf=$(grep -c 'keyboard focus on widget' "$log"); np=$(grep -c 'widget pie open at' "$log")
 "$TT_FAKE" move 1180 700 sleep 300 click left sleep 400 key 15 sleep 400 key 127 sleep 900
-focused=$(grep 'keyboard focus on widget' "$log" | tail -n 1 | sed 's/.* at //')
-echo "tab_widget=${focused:-none} $(grep 'widget pie open at' "$log" | tail -n 1 | sed 's/.*open at \([0-9]*,[0-9]*\).*/\1/')" >>"$r"
+focused=$(grep 'keyboard focus on widget' "$log" | tail -n +$((nf + 1)) | tail -n 1 | sed 's/.* at //')
+opened=$(grep 'widget pie open at' "$log" | tail -n +$((np + 1)) | tail -n 1 | sed 's/.*open at \([0-9]*,[0-9]*\).*/\1/')
+echo "tab_widget=${focused:-none} ${opened:-none}" >>"$r"
+"$TT_FAKE" key 1 sleep 600
+script 'var ws = desktops()[0].widgets("org.ticktock.test.storewidget"); for (var i = 0; i < ws.length; ++i) { ws[i].remove(); }' >/dev/null
+sleep 1
 "$TT_FAKE" key 1 sleep 500
 
 # Another process's pie is open (it owns org.ticktock.ActivePie, as the
@@ -477,6 +513,77 @@ kwriteconfig6 --file ticktockrc --group Theme --key Source --delete --notify
 sleep 4
 echo "source_round_trip=$(grep 'ambiance player state' "$log" | tail -n 1 | sed 's/.*state //')" >>"$r"
 
+# Moving a widget (maintainer decision, 2026-12-10): press and hold on it,
+# then drag; letting go drops it, and the place is saved. A short click still
+# reaches the widget, and a drag with no hold first is the widget's own (it
+# stays put). The hold is the input matrix's touch-screen one (500 ms).
+for i in 1 2 3; do
+    o=$(grep -n 'pie open at' "$log" | tail -n 1 | cut -d: -f1); c=$(grep -n 'pie closed, reason' "$log" | tail -n 1 | cut -d: -f1)
+    [ "${c:-0}" -gt "${o:-0}" ] && break
+    "$TT_FAKE" key 1 sleep 600
+done
+script 'desktops()[0].addWidget("org.ticktock.test.storewidget", 320, 320, 192, 96)' >/dev/null
+sleep 2
+mid=$(script 'var ws = desktops()[0].widgets("org.ticktock.test.storewidget"); print(ws.length ? ws[ws.length - 1].id : -1)' | tr -d ' ')
+geo() { # the moved widget's top-left, as "x y"
+    script "var ws = desktops()[0].widgets(); for (var i = 0; i < ws.length; ++i) { if (ws[i].id == $mid) { var g = ws[i].geometry; print(Math.round(g.x) + ' ' + Math.round(g.y)); } }" | sed 's/^ *//; s/ *$//'
+}
+mid_center() { # its centre, as "x y"
+    script "var ws = desktops()[0].widgets(); for (var i = 0; i < ws.length; ++i) { if (ws[i].id == $mid) { var g = ws[i].geometry; print(Math.round(g.x + g.width / 2) + ' ' + Math.round(g.y + g.height / 2)); } }" | sed 's/^ *//; s/ *$//'
+}
+steps() { # X Y DX DY: eight pointer moves from (X, Y) by (DX, DY)
+    p=""
+    for i in 1 2 3 4 5 6 7 8; do p="$p move $(( $1 + $3 * i / 8 )) $(( $2 + $4 * i / 8 )) sleep 50"; done
+    echo "$p"
+}
+tsteps() { # X Y DX DY: eight moves of touch point 0
+    p=""
+    for i in 1 2 3 4 5 6 7 8; do p="$p touch-move 0 $(( $1 + $3 * i / 8 )) $(( $2 + $4 * i / 8 )) touch-frame sleep 50"; done
+    echo "$p"
+}
+moved_by() { # "X0 Y0" "X1 Y1" DX DY: "moved" when the widget moved by about (DX, DY) (the layout snaps to 16 px), else "stayed" or where
+    echo "$1 $2 $3 $4" | awk '{ dx = $3 - $1; dy = $4 - $2; if (dx == 0 && dy == 0) { print "stayed"; exit }
+        print (dx >= $5 - 24 && dx <= $5 + 24 && dy >= $6 - 24 && dy <= $6 + 24) ? "moved" : "off(" dx "," dy ")" }'
+}
+g0=$(geo); set -- $(mid_center); cx=$1; cy=$2
+clicks=$(grep -c 'tick-tock-test-widget: clicked' "$log")
+"$TT_FAKE" move "$cx" "$cy" sleep 300 click left sleep 800
+echo "move_click=$(( $(grep -c 'tick-tock-test-widget: clicked' "$log") - clicks )) $(moved_by "$g0" "$(geo)" 0 0)" >>"$r"
+"$TT_FAKE" move "$cx" "$cy" sleep 300 down left sleep 100 $(steps "$cx" "$cy" 240 160) sleep 300 up left sleep 1200
+echo "move_no_hold=$(moved_by "$g0" "$(geo)" 240 160)" >>"$r"
+"$TT_FAKE" move "$cx" "$cy" sleep 300 down left sleep 900 $(steps "$cx" "$cy" 240 160) sleep 300 up left sleep 1500
+g1=$(geo)
+echo "move_hold=$(moved_by "$g0" "$g1" 240 160) $(grep -c 'tick-tock-table: widget [0-9]* placed at' "$log")" >>"$r"
+# The lift: shown once the hold is reached (not before), and gone after the
+# drop, in this order: held, lifted, placed, set down.
+lift_order() { # the lines of the last hold, as "held lifted placed set-down", with the hold's time
+    grep -E "tick-tock-table: widget $mid (held after|lifted|placed at|set down)" "$log" | tail -n 4 \
+        | sed -E 's/.*widget [0-9]+ held after ([0-9]+) ms.*/held(\1)/; s/.*lifted, scale ([0-9.]+) shadow true.*/lifted(\1)/;
+                  s/.*placed at.*/placed/; s/.*set down, scale.*/set-down/' | tr '\n' ' ' | sed 's/ $//'
+}
+echo "lift_mouse=$(lift_order)" >>"$r"
+set -- $(mid_center); cx=$1; cy=$2
+# With reduced motion ([Animation] AllEffects off), the lift is the shadow
+# alone: no scale.
+kwriteconfig6 --file ticktockrc --group Animation --key AllEffects off --notify
+sleep 1
+"$TT_FAKE" sleep 150 touch-down 0 "$cx" "$cy" touch-frame sleep 900 $(tsteps "$cx" "$cy" -160 96) sleep 300 touch-up 0 touch-frame sleep 1500
+g2=$(geo)
+echo "move_touch=$(moved_by "$g1" "$g2" -160 96)" >>"$r"
+echo "lift_reduced=$(lift_order)" >>"$r"
+kwriteconfig6 --file ticktockrc --group Animation --key AllEffects --delete --notify
+# The place is kept: plasmashell started again puts the widget there.
+sleep 2
+kill $pid 2>/dev/null
+wait $pid 2>/dev/null
+log="$h/plasmashell.restart.log"
+QML_IMPORT_PATH="$TT_QMLPATH" TICKTOCK_INPUT_MATRIX="$TT_MATRIX" QT_FORCE_STDERR_LOGGING=1 QT_LOGGING_RULES="js.debug=true;org.ticktock.table.info=true;qml.debug=true" \
+    plasmashell --no-respawn -p org.ticktock.desktop >"$log" 2>&1 &
+pid=$!
+waitlog "widget overlay ready" 40
+sleep 4
+echo "move_restart=$(moved_by "$g2" "$(geo)" 0 0)" >>"$r"
+
 kill $pid 2>/dev/null
 wait $pid 2>/dev/null
 exit 0
@@ -547,6 +654,14 @@ check '^(after_fallthrough=1|fallthrough=skipped)' "after another pie closed, a 
 check '^source_round_trip=1$' "the ambiance was not playing after the theme source went to Plasma's and back (LW-58)"
 check '^touch_hold=1$' "a touch press and hold on bare wallpaper did not open the Table pie (I-02)"
 check '^theme_change=(skipped.*|breeze-through-leaves.wav from heard 0)$' "a theme change did not fade the old ambiance out before starting the new one (T-04)"
+check '^two_removed= ?0 2$' "after one widget was removed from its widget pie, Remove on the next widget's pie did not remove it"
+check '^move_click=1 stayed$' "a short left click on a widget did not reach it, or moved it"
+check '^move_no_hold=stayed$' "a drag with no press and hold first moved the widget (it is the widget's own)"
+check '^move_hold=moved [1-9]' "a press and hold, then a drag, did not move the widget"
+check '^move_touch=moved$' "a touch press and hold, then a drag, did not move the widget"
+check '^lift_mouse=held\((4[5-9][0-9]|[5-9][0-9][0-9])\) lifted\(1.04\) placed set-down$' "the widget was not lifted (scaled, with a shadow) at the hold time, or not set down after the drop"
+check '^lift_reduced=held\([0-9]+\) lifted\(1\) placed set-down$' "with reduced motion the lift was not the shadow alone (no scale), or it stayed after the drop"
+check '^move_restart=stayed$' "the moved widget was not where it was dropped after plasmashell started again"
 check '^edit_widgets=1 true$' "Edit widgets did not turn Plasma's edit mode on"
 check '^ambiance=playing (1|0?\.[0-9]+) warm-room-tone.wav$' "the Table did not start the theme's ambiance (Ember's room tone, at its own volume)"
 check '^ambiance_players=1 0$' "not exactly one ambiance player across both screens, or it cannot play"

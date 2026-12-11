@@ -19,6 +19,7 @@ pragma ComponentBehavior: Bound
 import QtQml
 import QtQuick
 import QtQuick.Window
+import QtQuick.Effects
 
 import org.kde.plasma.plasmoid
 import org.kde.plasma.core as PlasmaCore
@@ -31,6 +32,7 @@ import org.kde.plasma.private.containmentlayoutmanager as ContainmentLayoutManag
 
 import org.ticktock.table as Table
 import org.ticktock.table.host as Host
+import org.ticktock.themes as Themes
 // Imported here, not only by the pie window (loaded on first use), so that
 // its context-menu guard is in place before the first press: a right-press on
 // the screen's top-left pixel crashes Qt 6.11 and 6.12 with no active focus
@@ -222,6 +224,10 @@ ContainmentItem {
     function openWidgetPieAtCentre(container, held, mode) {
         const c = container.mapToItem(root, container.width / 2, container.height / 2);
         root.openWidgetPie(container, Math.round(c.x), Math.round(c.y), held, mode);
+    }
+    /// A hold timing value from the input matrix, else `fallback`.
+    function timingValue(value, fallback) {
+        return typeof value === "number" && value >= 0 ? value : fallback;
     }
     /// The keyboard row's pie mode (tick-tock-input's modeFor), else a node chain.
     function keyboardPieMode() {
@@ -801,9 +807,15 @@ ContainmentItem {
     }
     /// [Table] TableCardShared (maintainer decision, 2026-12-08; audit C-01):
     /// every screen shares one card, so another screen's card counts here.
+    /// Read afresh: a change must take effect even if its notification was
+    /// not heard (shell#80, shell#96).
     function sharedCardElsewhere(method) {
-        return Host.TableSettings.tableCardShared && Host.TableLaunchers.anyOther(root, method);
+        return Host.TableSettings.tableCardSharedNow() && Host.TableLaunchers.anyOther(root, method);
     }
+    readonly property bool tableCardShared: Host.TableSettings.tableCardShared
+    // Test aid: the setting as this Table now reads it (it changes on
+    // KConfig's notification, a moment after the write).
+    onTableCardSharedChanged: console.info(tableLog, "tick-tock-table: Table card shared", root.tableCardShared)
 
     /// The Table card is there, or can be added for what New or Paste makes.
     function cardCanShow() {
@@ -1473,6 +1485,36 @@ ContainmentItem {
                             console.info(tableLog, "tick-tock-table: keyboard focus on widget", applet ? applet.plasmoid.title : "", "at", Math.round(c.x) + "," + Math.round(c.y));
                         }
                     }
+                    // Lifted while held to move (the integration session's
+                    // decision, 2026-12-10): from the moment the hold is
+                    // reached until it is let go, the widget scales up a
+                    // little over a soft shadow, and drops back on release.
+                    // With reduced motion ([Animation] AllEffects off) only
+                    // the shadow, no scale. PLACEHOLDER values (no theme key
+                    // for a lift yet): 1.04 times, a 120 ms ease, the shadow
+                    // in the theme's shadow colour, blurred and 6 px down.
+                    readonly property bool lifted: holdDrag.heldItem === container
+                    readonly property real liftScale: lifted && PieEngine.AnimationSpeed.allEffects > 0 ? 1.04 : 1
+                    scale: liftScale
+                    transformOrigin: Item.Center
+                    Behavior on scale {
+                        NumberAnimation {
+                            duration: 120 * PieEngine.AnimationSpeed.allEffects
+                            easing.type: Easing.OutCubic
+                        }
+                    }
+                    layer.enabled: lifted
+                    layer.smooth: true
+                    layer.effect: MultiEffect {
+                        autoPaddingEnabled: true
+                        shadowEnabled: true
+                        shadowColor: Themes.ActiveTheme.theme?.colors?.shadow ?? "#73000000"
+                        shadowBlur: 0.8
+                        shadowVerticalOffset: 6
+                    }
+                    onLiftedChanged: console.info(tableLog, "tick-tock-table: widget", widgetId, lifted ? "lifted, scale" : "set down, scale",
+                                                  lifted && PieEngine.AnimationSpeed.allEffects > 0 ? 1.04 : 1, "shadow", lifted)
+
                     Rectangle {
                         anchors.fill: parent
                         anchors.margins: -3
@@ -1583,6 +1625,46 @@ ContainmentItem {
                         } else {
                             root.openTablePie(p.x, p.y, held, mode);
                         }
+                    }
+                }
+
+                // Moving a widget (maintainer decision, 2026-12-10): press and
+                // hold on it, then drag; letting go drops it, and the layout
+                // saves the place. Mouse and touch, with the shell's one press
+                // and hold: the input matrix's touch-screen timing. A press
+                // that moves or lets go sooner stays the widget's own.
+                Host.WidgetHoldDrag {
+                    id: holdDrag
+                    layout: appletsLayout
+                    readonly property var timing: inputLoader.item && typeof inputLoader.item.holdTiming === "function"
+                        ? inputLoader.item.holdTiming("touch-screen") : ({})
+                    // PLACEHOLDER 500 ms and 12 px when the matrix gives none
+                    // (its own are guesses too: tick-tock-input open point 14).
+                    holdMs: root.timingValue(timing.ms, 500)
+                    tolerance: root.timingValue(timing.tolerance, 12)
+                    // On the Table only, not lifted into the overlay; never
+                    // with the widgets locked, a widget locked in place, the
+                    // overlay's host, or a widget showing its resize handles.
+                    enabled: !root.lifted && !Plasmoid.immutable
+                    movable: container => !container.isOverlayHost && !container.editMode && root.resizing === null
+                        && root.lockedWidgets.indexOf(container.widgetId) < 0
+                    onHeld: container => console.info(tableLog, "tick-tock-table: widget", container.widgetId, "held; a drag moves it")
+                    onStarted: container => {
+                        // A touch hold on a widget that takes no touch may
+                        // have opened its pie: the drag is a move, not a pick.
+                        const c = pieLoader.item ? pieLoader.item.controller : null;
+                        if (c && c.open) {
+                            c.dismiss();
+                        }
+                        appletsLayout.releaseSpace(container);
+                    }
+                    onMoved: container => appletsLayout.showPlaceHolderForItem(container)
+                    onDropped: container => {
+                        appletsLayout.hidePlaceHolder();
+                        appletsLayout.positionItem(container);
+                        appletsLayout.save();
+                        console.info(tableLog, "tick-tock-table: widget", container.widgetId, "placed at",
+                                     Math.round(container.x) + "," + Math.round(container.y));
                     }
                 }
 
