@@ -16,6 +16,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <clocale>
 #include <cstdio>
 
 using namespace ticktock::table;
@@ -59,6 +60,9 @@ int main(int argc, char **argv)
     check(host::translateMenuDocument(QStringLiteral("not json")) == QStringLiteral("not json"), "a broken document passes unchanged");
     if (failures == 0) {
         std::printf("ok: the pies' labels are translated\n");
+    } else {
+        // gettext ignores the language in the C locale.
+        std::fprintf(stderr, "messages locale: %s\n", std::setlocale(LC_MESSAGES, nullptr));
     }
     return failures == 0 ? 0 : 1;
 }
