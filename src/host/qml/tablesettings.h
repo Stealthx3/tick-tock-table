@@ -33,6 +33,10 @@ public:
 
     bool overlaySummonPieSlice() const;
     bool tableCardShared() const;
+    /// TableCardShared read afresh from the file, for the moment New or Paste
+    /// decides: a change whose notification did not reach this process still
+    /// counts. If it differs from the value held, `changed` is emitted.
+    Q_INVOKABLE bool tableCardSharedNow();
 
     /// The factor for the effect with this [Table] speed key
     /// (WidgetOverlaySpeed, WallpaperChangeSpeed), read afresh.
