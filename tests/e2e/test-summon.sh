@@ -361,14 +361,20 @@ newfolder() { # X Y OX: Table pie ▸ New ▸ Folder at global (X, Y), on the sc
 }
 cards() { script 'var n = 0; var ds = desktops(); for (var i = 0; i < ds.length; ++i) { n += ds[i].widgets("org.kde.plasma.folder").length; } print(n)' | tr -d ' '; }
 echo "screens_card=$(grep 'tick-tock-table: screens ' "$log" | tail -n 1 | sed 's/.*screens //')" >>"$r"
+# Each Table logs the setting once KConfig's notification reaches it; a
+# fixed second was too short on a busy runner (shell#93, Ubuntu 26.10).
+n=$(grep -c 'Table card shared true' "$log")
 kwriteconfig6 --file ticktockrc --group Table --key TableCardShared true --notify
-sleep 1
+waitcount 'Table card shared true' $((n + 1)); sleep 0.5
+echo "card_shared_on=$(( $(grep -c 'Table card shared true' "$log") - n ))" >>"$r"
 # Bare spots (the calendar and the notes widget sit further up and left).
 newfolder 1100 700 0
 newfolder 2380 700 1280
 echo "shared_card=$(cards) $(ls "$h/Desktop" | grep -c '^New Folder')" >>"$r"
+n=$(grep -c 'Table card shared false' "$log")
 kwriteconfig6 --file ticktockrc --group Table --key TableCardShared --delete --notify
-sleep 1
+waitcount 'Table card shared false' $((n + 1)); sleep 0.5
+echo "card_shared_off=$(( $(grep -c 'Table card shared false' "$log") - n ))" >>"$r"
 newfolder 2380 700 1280
 echo "card_per_screen=$(cards)" >>"$r"
 kill $pid 2>/dev/null
@@ -418,6 +424,8 @@ check '^restart_shortcut=Meta\+Space$' "a restart with a saved overlay and no sh
 check '^restart_summon=alive shown 0$' "after a restart, summoning the overlay crashed plasmashell or overflowed its stack"
 check '^screens_card=Virtual-0 on 0,0 1280x800( primary)?; Virtual-1 on 1280,0 1280x800( primary)?$' "the screens were not side by side again for the Table card steps"
 check '^shared_card=1 2$' "with one shared Table card, New on the second screen added another card, or a folder was missing (C-01)"
+check '^card_shared_on=[2-9]$' "TableCardShared true did not reach both Tables (C-01 setup)"
+check '^card_shared_off=[2-9]$' "TableCardShared deleted did not reach both Tables (C-01 setup)"
 check '^card_per_screen=2$' "with a card per screen (the default), New on the second screen added no card of its own (C-01)"
 if [ "$ok" = 1 ]; then
     echo "ok: a tap opens the overlay on the screen in use and a second closes it; held, it opens on every screen"
