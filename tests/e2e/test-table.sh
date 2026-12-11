@@ -564,14 +564,26 @@ lift_order() { # the lines of the last hold, as "held lifted placed set-down", w
 echo "lift_mouse=$(lift_order)" >>"$r"
 set -- $(mid_center); cx=$1; cy=$2
 # With reduced motion ([Animation] AllEffects off), the lift is the shadow
-# alone: no scale.
-kwriteconfig6 --file ticktockrc --group Animation --key AllEffects off --notify
-sleep 1
+# alone: no scale. The pie engine's AnimationSpeed follows the change
+# notification alone, and kwriteconfig6 --notify can lose it (Dell, PR #119),
+# so it is sent by hand, and the step waits until the Table has heard it.
+alleffects() { # [value]: written, or deleted with none
+    n=$(grep -c 'ticktockrc notified: Animation AllEffects' "$log")
+    if [ -n "$1" ]; then
+        kwriteconfig6 --file ticktockrc --group Animation --key AllEffects "$1"
+    else
+        kwriteconfig6 --file ticktockrc --group Animation --key AllEffects --delete
+    fi
+    gdbus emit --session --object-path /ticktockrc --signal org.kde.kconfig.notify.ConfigChanged "{'Animation': [b'AllEffects']}" >/dev/null
+    for i in $(seq 1 50); do [ "$(grep -c 'ticktockrc notified: Animation AllEffects' "$log")" -gt "$n" ] && break; sleep 0.2; done
+    sleep 0.5
+}
+alleffects off
 "$TT_FAKE" sleep 150 touch-down 0 "$cx" "$cy" touch-frame sleep 900 $(tsteps "$cx" "$cy" -160 96) sleep 300 touch-up 0 touch-frame sleep 1500
 g2=$(geo)
 echo "move_touch=$(moved_by "$g1" "$g2" -160 96)" >>"$r"
 echo "lift_reduced=$(lift_order)" >>"$r"
-kwriteconfig6 --file ticktockrc --group Animation --key AllEffects --delete --notify
+alleffects
 # The place is kept: plasmashell started again puts the widget there.
 sleep 2
 kill $pid 2>/dev/null
