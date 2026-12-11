@@ -78,7 +78,7 @@ ContainmentItem {
         if (n < 0) {
             n = Qt.application.screens.findIndex(s => s.name === root.Screen.name);
         }
-        return "Screen " + (Math.max(n, 0) + 1);
+        return i18ndc("tick-tock-table", "a screen by its number", "Screen %1", Math.max(n, 0) + 1);
     }
     /// This Table's output by connector name (such as DP-1), as KWin names it.
     readonly property string outputName: root.Screen.name
@@ -140,11 +140,11 @@ ContainmentItem {
             version: 2,
             menu: {
                 id: "screens-confirm",
-                label: "Keep this layout?", // PLACEHOLDER wording: no document gives it
-                description: "Reverts in 15 seconds",
+                label: i18ndc("tick-tock-table", "the pie after a screen change", "Keep this layout?"), // PLACEHOLDER wording: no document gives it
+                description: i18ndc("tick-tock-table", "the pie after a screen change", "Reverts in 15 seconds"),
                 items: [
-                    { id: "keep", label: "Keep", icon: "dialog-ok-apply", action: { type: "table.screens.keep", args: {} } },
-                    { id: "revert", label: "Revert", icon: "edit-undo", action: { type: "table.screens.revert", args: {} } },
+                    { id: "keep", label: i18ndc("tick-tock-table", "keeps the new screen layout", "Keep"), icon: "dialog-ok-apply", action: { type: "table.screens.keep", args: {} } },
+                    { id: "revert", label: i18ndc("tick-tock-table", "goes back to the old screen layout", "Revert"), icon: "edit-undo", action: { type: "table.screens.revert", args: {} } },
                 ],
             },
         };
@@ -200,7 +200,7 @@ ContainmentItem {
     function openTablePie(x, y, held, mode) {
         root.pieWidget = null;
         root.pieAt = Qt.point(x, y);
-        root.openPie("Table", Table.TablePieMenu.document(root.tableState()), x, y, mode, held);
+        root.openPie("Table", Host.TableI18n.menu(Table.TablePieMenu.document(root.tableState())), x, y, mode, held);
     }
 
     /// Menu or Shift+F10 on the Table (rules 1.8, 2.18: "at the focused item
@@ -242,7 +242,7 @@ ContainmentItem {
     /// pie form the engine does not have yet.
     function openWidgetPie(container, x, y, held, mode) {
         root.pieWidget = container;
-        root.openPie("widget", Table.TablePieMenu.widgetDocument(root.widgetState(container)), x, y, mode, held);
+        root.openPie("widget", Host.TableI18n.menu(Table.TablePieMenu.widgetDocument(root.widgetState(container))), x, y, mode, held);
     }
 
     /// The mode the widget pie's right-button catcher opens it in: the

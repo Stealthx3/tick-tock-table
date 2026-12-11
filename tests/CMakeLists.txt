@@ -47,6 +47,26 @@ if(TICKTOCK_BUILD_RENDERER)
     set_tests_properties(tick-tock-table.renderer.qml PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 endif()
 
+# The host translates the pies' fixed labels (audit P-07), against a test
+# catalogue built from tests/po with msgfmt, where msgfmt is installed.
+find_program(TICKTOCK_MSGFMT msgfmt)
+if(TICKTOCK_BUILD_HOST AND TICKTOCK_MSGFMT)
+    find_package(KF6 ${KF_MIN_VERSION} REQUIRED COMPONENTS I18n)
+    set(_mo "${CMAKE_CURRENT_BINARY_DIR}/locale/de/LC_MESSAGES/tick-tock-table.mo")
+    add_custom_command(OUTPUT "${_mo}"
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_CURRENT_BINARY_DIR}/locale/de/LC_MESSAGES"
+        COMMAND ${TICKTOCK_MSGFMT} -o "${_mo}" "${CMAKE_CURRENT_SOURCE_DIR}/po/de/tick-tock-table.po"
+        DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/po/de/tick-tock-table.po")
+    add_executable(table_host_i18n_test host_i18n_test.cpp ${PROJECT_SOURCE_DIR}/src/host/qml/tablei18n.cpp ${PROJECT_SOURCE_DIR}/src/host/qml/tablei18n.h "${_mo}")
+    set_target_properties(table_host_i18n_test PROPERTIES AUTOMOC ON)
+    target_include_directories(table_host_i18n_test PRIVATE ${PROJECT_SOURCE_DIR}/src/host/qml)
+    target_link_libraries(table_host_i18n_test PRIVATE TickTock::TableCore Qt6::Core Qt6::Qml KF6::I18n)
+    add_test(NAME tick-tock-table.host.i18n COMMAND table_host_i18n_test "${CMAKE_CURRENT_BINARY_DIR}/locale")
+    # Skipped (77) where no locale but C and C.UTF-8 is installed: gettext
+    # ignores the language it is given in those.
+    set_tests_properties(tick-tock-table.host.i18n PROPERTIES SKIP_RETURN_CODE 77)
+endif()
+
 # The exit check, end to end (e2e/test-table.sh): in a headless nested KWin,
 # plasmashell loads the Tick-Tock shell package with this project's layout.js
 # and defaults; the Table is empty with its overlay, a right-click opens the

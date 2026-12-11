@@ -6,6 +6,7 @@
 #include "tablelog.h"
 
 #include <KFileUtils>
+#include <KLocalizedString>
 #include <KIO/DropJob>
 #include <KIO/MkdirJob>
 #include <KIO/Paste>
@@ -136,7 +137,7 @@ bool TableCard::paste(QObject *window)
 
 bool TableCard::createFolder()
 {
-    const QUrl url = freeName(QStringLiteral("New Folder")); // PLACEHOLDER name (no document names it)
+    const QUrl url = freeName(i18nc("the name of a new folder on the Table", "New Folder")); // PLACEHOLDER name (no document names it)
     KIO::MkdirJob *job = KIO::mkdir(url);
     connect(job, &KJob::result, this, [this, url](KJob *j) {
         m_creating.remove(url.fileName());
@@ -150,7 +151,7 @@ bool TableCard::createFolder()
 
 bool TableCard::createFile()
 {
-    const QUrl url = freeName(QStringLiteral("New File.txt")); // PLACEHOLDER name
+    const QUrl url = freeName(i18nc("the name of a new text file on the Table, without its .txt", "New File") + QStringLiteral(".txt")); // PLACEHOLDER name
     KIO::StoredTransferJob *job = KIO::storedPut(QByteArray(), url, -1, KIO::HideProgressInfo);
     connect(job, &KJob::result, this, [this, url](KJob *j) {
         m_creating.remove(url.fileName());
