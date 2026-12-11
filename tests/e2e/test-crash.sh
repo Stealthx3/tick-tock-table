@@ -119,9 +119,10 @@ echo "before_places=$(placed "$log")" >>"$r"
 
 # The crash: SIGSEGV, as the integration session sent it on the Dell. First,
 # that it will leave no core: the preload ran in this very process, and the
-# kernel made its /proc entries root's, as it does for an undumpable process.
+# kernel made the files in its /proc entry root's, as it does for an undumpable
+# process (the folder itself keeps its owner).
 echo "no_core=$(grep -c "tick-tock-no-core: pid $pid core limit 0, undumpable" "$log")" >>"$r"
-echo "proc_owner=$(stat -c %u /proc/$pid) me=$(id -u)" >>"$r"
+echo "proc_owner=$(stat -c %u /proc/$pid/status) me=$(id -u)" >>"$r"
 echo "crashed=$pid at $(date +%s)" >>"$r"
 kill -SEGV $pid
 for i in $(seq 1 50); do kill -0 $pid 2>/dev/null || break; sleep 0.2; done
@@ -202,7 +203,7 @@ check '^shortcut_opened=1$' "after the crash, Meta+Space (the overlay's global s
 check '^alive=yes$' "plasmashell died after the crash"
 check '^no_core=1$' "the crashed plasmashell did not load table-no-core (core limit 0, undumpable)"
 # Root owns every /proc entry anyway (a container run as root): then only the preload's own word counts.
-check '^proc_owner=0 me=[0-9]+$' "the crashed plasmashell was still dumpable (its /proc entry not root's)"
+check '^proc_owner=0 me=[0-9]+$' "the crashed plasmashell was still dumpable (its /proc/PID/status not root's)"
 check '^core_entries=(0|n/a)$' "the intended crash left a systemd-coredump entry (and with it a DrKonqi notification)"
 # Same screens, same shortcut holder, same places as before.
 b=$(sed -n 's/^before_state=//p' "$home/result"); a=$(sed -n 's/^after_state=//p' "$home/result")
