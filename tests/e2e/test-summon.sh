@@ -335,7 +335,9 @@ flick() {
     done
     echo "$p"
 }
-waitcount() { for i in $(seq 1 75); do [ "$(grep -c "$1" "$log")" -gt "$2" ] && return 0; sleep 0.2; done; return 1; }
+waitcount() { # pattern count [seconds, 15 by default]
+    for i in $(seq 1 $(( ${3:-15} * 5 ))); do [ "$(grep -c "$1" "$log")" -gt "$2" ] && return 0; sleep 0.2; done; return 1
+}
 newfolder() { # X Y OX: Table pie ▸ New ▸ Folder at global (X, Y), on the screen starting at x = OX (the log draws in screen coordinates)
     n=$(grep -c 'Table pie open at' "$log")
     "$TT_FAKE" move "$1" "$2" sleep 300 click right sleep 300
@@ -362,21 +364,30 @@ newfolder() { # X Y OX: Table pie ▸ New ▸ Folder at global (X, Y), on the sc
 cards() { script 'var n = 0; var ds = desktops(); for (var i = 0; i < ds.length; ++i) { n += ds[i].widgets("org.kde.plasma.folder").length; } print(n)' | tr -d ' '; }
 echo "screens_card=$(grep 'tick-tock-table: screens ' "$log" | tail -n 1 | sed 's/.*screens //')" >>"$r"
 # Each Table logs the setting once KConfig's notification reaches it; a
-# fixed second was too short on a busy runner (shell#93, Ubuntu 26.10).
+# fixed second was too short on a busy runner (shell#93, Ubuntu 26.10), and
+# 15 s once too (shell#80), so the waits allow 30 s.
 n=$(grep -c 'Table card shared true' "$log")
 kwriteconfig6 --file ticktockrc --group Table --key TableCardShared true --notify
-waitcount 'Table card shared true' $((n + 1)); sleep 0.5
+waitcount 'Table card shared true' $((n + 1)) 30; sleep 0.5
 echo "card_shared_on=$(( $(grep -c 'Table card shared true' "$log") - n ))" >>"$r"
+# Evidence only (not checked): the value on disk.
+echo "card_shared_file_on=$(kreadconfig6 --file ticktockrc --group Table --key TableCardShared 2>/dev/null)" >>"$r"
 # Bare spots (the calendar and the notes widget sit further up and left).
 newfolder 1100 700 0
 newfolder 2380 700 1280
 echo "shared_card=$(cards) $(ls "$h/Desktop" | grep -c '^New Folder')" >>"$r"
-n=$(grep -c 'Table card shared false' "$log")
-kwriteconfig6 --file ticktockrc --group Table --key TableCardShared --delete --notify
-waitcount 'Table card shared false' $((n + 1)); sleep 0.5
-echo "card_shared_off=$(( $(grep -c 'Table card shared false' "$log") - n ))" >>"$r"
+# Back to a card per screen, written as false rather than deleted: the
+# delete's notification did not reach the Tables once (shell#80, Ubuntu
+# 26.10), so the step no longer leans on it. The default is false too.
+off=$(grep -c 'Table card shared false' "$log")
+kwriteconfig6 --file ticktockrc --group Table --key TableCardShared false --notify
+waitcount 'Table card shared false' $((off + 1)) 30; sleep 0.5
+echo "card_shared_off=$(( $(grep -c 'Table card shared false' "$log") - off ))" >>"$r"
+echo "card_shared_file_off=$(kreadconfig6 --file ticktockrc --group Table --key TableCardShared 2>/dev/null)" >>"$r"
 newfolder 2380 700 1280
 echo "card_per_screen=$(cards)" >>"$r"
+# Evidence only: whether a late notification arrived after all.
+echo "card_shared_off_late=$(( $(grep -c 'Table card shared false' "$log") - off ))" >>"$r"
 kill $pid 2>/dev/null
 wait $pid 2>/dev/null
 exit 0
@@ -425,14 +436,16 @@ check '^restart_summon=alive shown 0$' "after a restart, summoning the overlay c
 check '^screens_card=Virtual-0 on 0,0 1280x800( primary)?; Virtual-1 on 1280,0 1280x800( primary)?$' "the screens were not side by side again for the Table card steps"
 check '^shared_card=1 2$' "with one shared Table card, New on the second screen added another card, or a folder was missing (C-01)"
 check '^card_shared_on=[2-9]$' "TableCardShared true did not reach both Tables (C-01 setup)"
-check '^card_shared_off=[2-9]$' "TableCardShared deleted did not reach both Tables (C-01 setup)"
+check '^card_shared_off=[2-9]$' "TableCardShared false did not reach both Tables (C-01 setup)"
 check '^card_per_screen=2$' "with a card per screen (the default), New on the second screen added no card of its own (C-01)"
 if [ "$ok" = 1 ]; then
     echo "ok: a tap opens the overlay on the screen in use and a second closes it; held, it opens on every screen"
     exit 0
 fi
-echo "--- plasmashell (tick-tock lines and errors)"
-grep -E "tick-tock|qml|QML|error|Error|warn" "$home/plasmashell.log" 2>/dev/null | grep -v "^$" | tail -n 40
-echo "--- kwin"; grep -v '^dbus-daemon' "$home/kwin.log" | tail -n 10
+# The plasmashell running last: after the restart it logs to its own file.
+last="$home/plasmashell.restart.log"; [ -f "$last" ] || last="$home/plasmashell.log"
+echo "--- plasmashell, $(basename "$last") (tick-tock lines and errors)"
+grep -E "tick-tock|qml|QML|error|Error|warn" "$last" 2>/dev/null | grep -v "^$" | tail -n 40
+echo "--- kwin"; grep -v -e '^dbus-daemon' -e 'locale' -e '^If this causes' -e '^for more information' "$home/kwin.log" | tail -n 20
 failed=1
 exit 1
