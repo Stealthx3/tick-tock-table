@@ -6,6 +6,13 @@
 - Not the hold-drag filter or the lift cue (#111, #113): the "Wayland connection broke" lines are the normal end of the session, once the session script exits, and every other leg passed all the Table's e2e tests.
 - Fix: each Table logs "Table card shared <value>" when it reads the setting anew; the test waits for that line from both Tables (up to 15 s) before the next step, and checks it came.
 
+## Intended test crashes leave no core and no DrKonqi: done, merged (#114)
+
+- `e2e.crash` used to leave a systemd-coredump entry for each run; every entry starts `drkonqi-coredump-processor`, and its "crashed" notification reaches the maintainer's real session, not the nested one. Now plasmashell runs under `ulimit -c 0`, with `KDE_DEBUG=1` and with `table-no-core` preloaded (`tests/e2e/no-core.c`): it sets RLIMIT_CORE to 0 and makes the process undumpable (`PR_SET_DUMPABLE` 0) before `main`.
+- Why not `ulimit -c 0` alone: with a pipe `core_pattern`, the kernel ignores RLIMIT_CORE and runs systemd-coredump anyway, which still writes an entry when it stores no core. An undumpable process is never dumped. A wrapper that calls `prctl` and then `exec`s does not work: `execve` makes the process dumpable again, hence the preload. KCrash (KF6) under systemd-coredump only re-raises the signal; `KDE_DEBUG=1` stops it from starting DrKonqi itself when `core_pattern` is a file.
+- The test checks that the preload took effect in the crashed process, that the files in its `/proc` entry (`/proc/PID/status`) are root's (as for any undumpable process, when the test is not run as root), and, where systemd-coredump runs, that `coredumpctl` has no entry for the crashed pid.
+- The pattern, for any repository's crash test: build `no-core.c` as a `MODULE` library; start the process to crash with `ulimit -c 0` and `LD_PRELOAD=<lib>${LD_PRELOAD:+:$LD_PRELOAD} KDE_DEBUG=1`.
+
 ## Phase 7.1 screen readers: done, merged (#82)
 
 - The summoned widget overlay is a described `Pane` "Widget overlay" on the AT-SPI tree (gone when closed, announced when it opens and closes); the desktop strip and the dim are ignored; the settings check box is described. `e2e.atspi` walks plasmashell's tree (skipped without at-spi2-core and python-gobject). Details: `docs/accessibility.md`.
