@@ -107,6 +107,20 @@ bool WidgetHoldDrag::isDragging() const
     return m_state == State::Dragging;
 }
 
+QQuickItem *WidgetHoldDrag::heldItem() const
+{
+    return m_heldItem;
+}
+
+void WidgetHoldDrag::setHeldItem(QQuickItem *item)
+{
+    if (m_heldItem == item) {
+        return;
+    }
+    m_heldItem = item;
+    Q_EMIT heldItemChanged();
+}
+
 void WidgetHoldDrag::watchWindow()
 {
     QQuickWindow *window = m_layout ? m_layout->window() : nullptr;
@@ -163,6 +177,7 @@ bool WidgetHoldDrag::press(const QPointF &scenePos, int pointId, bool touch)
     m_pointId = pointId;
     m_touch = touch;
     m_state = State::Pending;
+    m_pressTime.start();
     m_timer.start(m_holdMs, Qt::PreciseTimer, this);
     return false; // the press goes on to the widget
 }
@@ -227,10 +242,11 @@ bool WidgetHoldDrag::release(const QPointF &scenePos)
     m_pointId = -1;
     if (container) {
         container->setZ(0);
-        qCInfo(lcTable).nospace() << "tick-tock-table: widget " << container->property("widgetId").toString() << " dropped at "
+        qCInfo(lcTable).nospace().noquote() << "tick-tock-table: widget " << container->property("widgetId").toString() << " dropped at "
                                   << qRound(container->x()) << "," << qRound(container->y());
         Q_EMIT dropped(container);
     }
+    setHeldItem(nullptr);
     Q_EMIT draggingChanged();
     return true;
 }
@@ -247,6 +263,7 @@ void WidgetHoldDrag::reset()
     m_state = State::Idle;
     m_container = nullptr;
     m_pointId = -1;
+    setHeldItem(nullptr);
     if (wasDragging) {
         Q_EMIT draggingChanged();
     }
@@ -261,6 +278,9 @@ void WidgetHoldDrag::timerEvent(QTimerEvent *event)
     m_timer.stop();
     if (m_state == State::Pending && m_container) {
         m_state = State::Held;
+        qCInfo(lcTable).nospace().noquote() << "tick-tock-table: widget " << m_container->property("widgetId").toString() << " held after "
+                                  << m_pressTime.elapsed() << " ms";
+        setHeldItem(m_container);
         Q_EMIT held(m_container);
     }
 }

@@ -554,10 +554,24 @@ echo "move_no_hold=$(moved_by "$g0" "$(geo)" 240 160)" >>"$r"
 "$TT_FAKE" move "$cx" "$cy" sleep 300 down left sleep 900 $(steps "$cx" "$cy" 240 160) sleep 300 up left sleep 1500
 g1=$(geo)
 echo "move_hold=$(moved_by "$g0" "$g1" 240 160) $(grep -c 'tick-tock-table: widget [0-9]* placed at' "$log")" >>"$r"
+# The lift: shown once the hold is reached (not before), and gone after the
+# drop, in this order: held, lifted, placed, set down.
+lift_order() { # the lines of the last hold, as "held lifted placed set-down", with the hold's time
+    grep -E "tick-tock-table: widget $mid (held after|lifted|placed at|set down)" "$log" | tail -n 4 \
+        | sed -E 's/.*widget [0-9]+ held after ([0-9]+) ms.*/held(\1)/; s/.*lifted, scale ([0-9.]+) shadow true.*/lifted(\1)/;
+                  s/.*placed at.*/placed/; s/.*set down, scale.*/set-down/' | tr '\n' ' ' | sed 's/ $//'
+}
+echo "lift_mouse=$(lift_order)" >>"$r"
 set -- $(mid_center); cx=$1; cy=$2
+# With reduced motion ([Animation] AllEffects off), the lift is the shadow
+# alone: no scale.
+kwriteconfig6 --file ticktockrc --group Animation --key AllEffects off --notify
+sleep 1
 "$TT_FAKE" sleep 150 touch-down 0 "$cx" "$cy" touch-frame sleep 900 $(tsteps "$cx" "$cy" -160 96) sleep 300 touch-up 0 touch-frame sleep 1500
 g2=$(geo)
 echo "move_touch=$(moved_by "$g1" "$g2" -160 96)" >>"$r"
+echo "lift_reduced=$(lift_order)" >>"$r"
+kwriteconfig6 --file ticktockrc --group Animation --key AllEffects --delete --notify
 # The place is kept: plasmashell started again puts the widget there.
 sleep 2
 kill $pid 2>/dev/null
@@ -645,6 +659,8 @@ check '^move_click=1 stayed$' "a short left click on a widget did not reach it, 
 check '^move_no_hold=stayed$' "a drag with no press and hold first moved the widget (it is the widget's own)"
 check '^move_hold=moved [1-9]' "a press and hold, then a drag, did not move the widget"
 check '^move_touch=moved$' "a touch press and hold, then a drag, did not move the widget"
+check '^lift_mouse=held\((4[5-9][0-9]|[5-9][0-9][0-9])\) lifted\(1.04\) placed set-down$' "the widget was not lifted (scaled, with a shadow) at the hold time, or not set down after the drop"
+check '^lift_reduced=held\([0-9]+\) lifted\(1\) placed set-down$' "with reduced motion the lift was not the shadow alone (no scale), or it stayed after the drop"
 check '^move_restart=stayed$' "the moved widget was not where it was dropped after plasmashell started again"
 check '^edit_widgets=1 true$' "Edit widgets did not turn Plasma's edit mode on"
 check '^ambiance=playing (1|0?\.[0-9]+) warm-room-tone.wav$' "the Table did not start the theme's ambiance (Ember's room tone, at its own volume)"

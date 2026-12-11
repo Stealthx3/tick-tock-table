@@ -19,6 +19,7 @@
 #pragma once
 
 #include <QBasicTimer>
+#include <QElapsedTimer>
 #include <QJSValue>
 #include <QObject>
 #include <QPointF>
@@ -43,6 +44,9 @@ class WidgetHoldDrag : public QObject
     Q_PROPERTY(bool enabled READ isEnabled WRITE setEnabled NOTIFY enabledChanged)
     /// A widget is being moved.
     Q_PROPERTY(bool dragging READ isDragging NOTIFY draggingChanged)
+    /// The widget held long enough to move, from the hold until it is let go
+    /// (dropped, or the hold let go in place): the one to show lifted.
+    Q_PROPERTY(QQuickItem *heldItem READ heldItem NOTIFY heldItemChanged)
 
 public:
     explicit WidgetHoldDrag(QObject *parent = nullptr);
@@ -59,6 +63,7 @@ public:
     bool isEnabled() const;
     void setEnabled(bool enabled);
     bool isDragging() const;
+    QQuickItem *heldItem() const;
 
 Q_SIGNALS:
     void layoutChanged();
@@ -67,6 +72,7 @@ Q_SIGNALS:
     void movableChanged();
     void enabledChanged();
     void draggingChanged();
+    void heldItemChanged();
     /// The press on `container` was held long enough: a drag now moves it.
     void held(QQuickItem *container);
     /// The move began: the container left its place in the layout.
@@ -88,10 +94,13 @@ private:
     bool move(QPointerEvent *event, const QPointF &scenePos);
     bool release(const QPointF &scenePos);
     void reset();
+    void setHeldItem(QQuickItem *item);
 
     QPointer<QQuickItem> m_layout;
     QPointer<QQuickWindow> m_window;
     QPointer<QQuickItem> m_container;
+    QPointer<QQuickItem> m_heldItem;
+    QElapsedTimer m_pressTime;
     QJSValue m_movable;
     QBasicTimer m_timer;
     State m_state = State::Idle;
