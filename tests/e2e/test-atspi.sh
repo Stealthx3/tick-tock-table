@@ -85,7 +85,8 @@ from gi.repository import Atspi, GLib
 
 def walk(node, depth, out):
     try:
-        out.append((depth, node.get_role_name(), node.get_name() or "", node.get_description() or ""))
+        focused = node.get_state_set().contains(Atspi.StateType.FOCUSED)
+        out.append((depth, node.get_role_name(), node.get_name() or "", (node.get_description() or "") + (" [focused]" if focused else "")))
         for i in range(node.get_child_count()):
             walk(node.get_child_at_index(i), depth + 1, out)
     except GLib.Error:
@@ -105,6 +106,8 @@ overlay() {
     dbus-send --session --print-reply --dest=org.kde.plasmashell /org/ticktock/Table/Overlay org.ticktock.Table.Overlay.Summon string: >/dev/null 2>&1
     sleep 2
 }
+# The test widget, installed as the KDE Store installs one.
+kpackagetool6 -t Plasma/Applet -i "$TT_WIDGET" >"$h/kpackagetool.log" 2>&1
 for l in /usr/lib/at-spi-bus-launcher /usr/libexec/at-spi-bus-launcher; do [ -x "$l" ] && { "$l" --launch-immediately >"$h/atspi.log" 2>&1 & break; }; done
 sleep 2
 export QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1
@@ -127,6 +130,31 @@ echo "open_pane=$(grep -c '^NODE [0-9]* [a-z ]* | Widget overlay | Your widgets,
 overlay
 walk >"$h/tree-closed.txt"
 echo "closed_pane=$(grep -c '| Widget overlay |' "$h/tree-closed.txt")" >>"$r"
+
+# A widget on the Table, reached by Tab (#101): the focused container says
+# the widget's name, with a role. Held to move (#111, #113), it is lifted
+# (scale and shadow only): still the same named node, nothing added.
+script 'desktops()[0].addWidget("org.ticktock.test.storewidget", 880, 160, 192, 96)' >/dev/null
+sleep 2
+"$TT_FAKE" move 1180 700 sleep 300 click left sleep 400 key 15 sleep 900
+waitlog 'keyboard focus on widget' 5
+walk >"$h/tree-focus.txt"
+focus=$(grep '^NODE [0-9]* [a-z ]* | Tick-Tock Test Widget |.*\[focused\]$' "$h/tree-focus.txt" | head -n 1)
+echo "widget_focus=$(printf '%s' "$focus" | sed -n 's/^NODE [0-9]* \([a-z ]*\) | \(Tick-Tock Test Widget\) |.*/\1|\2/p')" >>"$r"
+"$TT_FAKE" key 1 sleep 300
+at=$(grep 'keyboard focus on widget' "$log" | tail -n 1 | sed 's/.* at //')
+cx=${at%,*}; cy=${at#*,}
+lifted=$(grep -c 'lifted, scale' "$log")
+"$TT_FAKE" move "$cx" "$cy" sleep 300 down left sleep 900 move $((cx + 8)) "$cy" sleep 100 move $((cx + 16)) "$cy" sleep 5000 up left sleep 800 &
+fake=$!
+for i in $(seq 1 25); do [ "$(grep -c 'lifted, scale' "$log")" -gt "$lifted" ] && break; sleep 0.2; done
+walk >"$h/tree-held.txt"
+wait $fake
+echo "widget_held=$(( $(grep -c 'lifted, scale' "$log") - lifted )) $(grep -c '^NODE [0-9]* [a-z ]* | Tick-Tock Test Widget |' "$h/tree-held.txt")" >>"$r"
+# For the record: nodes that are only on the tree while the widget is held.
+sed 's/ \[focused\]$//; s/^NODE [0-9]* //' "$h/tree-focus.txt" | sort >"$h/nodes-focus.txt"
+sed 's/ \[focused\]$//; s/^NODE [0-9]* //' "$h/tree-held.txt" | sort >"$h/nodes-held.txt"
+echo "held_extra=$(comm -13 "$h/nodes-focus.txt" "$h/nodes-held.txt" | grep -c .)" >>"$r"
 kill $pid 2>/dev/null
 wait $pid 2>/dev/null
 exit 0
@@ -148,11 +176,17 @@ check() { grep -Eq "$1" "$home/result" 2>/dev/null || { echo "FAIL: $2"; ok=0; }
 check '^open_nodes=[1-9]' "plasmashell is not on the accessibility bus"
 check '^open_pane=1$' "the summoned overlay is not one named pane with its description"
 check '^closed_pane=0$' "the dismissed overlay is still on the accessibility tree"
+check '^widget_focus=[a-z ]+\|Tick-Tock Test Widget$' "a widget reached by Tab is not a focused node with its name"
+check '^widget_focus=(panel|grouping|section|group)\|' "a widget reached by Tab has no meaningful role (filler or unknown)"
+check '^widget_held=1 [1-9]' "a widget held to move was not lifted, or lost its named node while lifted"
+check '^held_extra=0$' "holding a widget to move put new nodes on the accessibility tree"
 if [ "$ok" = 1 ]; then
-    echo "ok: the summoned widget overlay is a named, described pane on the accessibility tree, and gone when dismissed"
+    echo "ok: the summoned widget overlay is a named, described pane on the accessibility tree, and gone when dismissed; a widget reached by Tab is a named node with a role, and holding it to move adds nothing"
     exit 0
 fi
 echo "--- tree when open"; head -n 60 "$home/tree-open.txt" 2>/dev/null
+echo "--- widget nodes, focused and held"; grep -h 'Tick-Tock Test Widget' "$home/tree-focus.txt" "$home/tree-held.txt" 2>/dev/null
+echo "--- nodes only while held"; comm -13 "$home/nodes-focus.txt" "$home/nodes-held.txt" 2>/dev/null | head -n 20
 echo "--- plasmashell (tick-tock lines and errors)"
 grep -E "tick-tock|qml|QML|error|Error|warn" "$home/plasmashell.log" 2>/dev/null | grep -v "^$" | tail -n 20
 failed=1

@@ -52,3 +52,15 @@ Each row marked "differs" above, re-checked against main on 6 Dec (code, decisio
 | Widget pie: hub "0 on" | decided | A mixed pie shows no count (integration default, 2026-12-04, open to the maintainer). |
 | Motion: hub sideways stroke | decided | As above. |
 | wdg-add | not compared | Plasma's own widget explorer. |
+
+## Second close-out (Phase 7 after the audit, 12 Dec 2026)
+
+The rows the 2026-12-06 audit and its fixes touched, re-checked against main at 3e1fe24 (code, decisions and the Dell's test run of 12 Dec; no new screenshots):
+
+| Row | Now | Why |
+|---|---|---|
+| Widget move (no plate; audit I-02, the maintainer's Dell report of 10 Dec) | decided, fixed (#111, #113) | Press and hold, then drag (maintainer decision, 2026-12-10). While held the widget is lifted, 1.04 times over a soft shadow, then drops back (integration decision, 2026-12-10, open to the maintainer). The values are PLACEHOLDERs until the artbook or a theme key gives a lift. `e2e.table` covers the move and the lift. The look is a hand check (`docs/exit-check.md`, hand check 6). |
+| dk-files: a card per screen (audit C-01) | decided, fixed (#105) | Each screen's Table adds its own card by default. With `[Table] TableCardShared`, one card is shared by every screen (maintainer decision, 2026-12-08; the switch is in themes' Table settings page). The plate shows one screen, so it shows either case. The card's frame and title are as in the first close-out. |
+| dk-pie: the "(open)" slot | fixed (#104) | Slot 2 is Edit widgets (audit P-01), so the placeholder is gone. The set and order still follow rule 5.5. |
+| dk-desktops: strip colours | fixed (#107) | The strip takes its colours and type from the active theme (audit V-03), as the plate's highlight colour does. By eye in a second theme: hand check 7. |
+| dk-screens: after Mirror or Only this | decided, fixed (#103) | A Keep or Revert pie, which reverts after 15 s (maintainer decision, 2026-12-08, audit M-01). No plate draws it, and its look is the pie engine's. |
