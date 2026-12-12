@@ -1477,6 +1477,11 @@ ContainmentItem {
                     // one's pie at its centre. A widget that takes focus
                     // itself keeps its keys; Tab leaves it as usual.
                     activeFocusOnTab: !isOverlayHost && visible
+                    // A group named for its widget, so a screen reader says
+                    // which widget Tab reached (Phase 7.1; with no role it is
+                    // a "filler" and says nothing). The widget's own controls
+                    // are inside it.
+                    Accessible.role: Accessible.Grouping
                     Accessible.name: applet ? applet.plasmoid.title : ""
                     Keys.onPressed: event => {
                         if (event.key === Qt.Key_Menu || (event.key === Qt.Key_F10 && (event.modifiers & Qt.ShiftModifier))) {
