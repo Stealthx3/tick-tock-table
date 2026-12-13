@@ -2,6 +2,8 @@
 
 The Table and widgets for Tick-Tock, the pie-driven shell for KDE Plasma. Release 1, component 9.
 
+Part of the Tick-Tock release 1 candidate: install the [.deb from tick-tock-shell](https://github.com/Stealthx3/tick-tock-shell/releases/tag/v0.1.0-rc.20261212).
+
 The empty Table, the clock-dial wallpaper, the Table pie, the Table card, virtual desktops and screens, Plasma widgets, the widget pie and the widget overlay.
 
 | | |
@@ -16,6 +18,21 @@ The empty Table, the clock-dial wallpaper, the Table pie, the Table card, virtua
 License: GPL-2.0-or-later.
 
 Visibility: public on GitHub (decided 29 Nov 2026) until the project owner says otherwise.
+
+## Release 1 candidate, as it runs today
+
+Screenshots of the Table from this repository's main, the code in the release 1 candidate, in a headless nested KWin (KDE Plasma 6.7, 1366 × 768, the Ember theme). Both widgets are Plasma's own analog clock and calendar, which run unchanged on the Table.
+
+<table>
+<tr>
+<td width="50%"><img src="docs/readme/shot-table-pie.jpg" alt="The Table pie open on the clock-dial wallpaper: eight slices around a hub that reads The Table, with Plasma's analog clock and calendar widgets on the right."></td>
+<td width="50%"><img src="docs/readme/shot-widget-overlay.jpg" alt="The widget overlay: the analog clock and calendar lifted to the front, the Table behind them dimmed."></td>
+</tr>
+<tr>
+<td><sub><b>The Table pie.</b> A right-click on bare wallpaper opens it: Widgets, Edit widgets, Paste, New, Screens, Desktops, Settings and Wallpaper.</sub></td>
+<td><sub><b>The widget overlay.</b> Meta+Space lifts the Table's widgets to the front over a dim, the same widgets at the same places.</sub></td>
+</tr>
+</table>
 
 ## What is here (milestone M4 prototype)
 
@@ -35,3 +52,18 @@ Visibility: public on GitHub (decided 29 Nov 2026) until the project owner says 
 Run time needs the QML modules `org.ticktock.pieengine`, `org.ticktock.input` and `org.ticktock.table`, plus Plasma's `org.kde.plasma.private.containmentlayoutmanager`, `org.kde.taskmanager`, `org.kde.plasma.workspace.dbus`, `org.kde.kcmutils` and `org.kde.layershell` (all part of a Plasma desktop). Without the Tick-Tock modules the Table still loads, without its pie.
 
 Tests: `tick-tock-table.core.table-pie` (rule 5.5, and the engine's reader and layout when the engine is in the build), `tick-tock-table.renderer.qml`, and the end-to-end `tick-tock-table.e2e.table` (in tick-tock-shell's integration build; see `tests/e2e/test-table.sh`).
+
+## Roadmap
+
+Tick-Tock grows one form factor at a time, on the same pie engine. Every release keeps the earlier ones working.
+
+| Release | What it adds | First hardware |
+|---|---|---|
+| **Release 1** (release candidate now) | The desktop and laptop shell on KDE Plasma 6 (Wayland): the home pie and search, controls inside the pie, context pies, the Timepiece, notifications, the window overview, the Table and widgets, and themes. Mouse, touchpad, keyboard, pen and touch screen. Shipped as a `.deb` for Ubuntu 26.04. | A Linux desktop and a 2016 laptop as the low-end floor |
+| **Release 1.5** | Gestures and game controllers on the desktop: shared hold timings, a gesture vocabulary in the input layer, and SDL3 controllers working alongside KWin. | The same machines, plus a desktop controller |
+| **Release 2** | PC handhelds: a 10-foot-friendly layout driven by the controls and the touch screen. | Steam Deck |
+| **Release 3** | The living room: TV and remote, with a game mode. | A home theater PC |
+| **Release 4** | Tablets. | A Linux tablet |
+| **Later** | Phones, watches and XR, on thin hosts around the same portable core. | |
+
+Alongside the releases, **Tick-Tock OS** is planned: an Ubuntu 26.04 LTS based distribution with Tick-Tock as its default session, starting after the first package release.
