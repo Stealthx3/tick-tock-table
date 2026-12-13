@@ -5,13 +5,20 @@
 # ShowTablePieAt (org.ticktock.Table): the home pie's Context slice over the
 # Table, where context pies found no window, asks the Table for the pie a
 # right-click at that global point gives. In a headless nested KWin with two
-# outputs at scale 1.25 (fractional), this expects:
+# outputs laid out as on the maintainer's workstation (scale 1 at 0,72, scale
+# 1.25 beside it at 1280,0), this expects:
 #   1. on the second output's bare wallpaper: true, and the Table pie opens at
-#      the same place as a real right-click at that global point;
+#      the same place as a real right-click at that global point, on a surface
+#      on that output at device pixel ratio 1.25 (a surface left at the window's
+#      0,0 went to the first output: the wrong screen, far from the point);
 #   2. off every output: false;
 #   3. on a widget: true, and the widget's pie;
 #   4. where a window covers the Table: false, and no pie;
-#   5. once the window is gone: true again.
+#   5. once the window is gone: true again;
+#   6. the widget overlay summoned on the second output: its surface there, at
+#      1.25;
+#   7. the second output turned to 1.5: the next pie there on a new surface,
+#      at 1.5.
 #
 # Usage: test-dbus-pie.sh <QML import path> <stage dir> <shell package dir>
 #                         <table shell files dir> <test widget> <fake input>
@@ -81,14 +88,18 @@ waitcount() { # PATTERN COUNT: until the log has more than COUNT matching lines
 at() { # PATTERN: the place of the last such line, "x,y"
     grep "$1" "$log" | tail -n 1 | sed 's/.*open at \([0-9]*,[0-9]*\).*/\1/'
 }
+surf() { # LABEL: where that surface last was, "<output>, device pixel ratio <r>"
+    grep "tick-tock-table: $1 surface on" "$log" | tail -n 1 | sed 's/.*surface on //'
+}
 pieat() { # X Y: ShowTablePieAt's answer, "true" or "false"
     dbus-send --session --print-reply=literal --dest=org.kde.plasmashell /org/ticktock/Table org.ticktock.Table.ShowTablePieAt "int32:$1" "int32:$2" 2>&1 \
         | tr -s ' \n' ' ' | sed 's/^ *//; s/ *$//; s/^boolean //'
 }
 
 kpackagetool6 -t Plasma/Applet -i "$TT_WIDGET" >"$h/kpackagetool.log" 2>&1
-# Both outputs at 1.25 (1280 × 800 pixels, 1024 × 640 logical), side by side.
-kscreen-doctor output.Virtual-0.scale.1.25 output.Virtual-1.scale.1.25 output.Virtual-0.position.0,0 output.Virtual-1.position.1024,0 >"$h/kscreen-doctor.log" 2>&1
+# As the workstation: the first at scale 1 at 0,72 (1280 × 800), the second at
+# 1.25 at 1280,0 (1280 × 800 pixels, 1024 × 640 logical).
+kscreen-doctor output.Virtual-0.scale.1 output.Virtual-0.position.0,72 output.Virtual-1.scale.1.25 output.Virtual-1.position.1280,0 >"$h/kscreen-doctor.log" 2>&1
 sleep 1
 QML_IMPORT_PATH="$TT_QMLPATH" TICKTOCK_INPUT_MATRIX="$TT_MATRIX" QT_FORCE_STDERR_LOGGING=1 QT_LOGGING_RULES="js.debug=true;org.ticktock.table.info=true;qml.debug=true" \
     plasmashell --no-respawn -p org.ticktock.desktop >"$log" 2>&1 &
@@ -100,24 +111,26 @@ for i in $(seq 1 90); do
 done
 waitlog "widget overlay ready" 20
 sleep 3
-# Each screen's place in global logical coordinates: 1024 × 640 each.
+# Each screen's place in global logical coordinates.
 geo() { script "var g = screenGeometry($1); print(g.x + ' ' + g.y + ' ' + g.width + ' ' + g.height)"; }
 g0=$(geo 0); g1=$(geo 1)
 echo "screens=$g0; $g1" >>"$r"
-echo "scales=$(kscreen-doctor -j 2>/dev/null | python3 -c 'import json, sys; print(" ".join(str(o.get("scale")) for o in json.load(sys.stdin).get("outputs", []) if o.get("enabled")))' 2>&1)" >>"$r"
+echo "scales=$(kscreen-doctor -j 2>/dev/null | python3 -c 'import json, sys; print(" ".join(str(o.get("scale")) for o in sorted(json.load(sys.stdin).get("outputs", []), key=lambda o: o.get("name", "")) if o.get("enabled")))' 2>&1)" >>"$r"
 set -- $g1; x1=$(($1 + 300)); y1=$(($2 + 250))
 set -- $g0; x0=$1; y0=$2; w0=$3; h0=$4
 
 # 1. Bare wallpaper on the second output, then a real right-click there.
 n=$(grep -c 'Table pie open at' "$log")
 answer=$(pieat "$x1" "$y1")
-waitcount 'Table pie open at' "$n"; sleep 0.5
+waitcount 'Table pie open at' "$n"; sleep 1
 echo "dbus_pie=$answer $(at 'Table pie open at') $(grep 'ShowTablePieAt' "$log" | tail -n 1 | sed 's/.*ShowTablePieAt //')" >>"$r"
+echo "dbus_surface=$(surf pie)" >>"$r"
 "$TT_FAKE" key 1 sleep 600
 n=$(grep -c 'Table pie open at' "$log")
 "$TT_FAKE" move "$x1" "$y1" sleep 300 click right sleep 300
-waitcount 'Table pie open at' "$n"; sleep 0.5
+waitcount 'Table pie open at' "$n"; sleep 1
 echo "click_pie=$(at 'Table pie open at')" >>"$r"
+echo "click_surface=$(surf pie)" >>"$r"
 "$TT_FAKE" key 1 sleep 600
 
 # 2. Off every output.
@@ -131,8 +144,9 @@ if [ -n "$c" ]; then
     set -- $c; wx=$((x0 + $1 + $3 / 2)); wy=$((y0 + $2 + $4 / 2))
     n=$(grep -c 'widget pie open at' "$log")
     answer=$(pieat "$wx" "$wy")
-    waitcount 'widget pie open at' "$n"
+    waitcount 'widget pie open at' "$n"; sleep 1
     echo "widget_dbus=$answer $(( $(grep -c 'widget pie open at' "$log") - n ))" >>"$r"
+    echo "widget_surface=$(surf pie)" >>"$r"
     "$TT_FAKE" key 1 sleep 600
 else
     echo "widget_dbus=no widget shown" >>"$r"
@@ -157,6 +171,22 @@ waitcount 'pie open at' "$n"
 echo "after_window=$answer $(( $(grep -c 'pie open at' "$log") - n ))" >>"$r"
 "$TT_FAKE" key 1 sleep 400
 
+# 6. The widget overlay on the second output.
+overlay() { dbus-send --session --print-reply --dest=org.kde.plasmashell /org/ticktock/Table/Overlay org.ticktock.Table.Overlay.Summon "string:$1" >/dev/null 2>&1; }
+overlay Virtual-1; sleep 2
+echo "overlay_surface=$(surf 'widget overlay')" >>"$r"
+overlay Virtual-1; sleep 1
+
+# 7. The second output at 1.5: a new surface for the next pie there.
+kscreen-doctor output.Virtual-1.scale.1.5 >>"$h/kscreen-doctor.log" 2>&1
+sleep 3
+g1=$(geo 1); set -- $g1
+n=$(grep -c 'Table pie open at' "$log")
+answer=$(pieat $(($1 + 200)) $(($2 + 200)))
+waitcount 'Table pie open at' "$n"; sleep 1
+echo "rescaled=$answer $(surf pie)" >>"$r"
+"$TT_FAKE" key 1 sleep 400
+
 kill $pid 2>/dev/null
 wait $pid 2>/dev/null
 exit 0
@@ -173,9 +203,14 @@ KWIN_WAYLAND_NO_PERMISSION_CHECKS=1 LIBGL_ALWAYS_SOFTWARE=1 QT_FORCE_STDERR_LOGG
 echo "--- result"; cat "$home/result" 2>/dev/null
 ok=1
 check() { grep -Eq "$1" "$home/result" 2>/dev/null || { echo "FAIL: $2"; ok=0; }; }
-check '^screens=0 0 1024 640; 1024 0 1024 640$' "the two outputs are not 1024 × 640 logical side by side"
-check '^scales=1\.25 1\.25$' "KWin does not report both outputs at scale 1.25"
-check '^dbus_pie=true 300,250 1324,250 on .+ at 300,250: Table pie$' "ShowTablePieAt on the second output's wallpaper did not open the Table pie there, in that Table's own coordinates"
+check '^screens=0 72 1280 800; 1280 0 1024 640$' "the outputs are not laid out as the workstation (scale 1 at 0,72; 1.25 at 1280,0)"
+check '^scales=1 1\.25$' "kscreen-doctor does not report the scales 1 and 1.25"
+check '^dbus_pie=true 300,250 1580,250 on .+ at 300,250: Table pie$' "ShowTablePieAt on the second output's wallpaper did not open the Table pie there, in that Table's own coordinates"
+check '^dbus_surface=Virtual-1, device pixel ratio 1\.25$' "the pie ShowTablePieAt opened on the second output was not on that output's surface at 1.25 (the wrong screen)"
+check '^click_surface=Virtual-1, device pixel ratio 1\.25$' "the pie a right-click opened on the second output was not on that output's surface at 1.25 (the wrong screen)"
+check '^widget_surface=Virtual-0, device pixel ratio 1$' "the widget pie on the first output was not on that output's surface at 1"
+check '^overlay_surface=Virtual-1, device pixel ratio 1\.25$' "the widget overlay summoned on the second output was not on that output's surface at 1.25"
+check '^rescaled=true Virtual-1, device pixel ratio 1\.5$' "after the second output went to 1.5, its next pie was not on a surface at 1.5"
 dbus=$(sed -n 's/^dbus_pie=true \([0-9]*,[0-9]*\) .*/\1/p' "$home/result")
 check "^click_pie=${dbus:-none}$" "a right-click at the same global point did not open the Table pie where ShowTablePieAt opened it"
 check '^off=false$' "ShowTablePieAt off every output did not answer false"

@@ -368,11 +368,6 @@ ContainmentItem {
         };
     }
 
-    /// This Table's screen, for the windows it opens there (the pie, the overlay).
-    function qscreen() {
-        return Qt.application.screens.find(s => s.name === root.Screen.name) || null;
-    }
-
     /// The remembered zoom's key for a pie of this kind (docs/zoom.md in
     /// tick-tock-pie-engine lists them).
     function zoomKey(kind) {
@@ -386,13 +381,15 @@ ContainmentItem {
             return;
         }
         const win = pieLoader.item;
+        // On this Table's screen: the one under the pointer (rule 5.9). Its
+        // geometry moves there too, or a new surface would go to the first
+        // output (Host.TableSurfaces).
+        Host.TableSurfaces.watch(win, "pie");
+        if (!win.visible) {
+            Host.TableSurfaces.place(win, root.Screen.name);
+        }
         win.width = root.width;
         win.height = root.height;
-        // On this Table's screen: the one under the pointer (rule 5.9).
-        const screen = root.qscreen();
-        if (screen) {
-            win.screen = screen;
-        }
         // A held summon opens as held (rule 1.10, one stroke): the stroke
         // stays with the Table's own surface, which the press grabbed and
         // whose input surface drives the pie. The pie's surface takes the
