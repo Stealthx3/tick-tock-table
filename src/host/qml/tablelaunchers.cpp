@@ -138,6 +138,20 @@ bool TableLaunchers::ShowWidgetPie(const QString &app)
     return false;
 }
 
+bool TableLaunchers::ShowTablePieAt(int x, int y)
+{
+    // Each Table answers for its own output only, so at most one opens.
+    for (const QPointer<QObject> &t : std::as_const(m_tables)) {
+        QVariant shown;
+        if (t && QMetaObject::invokeMethod(t, "showTablePieAt", Q_RETURN_ARG(QVariant, shown), Q_ARG(QVariant, x), Q_ARG(QVariant, y))
+            && shown.toBool()) {
+            return true;
+        }
+    }
+    qCInfo(lcTable) << "tick-tock-table: ShowTablePieAt" << x << y << ": no Table open to it there";
+    return false;
+}
+
 bool TableLaunchers::showAppPie(const QString &app, const QPointF &globalPos)
 {
     QDBusConnection bus = QDBusConnection::sessionBus();

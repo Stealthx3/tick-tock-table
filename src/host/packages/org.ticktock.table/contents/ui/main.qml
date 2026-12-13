@@ -203,6 +203,65 @@ ContainmentItem {
         root.openPie("Table", Host.TableI18n.menu(Table.TablePieMenu.document(root.tableState())), x, y, mode, held);
     }
 
+    /// ShowTablePieAt (org.ticktock.Table, through Host.TableLaunchers): the
+    /// pie a right-click at the global logical point (gx, gy) gives, when that
+    /// point is on this Table: the Table pie on bare wallpaper, the widget's
+    /// pie on a widget. The home pie's Context slice calls it where context
+    /// pies found no window. It opens as clicked, in the mouse row's mode, at
+    /// the same place a right-click there opens it. False off this Table's
+    /// screen, on another activity's Table, while the overlay is up, or where
+    /// a window covers the Table.
+    function showTablePieAt(gx, gy) {
+        const x = gx - root.Screen.virtualX;
+        const y = gy - root.Screen.virtualY;
+        if (!root.onCurrentActivity || x < 0 || y < 0 || x >= root.width || y >= root.height) {
+            return false;
+        }
+        const covering = root.windowAt(gx, gy);
+        if (covering !== null) {
+            console.info(tableLog, "tick-tock-table: ShowTablePieAt", gx + "," + gy, "on", root.screenName + ": a window covers the Table there:", covering);
+            return false;
+        }
+        if (root.lifted) {
+            console.info(tableLog, "tick-tock-table: ShowTablePieAt", gx + "," + gy, "on", root.screenName + ": the widget overlay is up");
+            return false;
+        }
+        const a = root.mapToItem(appletsLayout, x, y);
+        const widget = root.widgetAt(a.x, a.y);
+        console.info(tableLog, "tick-tock-table: ShowTablePieAt", gx + "," + gy, "on", root.screenName, "at", Math.round(x) + "," + Math.round(y) + ":", widget ? "widget pie" : "Table pie");
+        if (widget) {
+            root.openWidgetPie(widget, Math.round(x), Math.round(y), false, root.widgetPieMode());
+        } else {
+            root.openTablePie(Math.round(x), Math.round(y), false, root.widgetPieMode());
+        }
+        return true;
+    }
+
+    /// The title of a window on this Table's desktop and activity that covers
+    /// the global point (gx, gy), else null.
+    function windowAt(gx, gy) {
+        for (let i = 0; i < windowsHere.count; ++i) {
+            const index = windowsHere.index(i, 0);
+            const g = windowsHere.data(index, TaskManager.AbstractTasksModel.Geometry);
+            if (g && g.width > 0 && gx >= g.x && gx < g.x + g.width && gy >= g.y && gy < g.y + g.height) {
+                return String(windowsHere.data(index, Qt.DisplayRole) ?? "");
+            }
+        }
+        return null;
+    }
+    TaskManager.TasksModel {
+        id: windowsHere
+        groupMode: TaskManager.TasksModel.GroupDisabled
+        filterByVirtualDesktop: true
+        virtualDesktop: virtualDesktops.currentDesktop
+        filterByActivity: Host.TableActivities.currentActivity !== ""
+        activity: Host.TableActivities.currentActivity
+        // Not by screen: a window mostly on the next screen can still cover
+        // this one; the geometry test decides.
+        filterHidden: true
+        filterMinimized: true
+    }
+
     /// Menu or Shift+F10 on the Table (rules 1.8, 2.18: "at the focused item
     /// or text caret"): the widget pie at the centre of the widget that holds
     /// the focus, else the Table pie at the centre of the Table's free area.
