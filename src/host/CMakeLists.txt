@@ -33,6 +33,7 @@ target_sources(TickTockTableHostQml PRIVATE qml/screenlayout.cpp qml/screenlayou
     qml/tableactivepie.cpp qml/tableactivepie.h
     qml/tableactivities.cpp qml/tableactivities.h
     qml/widgetholddrag.cpp qml/widgetholddrag.h
+    qml/tablesurfaces.cpp qml/tablesurfaces.h
     qml/tablelog.cpp qml/tablelog.h)
 # The Table's user settings: the [Table] group of ticktockrc (decision 18),
 # a KConfigXT class generated from table.kcfg. The .kcfg is installed so a
@@ -50,6 +51,13 @@ else()
     message(STATUS "tick-tock-table: libkscreen (KF6Screen) not found: Mirror, Extend and Only this stay dimmed")
 endif()
 set(TICKTOCK_TABLE_WITH_KSCREEN ${KF6Screen_FOUND} CACHE INTERNAL "")
+# LayerShellQt 6.6 and later take a layer surface's output directly
+# (TableSurfaces); before, it follows the window's screen and geometry.
+find_package(LayerShellQt QUIET)
+if(LayerShellQt_FOUND AND LayerShellQt_VERSION VERSION_GREATER_EQUAL 6.6)
+    target_link_libraries(TickTockTableHostQml PRIVATE LayerShellQt::Interface)
+    target_compile_definitions(TickTockTableHostQml PRIVATE TICKTOCK_TABLE_LAYERSHELL_SCREEN)
+endif()
 ecm_finalize_qml_module(TickTockTableHostQml DESTINATION ${KDE_INSTALL_QMLDIR})
 
 # The static pies' descriptors, which System Settings edits them from

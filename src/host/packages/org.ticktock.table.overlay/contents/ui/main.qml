@@ -96,13 +96,12 @@ ContainmentItem {
             return;
         }
         root.rise = 0;
+        // On its Table's screen (rule 5.9), on a surface made for that
+        // output's place and scale (Host.TableSurfaces).
+        Host.TableSurfaces.watch(overlayWindow, "widget overlay");
+        Host.TableSurfaces.place(overlayWindow, root.table.Screen.name);
         overlayWindow.width = root.table.width;
         overlayWindow.height = root.table.height;
-        // On its Table's screen (rule 5.9).
-        const screen = root.table.qscreen();
-        if (screen) {
-            overlayWindow.screen = screen;
-        }
         root.table.liftInto(liftArea);
         overlayWindow.visible = true;
         // The windows behind are blurred as well as dimmed (case study p. 59:
