@@ -16,6 +16,13 @@
 // (maintainer decision, 2026-12-03). Its More slice for the launcher's
 // widget pie calls ShowWidgetPie(s app) → b here: false when no Table
 // launcher of that app was right-clicked.
+//
+// The home pie's Context slice over the Table, where context pies found no
+// window, calls ShowTablePieAt(i x, i y) → b: the pie a right-click at that
+// global logical point gives (the Table pie on bare wallpaper, a widget's pie
+// on a widget), on the Table of the output under it, as clicked. False when
+// no Table of the current activity is there, a window covers it, or the
+// widget overlay is up.
 
 #pragma once
 
@@ -40,8 +47,8 @@ public:
     static TableLaunchers *instance();
     static TableLaunchers *create(QQmlEngine *, QJSEngine *);
 
-    /// A Table (its root item, with `outputName`,
-    /// addLauncher(path, id) → bool and showLauncherWidgetPie(id) → bool).
+    /// A Table (its root item, with `outputName`, addLauncher(path, id) →
+    /// bool, showLauncherWidgetPie(id) → bool and showTablePieAt(x, y) → bool).
     Q_INVOKABLE void add(QObject *table);
     Q_INVOKABLE void remove(QObject *table);
 
@@ -63,6 +70,7 @@ public:
 public Q_SLOTS:
     Q_SCRIPTABLE bool AddLauncher(const QString &app);
     Q_SCRIPTABLE bool ShowWidgetPie(const QString &app);
+    Q_SCRIPTABLE bool ShowTablePieAt(int x, int y);
 
 Q_SIGNALS:
     /// The answer of showAppPie: whether context pies opened a pie, and by
