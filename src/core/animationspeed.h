@@ -13,8 +13,10 @@
 namespace ticktock::table
 {
 
-/// off 0, faster 0.5, fast 0.75, standard 1, slow 1.5, slower 2. A value that
-/// is none of these (or absent) in `own` follows `all`; then standard.
+/// off 0, faster 0.5, fast 2/3, standard 1, slower 2 (the settings page's
+/// Disabled, 2x, 1.5x, 1x and 0.5x). slow is no longer offered: an old stored
+/// one is half speed, as slower. A value that is none of these (or absent) in
+/// `own` follows `all`; then standard.
 inline double speedFactor(std::string_view own, std::string_view all)
 {
     for (const std::string_view v : {own, all}) {
@@ -25,15 +27,12 @@ inline double speedFactor(std::string_view own, std::string_view all)
             return 0.5;
         }
         if (v == "fast") {
-            return 0.75;
+            return 2.0 / 3;
         }
         if (v == "standard") {
             return 1.0;
         }
-        if (v == "slow") {
-            return 1.5;
-        }
-        if (v == "slower") {
+        if (v == "slower" || v == "slow") {
             return 2.0;
         }
     }
