@@ -87,6 +87,7 @@ export QT_QPA_PLATFORM=wayland
 dbus-update-activation-environment WAYLAND_DISPLAY QT_QPA_PLATFORM XDG_RUNTIME_DIR XDG_CONFIG_HOME XDG_DATA_HOME XDG_DATA_DIRS \
     XDG_CACHE_HOME XDG_STATE_HOME LIBGL_ALWAYS_SOFTWARE 2>/dev/null
 h="$TT_HOME"; r="$h/result"; log="$h/plasmashell.log"
+. "$TT_PULL"
 script() {
     dbus-send --session --print-reply=literal --dest=org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "string:$1" 2>&1 | tr -s ' \n' ' '
 }
@@ -299,9 +300,7 @@ fi
 g=$(grep 'Table card at' "$log" | tail -n 1 | sed 's/.*Table card at //')
 gx=${g%%,*}; rest=${g#*,}; gy=${rest%% *}; size=${rest#* }; gw=${size%x*}; gh=${size#*x}
 cx=$((gx + gw / 2)); cy=$((gy + gh / 2))
-"$TT_FAKE" move "$cx" "$cy" sleep 400 click right sleep 600 move "$cx" $((cy + 100)) sleep 200 down left sleep 150 \
-    move "$cx" $((cy + 140)) sleep 60 move "$cx" $((cy + 180)) sleep 60 move "$cx" $((cy + 220)) sleep 60 move "$cx" $((cy + 245)) sleep 400 \
-    up left sleep 1500
+pull_remove "$cx" "$cy"
 echo "card_removed=$(grep -c 'chose remove widget.remove' "$log") $(script 'print(desktops()[0].widgets("org.kde.plasma.folder").length)')" >>"$r"
 sleep 1
 kill $pid 2>/dev/null
@@ -398,7 +397,7 @@ exit 0
 SESSION
 chmod +x "$home/session.sh"
 
-TT_HOME="$home" TT_QMLPATH="$QMLPATH" TT_MATRIX="$MATRIX" TT_FAKE="$FAKE" TT_WIDGET="$WIDGET" TT_CONTEXTPIES="$CONTEXTPIES" \
+TT_HOME="$home" TT_PULL="$(cd "$(dirname "$0")" && pwd)/pull.sh" TT_QMLPATH="$QMLPATH" TT_MATRIX="$MATRIX" TT_FAKE="$FAKE" TT_WIDGET="$WIDGET" TT_CONTEXTPIES="$CONTEXTPIES" \
 XDG_CONFIG_HOME="$home/config" XDG_DATA_HOME="$home/data" XDG_CACHE_HOME="$home/cache" XDG_STATE_HOME="$home/state" \
 XDG_RUNTIME_DIR="$home/runtime" XDG_DATA_DIRS="$home/share:$STAGE:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}" \
 KWIN_WAYLAND_NO_PERMISSION_CHECKS=1 LIBGL_ALWAYS_SOFTWARE=1 \
