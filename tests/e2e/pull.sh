@@ -3,7 +3,7 @@
 #
 # Pulling a slice past the rim (rule 2.14), for the end-to-end sessions: a
 # session script sources this file. It uses the session's $log (plasmashell's)
-# and $TT_FAKE (ticktock-fake-input).
+# and $TT_FAKE (ticktock-fake-input), and pie.sh, sourced before it.
 
 # tick-tock-controls' notch, PullSettings::notchDistance (src/core/pull.h):
 # how far past the rim a pull must go to run its action, at zoom 1. The only
@@ -66,13 +66,9 @@ pull_args() {
 # pull_remove X Y: a right-click on the widget at (X, Y), then Remove on the
 # widget pie it opens, pulled out from where the log says the slice is.
 pull_remove() {
-    n=$(grep -c 'widget pie open at' "$log")
-    "$TT_FAKE" move "$1" "$2" sleep 400 click right sleep 300
-    for i in $(seq 1 25); do [ "$(grep -c 'widget pie open at' "$log")" -gt "$n" ] && break; sleep 0.2; done
-    sleep 0.5
-    line=$(grep 'widget pie open at' "$log" | tail -n 1 | sed 's/.*open at //; s/ hub .*//')
-    at=${line%%:*}
-    a=$(echo "${line#*:}" | tr ',' '\n' | sed -n 's/^remove@//p')
-    # shellcheck disable=SC2046
-    "$TT_FAKE" $(pull_args "${at%,*}" "${at#*,}" "${a:-180}")
+    n=$(logged 'widget pie open at')
+    "$TT_FAKE" move "$1" "$2" sleep 400 click right sleep 100
+    at=$(pie_slice 'widget pie open at' "$n" remove) || return 1
+    # shellcheck disable=SC2046,SC2086
+    "$TT_FAKE" $(pull_args $at)
 }

@@ -63,6 +63,7 @@ export QT_QPA_PLATFORM=wayland
 dbus-update-activation-environment WAYLAND_DISPLAY QT_QPA_PLATFORM XDG_RUNTIME_DIR XDG_CONFIG_HOME XDG_DATA_HOME XDG_DATA_DIRS \
     XDG_CACHE_HOME XDG_STATE_HOME LIBGL_ALWAYS_SOFTWARE 2>/dev/null
 h="$TT_HOME"; r="$h/result"; log="$h/plasmashell.log"
+. "$TT_E2E/pie.sh"
 script() {
     dbus-send --session --print-reply=literal --dest=org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "string:$1" 2>&1 | tr -s ' \n' ' '
 }
@@ -98,15 +99,14 @@ flick() {
 # choose X Y SLICE [ITEM]: the Table pie at (X, Y), a flick and a click on
 # SLICE and, in its submenu, on ITEM; directions as the Table logs them.
 choose() {
-    "$TT_FAKE" move "$1" "$2" sleep 300 click right sleep 700
-    line=$(grep 'Table pie open at' "$log" | tail -n 1 | sed 's/.*open at //; s/ hub .*//')
-    angle=$(echo "${line#*:}" | tr ',' '\n' | sed -n "s/^$3@//p")
-    "$TT_FAKE" move "$1" "$2" sleep 100 $(flick "$1" "$2" "$angle") sleep 200 click left sleep 1000
+    n=$(logged 'Table pie open at')
+    "$TT_FAKE" move "$1" "$2" sleep 300 click right sleep 100
+    at=$(pie_slice 'Table pie open at' "$n" "$3") || return 1
+    n=$(logged 'submenu .* open at')
+    "$TT_FAKE" move ${at% *} sleep 100 $(flick $at) sleep 200 click left sleep 100
     if [ -n "${4:-}" ]; then
-        sub=$(grep 'submenu .* open at' "$log" | tail -n 1 | sed 's/.*open at //')
-        at=${sub%%:*}; sx=${at%,*}; sy=${at#*,}
-        a2=$(echo "${sub#*:}" | tr ',' '\n' | sed -n "s/^$4@//p")
-        "$TT_FAKE" move "$sx" "$sy" sleep 200 $(flick "$sx" "$sy" "$a2") sleep 200 click left sleep 1500
+        at=$(pie_slice 'submenu .* open at' "$n" "$4") || return 1
+        "$TT_FAKE" move ${at% *} sleep 200 $(flick $at) sleep 200 click left sleep 1500
     fi
 }
 
@@ -149,7 +149,7 @@ exit 0
 SESSION
 chmod +x "$home/session.sh"
 
-TT_HOME="$home" TT_QMLPATH="$QMLPATH" TT_MATRIX="$MATRIX" TT_FAKE="$FAKE" TT_WIDGET="$WIDGET" \
+TT_HOME="$home" TT_E2E="$(cd "$(dirname "$0")" && pwd)" TT_QMLPATH="$QMLPATH" TT_MATRIX="$MATRIX" TT_FAKE="$FAKE" TT_WIDGET="$WIDGET" \
 XDG_CONFIG_HOME="$home/config" XDG_DATA_HOME="$home/data" XDG_CACHE_HOME="$home/cache" XDG_STATE_HOME="$home/state" \
 XDG_RUNTIME_DIR="$home/runtime" XDG_DATA_DIRS="$home/share:$STAGE:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}" \
 KWIN_WAYLAND_NO_PERMISSION_CHECKS=1 LIBGL_ALWAYS_SOFTWARE=1 \
@@ -159,6 +159,7 @@ KWIN_WAYLAND_NO_PERMISSION_CHECKS=1 LIBGL_ALWAYS_SOFTWARE=1 \
 echo "--- result"; cat "$home/result" 2>/dev/null
 ok=1
 check() { grep -Eq "$1" "$home/result" 2>/dev/null || { echo "FAIL: $2"; ok=0; }; }
+if grep -q '^no_slice=' "$home/result" 2>/dev/null; then sed -n 's/^no_slice=/FAIL: slice /p' "$home/result"; ok=0; fi
 check '^plugin_start= ?org.ticktock.table.dial' "the Table did not start on the clock-dial wallpaper"
 check '^defaulted=1$' "the Table did not make the dial its default once"
 if ! grep -Eq '^hand=([0-9]+) want=\1$' "$home/result"; then echo "FAIL: the dial's hand does not stand at the hour"; ok=0; fi

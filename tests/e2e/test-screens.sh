@@ -63,6 +63,7 @@ export QT_QPA_PLATFORM=wayland
 dbus-update-activation-environment WAYLAND_DISPLAY QT_QPA_PLATFORM XDG_RUNTIME_DIR XDG_CONFIG_HOME XDG_DATA_HOME XDG_DATA_DIRS \
     XDG_CACHE_HOME XDG_STATE_HOME LIBGL_ALWAYS_SOFTWARE 2>/dev/null
 h="$TT_HOME"; r="$h/result"; log="$h/plasmashell.log"
+. "$TT_E2E/pie.sh"
 script() {
     dbus-send --session --print-reply=literal --dest=org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "string:$1" 2>&1 | tr -s ' \n' ' '
 }
@@ -117,11 +118,11 @@ echo "widgets_after_move=$(script 'print(desktopForScreen(0).widgets("org.tickto
 # Screens (6 o'clock), then on MODE in the submenu, as the log draws it.
 screens() {
     n=$(grep -c 'tick-tock-table: screens now\|tick-tock-table: screens refused' "$log")
-    "$TT_FAKE" move 320 600 sleep 400 click right sleep 600 $(flick 320 600 180) sleep 200 click left sleep 800
-    sub=$(grep 'submenu Screens open at' "$log" | tail -n 1 | sed 's/.*open at //')
-    at=${sub%%:*}; sx=${at%,*}; sy=${at#*,}
-    angle=$(echo "$sub" | tr ':,' '\n\n' | sed -n "s/^$1@//p")
-    "$TT_FAKE" move "$sx" "$sy" sleep 200 $(flick "$sx" "$sy" "$angle") sleep 200 click left sleep 400
+    subs=$(logged 'submenu Screens open at')
+    logged 'Screens pie open at' >"$h/answers" # for answer(): this runs in a subshell
+    "$TT_FAKE" move 320 600 sleep 400 click right sleep 600 $(flick 320 600 180) sleep 200 click left sleep 100
+    at=$(pie_slice 'submenu Screens open at' "$subs" "$1") || return 1
+    "$TT_FAKE" move ${at% *} sleep 200 $(flick $at) sleep 200 click left sleep 400
     for i in $(seq 1 40); do
         [ "$(grep -c 'tick-tock-table: screens now\|tick-tock-table: screens refused' "$log")" -gt "$n" ] && break
         sleep 0.25
@@ -132,11 +133,8 @@ screens() {
 # answer keep|revert: the Keep or Revert pie that follows Mirror and Only
 # this (maintainer decision, 2026-12-08; audit M-01), as the log draws it.
 answer() {
-    for i in $(seq 1 20); do grep -q 'Screens pie open at' "$log" && break; sleep 0.25; done
-    line=$(grep 'Screens pie open at' "$log" | tail -n 1 | sed 's/.*open at //; s/ hub .*//')
-    at=${line%%:*}; px=${at%,*}; py=${at#*,}
-    a=$(echo "${line#*:}" | tr ',' '\n' | sed -n "s/^$1@//p")
-    "$TT_FAKE" move "$px" "$py" sleep 200 $(flick "$px" "$py" "${a:-0}") sleep 200 click left sleep 1200
+    at=$(pie_slice 'Screens pie open at' "$(cat "$h/answers")" "$1") || return 1
+    "$TT_FAKE" move ${at% *} sleep 200 $(flick $at) sleep 200 click left sleep 1200
 }
 doctor() { command -v kscreen-doctor >/dev/null && kscreen-doctor -o 2>/dev/null | grep -c -i 'enabled' || echo none; }
 
@@ -163,7 +161,7 @@ exit 0
 SESSION
 chmod +x "$home/session.sh"
 
-TT_HOME="$home" TT_QMLPATH="$QMLPATH" TT_MATRIX="$MATRIX" TT_FAKE="$FAKE" TT_WIDGET="$WIDGET" \
+TT_HOME="$home" TT_E2E="$(cd "$(dirname "$0")" && pwd)" TT_QMLPATH="$QMLPATH" TT_MATRIX="$MATRIX" TT_FAKE="$FAKE" TT_WIDGET="$WIDGET" \
 XDG_CONFIG_HOME="$home/config" XDG_DATA_HOME="$home/data" XDG_CACHE_HOME="$home/cache" XDG_STATE_HOME="$home/state" \
 XDG_RUNTIME_DIR="$home/runtime" XDG_DATA_DIRS="$home/share:$STAGE:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}" \
 KWIN_WAYLAND_NO_PERMISSION_CHECKS=1 LIBGL_ALWAYS_SOFTWARE=1 \
@@ -181,6 +179,7 @@ if grep -q 'libkscreen could not read the screens' "$home/plasmashell.log" 2>/de
 fi
 ok=1
 check() { grep -Eq "$1" "$home/result" 2>/dev/null || { echo "FAIL: $2"; ok=0; }; }
+if grep -q '^no_slice=' "$home/result" 2>/dev/null; then sed -n 's/^no_slice=/FAIL: slice /p' "$home/result"; ok=0; fi
 check '^tables= ?org.ticktock.table@0,org.ticktock.table@1$' "plasmashell did not put a Table on each of the two screens"
 check '^screens_start=[^ ]+ on 0,0 1280x800( primary)?; [^ ]+ on 1280,0 1280x800( primary)?$' "the Table did not read the two screens side by side"
 check '^moved=[^ ]+ moved$' "Other screen did not move the widget"
