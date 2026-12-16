@@ -195,6 +195,17 @@ overlay Summon ""
 # The rise and fall follow the speed keys: standard 280 and 240 ms; off is
 # instant, from [Animation] AllEffects when the overlay's own key is absent.
 echo "motion=$(grep 'widget overlay rises in' "$log" | head -n 1 | sed 's/.*rises in //') $(grep 'widget overlay falls in' "$log" | head -n 1 | sed 's/.*falls in //')" >>"$r"
+# The blur behind goes before the fall starts (KWin cannot fade it), and comes
+# back when the overlay is summoned again on its way down. At half speed the
+# fall takes 480 ms, long enough for the second summon to meet it.
+summon() { dbus-send --session --print-reply --dest=org.kde.plasmashell /org/ticktock/Table/Overlay org.ticktock.Table.Overlay.Summon string:Virtual-1 >/dev/null 2>&1; }
+kwriteconfig6 --file ticktockrc --group Table --key WidgetOverlaySpeed slower
+lines=$(wc -l <"$log")
+overlay Summon Virtual-1
+summon; summon; sleep 1.5
+overlay Summon Virtual-1
+echo "blur_order=$(tail -n +$((lines + 1)) "$log" | sed -n 's/.*overlay blur behind requested.*/blur/p; s/.*overlay blur behind let go.*/noblur/p; s/.*widget overlay rises in.*/rise/p; s/.*widget overlay falls in.*/fall/p; s/.*widget overlay hidden.*/hidden/p' | tr '\n' ' ')" >>"$r"
+kwriteconfig6 --file ticktockrc --group Table --key WidgetOverlaySpeed --delete
 kwriteconfig6 --file ticktockrc --group Animation --key AllEffects off
 overlay Summon Virtual-1
 before=$(hidden)
@@ -421,6 +432,7 @@ check '^chord_held=2 2$' "a held Meta+Space did not open the overlay on both scr
 check '^chord_held_closed=2$' "a tap of Meta+Space did not close the overlay on every screen"
 check '^off=0 ignored$' "a summon turned off in ticktockrc still opened the overlay"
 check '^motion=280 ms 240 ms$' "the overlay did not rise and fall at the standard speed"
+check '^blur_order=blur rise noblur fall blur rise noblur fall hidden $' "the blur did not go before the overlay's fall, or did not come back with a summon on the way down"
 check '^motion_off=0 ms 1$' "with animations off the overlay did not close at once"
 check '^activity=(skipped|tables=[4-9] players=1 held=2$)' "after another activity's Tables loaded: more than one ambiance player, or a held summon opened another activity's overlays"
 check '^on_again=1$' "the summon turned on again did not open the overlay"

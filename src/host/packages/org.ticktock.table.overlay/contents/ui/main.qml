@@ -86,12 +86,28 @@ ContainmentItem {
         motion.start();
     }
 
+    // The windows behind are blurred as well as dimmed (case study p. 59:
+    // KWin's blur effect). The book's 24 px cannot be asked per window: KWin's
+    // blur strength is one setting for all (docs/status.md). Nor can it fade:
+    // KWin draws the blur whole, whatever the opacity of the picture over it.
+    // So on closing it goes first, while the picture is still dark, and the
+    // dim and the widgets fade after it (motion study of 2026-12-16).
+    function blur(on) {
+        Host.TableEffects.blurBehind(overlayWindow, on);
+        if (on) {
+            console.info(tableLog, "tick-tock-table: overlay blur behind requested, KWin blur", Host.TableEffects.blurAvailable() ? "available" : "not available");
+        } else {
+            console.info(tableLog, "tick-tock-table: overlay blur behind let go");
+        }
+    }
+
     function open() {
         if (root.shown || !root.table) {
             return;
         }
         if (root.closing) { // summoned again on its way down
             root.closing = false;
+            root.blur(true);
             root.moveTo(1, root.riseMs);
             return;
         }
@@ -104,11 +120,7 @@ ContainmentItem {
         overlayWindow.height = root.table.height;
         root.table.liftInto(liftArea);
         overlayWindow.visible = true;
-        // The windows behind are blurred as well as dimmed (case study p. 59:
-        // KWin's blur effect). The book's 24 px cannot be asked per window:
-        // KWin's blur strength is one setting for all (docs/status.md).
-        Host.TableEffects.blurBehind(overlayWindow, true);
-        console.info(tableLog, "tick-tock-table: overlay blur behind requested, KWin blur", Host.TableEffects.blurAvailable() ? "available" : "not available");
+        root.blur(true);
         overlayWindow.requestActivate();
         liftArea.forceActiveFocus();
         root.moveTo(1, root.riseMs);
@@ -121,6 +133,7 @@ ContainmentItem {
             return;
         }
         root.closing = true;
+        root.blur(false);
         root.moveTo(0, root.fallMs);
     }
 
