@@ -71,6 +71,7 @@ export QT_QPA_PLATFORM=wayland
 dbus-update-activation-environment WAYLAND_DISPLAY QT_QPA_PLATFORM XDG_RUNTIME_DIR XDG_CONFIG_HOME XDG_DATA_HOME XDG_DATA_DIRS \
     XDG_CACHE_HOME XDG_STATE_HOME LIBGL_ALWAYS_SOFTWARE 2>/dev/null
 h="$TT_HOME"; r="$h/result"; log="$h/plasmashell.log"
+. "$TT_E2E/pie.sh"
 script() {
     dbus-send --session --print-reply=literal --dest=org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "string:$1" 2>&1 | tr -s ' \n' ' '
 }
@@ -335,29 +336,22 @@ flick() {
     done
     echo "$p"
 }
-waitcount() { # pattern count [seconds, 15 by default]
-    for i in $(seq 1 $(( ${3:-15} * 5 ))); do [ "$(grep -c "$1" "$log")" -gt "$2" ] && return 0; sleep 0.2; done; return 1
-}
 newfolder() { # X Y OX: Table pie ▸ New ▸ Folder at global (X, Y), on the screen starting at x = OX (the log draws in screen coordinates)
     n=$(grep -c 'Table pie open at' "$log")
     "$TT_FAKE" move "$1" "$2" sleep 300 click right sleep 300
-    waitcount 'Table pie open at' "$n"; sleep 0.8
-    line=$(grep 'Table pie open at' "$log" | tail -n 1 | sed 's/.*open at //; s/ hub .*//')
-    a=$(echo "${line#*:}" | tr ',' '\n' | sed -n 's/^new@//p')
+    at=$(pie_slice 'Table pie open at' "$n" new) || return 1
     subs=$(grep -c 'submenu .* open at' "$log")
     pts=$(grep -c 'submenu .* points:' "$log")
-    "$TT_FAKE" move "$1" "$2" sleep 100 $(flick "$1" "$2" "${a:-135}") sleep 200 click left sleep 400
-    waitcount 'submenu .* open at' "$subs"; sleep 0.8
-    sub=$(grep 'submenu .* open at' "$log" | tail -n 1 | sed 's/.*open at //')
+    "$TT_FAKE" move "$1" "$2" sleep 100 $(flick "$1" "$2" "${at##* }") sleep 200 click left sleep 400
+    at=$(pie_slice 'submenu .* open at' "$subs" folder) || return 1
     # The item's own point where the Table logs it (a child arc turns near
     # an edge), else a flick; both in the screen's coordinates.
     pt=$(grep 'submenu .* points:' "$log" | tail -n 1 | sed 's/.*points: //' | tr ';' '\n' | sed -n 's/^folder=//p')
     if [ -n "$pt" ] && [ "$(grep -c 'submenu .* points:' "$log")" -gt "$pts" ]; then
         "$TT_FAKE" move $(( ${pt%,*} + $3 )) "${pt#*,}" sleep 300 click left sleep 2000
     else
-        at=${sub%%:*}; sx=$(( ${at%,*} + $3 )); sy=${at#*,}
-        a2=$(echo "${sub#*:}" | tr ',' '\n' | sed -n 's/^folder@//p')
-        "$TT_FAKE" move "$sx" "$sy" sleep 200 $(flick "$sx" "$sy" "${a2:-0}") sleep 200 click left sleep 2000
+        at="$(( ${at%% *} + $3 )) ${at#* }"
+        "$TT_FAKE" move ${at% *} sleep 200 $(flick $at) sleep 200 click left sleep 2000
     fi
     "$TT_FAKE" key 1 sleep 400
 }
@@ -396,7 +390,7 @@ exit 0
 SESSION
 chmod +x "$home/session.sh"
 
-TT_HOME="$home" TT_QMLPATH="$QMLPATH" TT_MATRIX="$MATRIX" TT_FAKE="$FAKE" TT_WIDGET="$WIDGET" \
+TT_HOME="$home" TT_E2E="$(cd "$(dirname "$0")" && pwd)" TT_QMLPATH="$QMLPATH" TT_MATRIX="$MATRIX" TT_FAKE="$FAKE" TT_WIDGET="$WIDGET" \
 XDG_CONFIG_HOME="$home/config" XDG_DATA_HOME="$home/data" XDG_CACHE_HOME="$home/cache" XDG_STATE_HOME="$home/state" \
 XDG_RUNTIME_DIR="$home/runtime" XDG_DATA_DIRS="$home/share:$STAGE:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}" \
 KWIN_WAYLAND_NO_PERMISSION_CHECKS=1 LIBGL_ALWAYS_SOFTWARE=1 QT_FORCE_STDERR_LOGGING=1 QT_LOGGING_RULES="js.debug=true;kwin_scripting.debug=true" \
@@ -406,6 +400,7 @@ KWIN_WAYLAND_NO_PERMISSION_CHECKS=1 LIBGL_ALWAYS_SOFTWARE=1 QT_FORCE_STDERR_LOGG
 echo "--- result"; cat "$home/result" 2>/dev/null
 ok=1
 check() { grep -Eq "$1" "$home/result" 2>/dev/null || { echo "FAIL: $2"; ok=0; }; }
+if grep -q '^no_slice=' "$home/result" 2>/dev/null; then sed -n 's/^no_slice=/FAIL: slice /p' "$home/result"; ok=0; fi
 check '^tap_named=Virtual-1 \(tap\) shown=1$' "a tap on a named screen did not open that screen's overlay"
 check '^second_tap=hidden=1$' "a second tap did not close the overlay"
 check '^tap_in_use_right=Virtual-1 \(tap\)$' "a tap did not open the overlay on the screen under the pointer (right)"
