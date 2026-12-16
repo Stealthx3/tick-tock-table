@@ -79,6 +79,7 @@ export QT_QPA_PLATFORM=wayland
 dbus-update-activation-environment WAYLAND_DISPLAY QT_QPA_PLATFORM XDG_RUNTIME_DIR XDG_CONFIG_HOME XDG_DATA_HOME XDG_DATA_DIRS \
     XDG_CACHE_HOME XDG_STATE_HOME LIBGL_ALWAYS_SOFTWARE 2>/dev/null
 h="$TT_HOME"; r="$h/result"; log="$h/plasmashell.log"
+. "$TT_PULL"
 script() {
     dbus-send --session --print-reply=literal --dest=org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "string:$1" 2>&1 | tr -s ' \n' ' '
 }
@@ -303,13 +304,11 @@ echo "layout_pie=$(grep 'Table pie open at' "$log" | tail -n 1 | sed 's/.*open a
 rm -f "$XDG_CONFIG_HOME/ticktockrc"
 
 # Remove is pulled past the rim (rule 2.14): a click on it only aims it and
-# the widget stays; pressed on the slice and pulled straight out past the
-# rim to the notch (pie radius 150 px plus 72 px), let go there, it runs.
+# the widget stays; pressed on the slice and pulled out well past the notch
+# (pull.sh), let go there, it runs.
 "$TT_FAKE" move "$wx" "$wy" sleep 400 click right sleep 600 move "$wx" $((wy + 100)) sleep 200 click left sleep 700 key 1 sleep 600
 echo "remove_click=$(script 'print(desktops()[0].widgets("org.ticktock.test.storewidget").length)') $(grep 'pie open at' "$log" | tail -n 1 | sed 's/.*tick-tock-table: \([a-zA-Z]*\) pie open.*/\1/')" >>"$r"
-"$TT_FAKE" move "$wx" "$wy" sleep 400 click right sleep 600 move "$wx" $((wy + 100)) sleep 200 down left sleep 150 \
-    move "$wx" $((wy + 140)) sleep 60 move "$wx" $((wy + 180)) sleep 60 move "$wx" $((wy + 220)) sleep 60 move "$wx" $((wy + 245)) sleep 400 \
-    up left sleep 1500
+pull_remove "$wx" "$wy"
 echo "remove_pull=$(script 'print(desktops()[0].widgets("org.ticktock.test.storewidget").length)')" >>"$r"
 echo "remove_chosen=$(grep -c 'chose remove widget.remove' "$log")" >>"$r"
 
@@ -320,9 +319,6 @@ echo "remove_chosen=$(grep -c 'chose remove widget.remove' "$log")" >>"$r"
 script 'desktops()[0].addWidget("org.ticktock.test.storewidget")' >/dev/null
 sleep 2
 echo "added=$(script 'print(desktops()[0].widgets("org.ticktock.test.storewidget").length)')" >>"$r"
-along() { # X Y ANGLE DISTANCE: the point DISTANCE out from (X, Y) along ANGLE
-    awk -v x="$1" -v y="$2" -v a="$3" -v d="$4" 'BEGIN { r = a * 3.14159265 / 180; printf "%d %d", x + d * sin(r), y - d * cos(r) }'
-}
 "$TT_FAKE" move 640 600 sleep 400 click right sleep 600 $(flick 640 600 0) sleep 200 click left sleep 900
 sub=$(grep 'submenu Widgets open at' "$log" | tail -n 1 | sed 's/.*open at //')
 at=${sub%%:*}; sx=${at%,*}; sy=${at#*,}
@@ -332,36 +328,22 @@ sub=$(grep 'submenu Remove open at' "$log" | tail -n 1 | sed 's/.*open at //')
 echo "remove_menu=$(echo "${sub#*:}" | sed 's/@[0-9]*//g; s/widget:[0-9]*/widget/g')" >>"$r"
 at=${sub%%:*}; sx=${at%,*}; sy=${at#*,}
 a=$(echo "${sub#*:}" | tr ',' '\n' | head -n 1 | sed 's/.*@//')
-"$TT_FAKE" move $(along "$sx" "$sy" "${a:-0}" 100) sleep 200 down left sleep 150 \
-    move $(along "$sx" "$sy" "${a:-0}" 140) sleep 60 move $(along "$sx" "$sy" "${a:-0}" 180) sleep 60 \
-    move $(along "$sx" "$sy" "${a:-0}" 220) sleep 60 move $(along "$sx" "$sy" "${a:-0}" 245) sleep 400 up left sleep 1500
+"$TT_FAKE" $(pull_args "$sx" "$sy" "${a:-0}")
 echo "table_remove=$(script 'print(desktops()[0].widgets("org.ticktock.test.storewidget").length)') $(grep -c 'removing widget' "$log")" >>"$r"
 
 # Two widgets removed in a row, each from its own widget pie (the maintainer
 # on the Dell, 2026-12-10: after one removal, Remove on the next widget did
 # nothing). The second sits against the bottom edge, as the maintainer's
 # sticky note did on a 768 px screen: its pie's Remove points down, with less
-# room below than the pull past the rim needs. Each Remove pulled past the
-# rim along the slice's logged angle.
-pullremove() { # X Y: the widget pie on the widget at (X, Y), Remove pulled out
-    n=$(grep -c 'widget pie open at' "$log")
-    "$TT_FAKE" move "$1" "$2" sleep 400 click right sleep 300
-    for i in $(seq 1 25); do [ "$(grep -c 'widget pie open at' "$log")" -gt "$n" ] && break; sleep 0.2; done
-    sleep 0.5
-    line=$(grep 'widget pie open at' "$log" | tail -n 1 | sed 's/.*open at //; s/ hub .*//')
-    at=${line%%:*}; px=${at%,*}; py=${at#*,}
-    a=$(echo "${line#*:}" | tr ',' '\n' | sed -n 's/^remove@//p')
-    "$TT_FAKE" move $(along "$px" "$py" "${a:-180}" 100) sleep 200 down left sleep 150 \
-        move $(along "$px" "$py" "${a:-180}" 140) sleep 60 move $(along "$px" "$py" "${a:-180}" 180) sleep 60 \
-        move $(along "$px" "$py" "${a:-180}" 220) sleep 60 move $(along "$px" "$py" "${a:-180}" 245) sleep 400 up left sleep 1500
-}
+# room below than the pull past the rim needs, so the pull bends to where
+# there is room (pull.sh).
 script 'var d = desktops()[0]; d.addWidget("org.ticktock.test.storewidget", 160, 160, 192, 192); d.addWidget("org.ticktock.test.storewidget", 880, 608, 192, 192)' >/dev/null
 sleep 2
 two=$(script 'var ws = desktops()[0].widgets("org.ticktock.test.storewidget"); var s = ""; for (var i = 0; i < ws.length; ++i) { var g = ws[i].geometry; s += Math.round(g.x + g.width / 2) + "," + Math.round(g.y + g.height / 2) + " "; } print(s)')
 echo "two_added=$two" >>"$r"
 chosen=$(grep -c 'chose remove widget.remove' "$log")
 for at in $two; do
-    pullremove "${at%,*}" "${at#*,}"
+    pull_remove "${at%,*}" "${at#*,}"
 done
 echo "two_removed=$(script 'print(desktops()[0].widgets("org.ticktock.test.storewidget").length)') $(( $(grep -c 'chose remove widget.remove' "$log") - chosen ))" >>"$r"
 
@@ -602,7 +584,7 @@ exit 0
 SESSION
 chmod +x "$home/session.sh"
 
-TT_HOME="$home" TT_QMLPATH="$QMLPATH" TT_MATRIX="$MATRIX" TT_FAKE="$FAKE" TT_WIDGET="$WIDGET" TT_HOLDER="$HOLDER" \
+TT_HOME="$home" TT_PULL="$(cd "$(dirname "$0")" && pwd)/pull.sh" TT_QMLPATH="$QMLPATH" TT_MATRIX="$MATRIX" TT_FAKE="$FAKE" TT_WIDGET="$WIDGET" TT_HOLDER="$HOLDER" \
 XDG_CONFIG_HOME="$home/config" XDG_DATA_HOME="$home/data" XDG_CACHE_HOME="$home/cache" XDG_STATE_HOME="$home/state" \
 XDG_RUNTIME_DIR="$home/runtime" XDG_DATA_DIRS="$home/share:$STAGE:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}" \
 KWIN_WAYLAND_NO_PERMISSION_CHECKS=1 LIBGL_ALWAYS_SOFTWARE=1 \
