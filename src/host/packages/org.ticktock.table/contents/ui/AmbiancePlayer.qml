@@ -52,9 +52,18 @@ Item {
     /// How it plays now (the output's `way`), empty while none can.
     readonly property string way: output.status === Loader.Ready && output.item.available ? output.item.way : ""
 
+    // Set (in Component.onCompleted, below) once the player and its log
+    // category are complete. The Loader
+    // waits for it: loading during construction ran `next()` and `onLoaded`
+    // before tableLog had its name, and on Qt 6.8 console.info then threw
+    // ("A QmlLoggingCategory was provided without a valid name"), so the
+    // player never moved on to the next output (Debian 13 in the shell's CI).
+    property bool complete: false
+
     Loader {
         id: output
         objectName: "ambianceOutput"
+        active: player.complete
         source: player.outputIndex < player.outputs.length ? player.outputs[player.outputIndex] : ""
         function next(why) {
             console.info(tableLog, "tick-tock-table: ambiance output", player.outputs[player.outputIndex], why);
@@ -123,6 +132,7 @@ Item {
     // Test and debugging aid: each player's life, so a test can count them
     // (one in the whole session, rule 1.18).
     Component.onCompleted: {
+        complete = true;
         console.info(tableLog, "tick-tock-table: ambiance player created");
         update();
     }
