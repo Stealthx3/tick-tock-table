@@ -144,7 +144,7 @@ Item {
         source: "AmbiancePlayer.qml"
         onStatusChanged: {
             if (status === Loader.Error) {
-                console.warn("tick-tock-table: the ambiance needs QtMultimedia; the Table stays silent");
+                console.warn("tick-tock-table: the ambiance player does not load; the Table stays silent");
             }
         }
         onLoaded: {
