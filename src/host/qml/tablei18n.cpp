@@ -49,6 +49,11 @@ const KLazyLocalizedString Known[] = {
     kli18nc("Widget pie slice", "Widget actions"),
     kli18nc("Widget pie slice", "Overlay only"),
     kli18nc("Widget pie: a widget with no name", "Widget"),
+    // On Plasma's own desktop (the Table's layout set to Plasma's Desktop or
+    // Folder View).
+    kli18nc("Settings submenu, on Plasma's own desktop", "Desktop settings…"),
+    kli18nc("Settings submenu, on Plasma's own desktop", "Plasma's menu"),
+    kli18nc("Why a slice is dimmed on Plasma's own desktop", "Only on the Table"),
 };
 
 const QHash<QString, KLazyLocalizedString> &known()

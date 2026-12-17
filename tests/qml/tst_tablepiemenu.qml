@@ -70,6 +70,23 @@ TestCase {
         compare(doc.menu.items[6].items[0].action.args.action, "Refresh");
     }
 
+    // On Plasma's own desktop (the screen's layout set to Plasma's Desktop or
+    // Folder View): what only the Table has is dimmed and says why; Settings
+    // holds the desktop's settings and Plasma's own menu.
+    function test_plasmaDesktop() {
+        const doc = JSON.parse(TablePieMenu.document({ plasmaDesktop: true, overlayAvailable: true, canCreateFiles: true }));
+        compare(doc.menu.items.map(i => i.id), ["widgets", "edit-widgets", "paste", "new", "screens", "desktops", "settings", "wallpaper"]);
+        compare(doc.menu.items[0].items[1].enabled, false);
+        compare(doc.menu.items[0].items[1].description, "Only on the Table");
+        compare(doc.menu.items[6].items.map(i => i.id), ["desktop-settings", "plasma-menu"]);
+        compare(doc.menu.items[6].items[0].action.type, "table.settings");
+        compare(doc.menu.items[6].items[1].action.type, "table.plasma-menu");
+        const widget = JSON.parse(TablePieMenu.widgetDocument({ id: "3", name: "Notes", plasmaDesktop: true }));
+        compare(widget.menu.items[2].enabled, false); // Lock in place: the Table's
+        compare(widget.menu.items[2].description, "Only on the Table");
+        compare(widget.menu.items[7].enabled, false); // Overlay only: the Table's
+    }
+
     function test_ownActionKeys() {
         compare(TablePieMenu.ownActionKeys([{ label: "&Open", name: "open_calendar" }, { label: "Save" }, { label: "S&ave" }]),
                 ["open_calendar", "Save", "Save#2"]);

@@ -7,15 +7,19 @@
 # desktoppackage defaults (Plasma/6.6). The desktop containment of every
 # screen is the Table. A right-click on the Table never reaches Plasma's
 # context menu: the Table takes it for the Table pie on bare wallpaper and for
-# the widget pie (rule 2.39) on a widget. The RightButton entry below is kept
-# as Plasma's fallback for any containment that does not take the input.
+# the widget pie (rule 2.39) on a widget, so Plasma's standard menu is not
+# bound to the desktop (audit LW-67). The desktop's right button is the
+# Table's own containment action, org.ticktock.tablepie: on the Table it does
+# nothing, and on a screen whose layout is Plasma's own (Desktop or Folder
+# View, chosen in the Table's settings) it opens the Table pie there
+# (the maintainer, 2026-12-17).
 [Desktop]
 Containment=org.ticktock.table
 ToolBox=
 RuntimePlatform=Desktop
 
 [Desktop][ContainmentActions]
-RightButton;NoModifier=org.kde.contextmenu
+RightButton;NoModifier=org.ticktock.tablepie
 
 [Panel]
 Containment=org.kde.panel

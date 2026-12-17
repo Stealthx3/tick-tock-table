@@ -1,0 +1,9 @@
+{
+    "KPlugin": {
+        "Description": "Opens the Tick-Tock Table pie on a desktop that uses Plasma's own layout",
+        "Icon": "user-desktop",
+        "Id": "org.ticktock.tablepie",
+        "License": "GPL-2.0+",
+        "Name": "Table pie"
+    }
+}
