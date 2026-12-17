@@ -394,8 +394,55 @@ static void testLayout()
     }
 }
 
+// On Plasma's own desktop (the screen's layout set to Plasma's Desktop or
+// Folder View): the same eight slots; what only the Table has is dimmed and
+// says why; Settings opens the desktop's settings and Plasma's own menu.
+static void testPlasmaDesktop()
+{
+    TableState st = everythingPossible();
+    st.plasmaDesktop = true;
+    const Slice pie = tablePie(st);
+    CHECK((ids(pie) == std::vector<std::string>{"widgets", "edit-widgets", "paste", "new", "screens", "desktops", "settings", "wallpaper"}));
+    const Slice *widgets = child(pie, "widgets");
+    CHECK(widgets && widgets->enabled);
+    const Slice *manage = widgets ? child(*widgets, "manage") : nullptr;
+    CHECK(manage && !manage->enabled && manage->description == OnlyOnTheTable);
+    CHECK(child(*widgets, "add-widget")->enabled && child(*widgets, "remove")->enabled);
+    CHECK(child(pie, "paste")->enabled && child(pie, "new")->enabled && child(pie, "edit-widgets")->enabled);
+    const Slice *settings = child(pie, "settings");
+    CHECK(settings && (ids(*settings) == std::vector<std::string>{"desktop-settings", "plasma-menu"}));
+    CHECK(settings && settings->items[0].actionType == std::string(actions::Settings) && settings->items[0].enabled);
+    CHECK(settings && settings->items[1].actionType == std::string(actions::PlasmaMenu) && settings->items[1].enabled);
+    // On the Table nothing changes: Settings is one slice, Manage widgets has no reason.
+    st.plasmaDesktop = false;
+    const Slice table = tablePie(st);
+    CHECK(child(table, "settings")->items.empty() && child(table, "settings")->actionType == std::string(actions::Settings));
+    CHECK(child(*child(table, "widgets"), "manage")->enabled && child(*child(table, "widgets"), "manage")->description.empty());
+    // The document keeps the reason, for the engine's dim record.
+    st.plasmaDesktop = true;
+    CHECK(tablePieDocument(st).find("\"description\":\"Only on the Table\"") != std::string::npos);
+    // A layout from System Settings still finds Settings, the fixed slice.
+    st.layout = {"item:settings", "item:widgets"};
+    CHECK((ids(tablePie(st)) == std::vector<std::string>{"settings", "widgets"}));
+
+    WidgetState w;
+    w.id = "5";
+    w.name = "Notes";
+    w.locked = true;
+    w.plasmaDesktop = true;
+    w.otherScreens = {"Screen 2"};
+    const Slice wp = widgetPie(w);
+    CHECK(wp.items.size() == 8);
+    CHECK(!child(wp, "lock")->enabled && child(wp, "lock")->description == OnlyOnTheTable);
+    CHECK(!child(wp, "overlay-only")->enabled && child(wp, "overlay-only")->description == OnlyOnTheTable);
+    // A lock kept from the Table does not hold here: Resize stays.
+    CHECK(child(wp, "resize")->enabled && child(wp, "configure")->enabled && child(wp, "other-screen")->enabled);
+    CHECK(child(wp, "remove")->enabled && child(wp, "remove")->pull);
+}
+
 int main()
 {
+    testPlasmaDesktop();
     testLayout();
     testBadOwnActions();
     testOrder();

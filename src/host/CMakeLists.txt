@@ -60,6 +60,22 @@ if(LayerShellQt_FOUND AND LayerShellQt_VERSION VERSION_GREATER_EQUAL 6.6)
 endif()
 ecm_finalize_qml_module(TickTockTableHostQml DESTINATION ${KDE_INSTALL_QMLDIR})
 
+# The Table pie on Plasma's own desktop (the maintainer, 2026-12-17): a
+# containment action, org.ticktock.tablepie, that the shell package's
+# defaults set as the desktops' right-button action. On a desktop whose
+# layout is Plasma's Desktop or Folder View it puts the Table's
+# PlasmaDesktopPie.qml over Plasma's containment; on the Table it does
+# nothing. Built into <build>/bin/plasma/containmentactions as well, for the
+# tests (QT_PLUGIN_PATH).
+find_package(Qt6 ${QT_MIN_VERSION} REQUIRED COMPONENTS Widgets)
+find_package(PlasmaQuick 6 REQUIRED)
+find_package(KF6 ${KF_MIN_VERSION} REQUIRED COMPONENTS CoreAddons)
+kcoreaddons_add_plugin(ticktock_tablepie_action
+    SOURCES containmentactions/tablepieaction.cpp containmentactions/tablepieaction.h
+    INSTALL_NAMESPACE "plasma/containmentactions")
+set_target_properties(ticktock_tablepie_action PROPERTIES OUTPUT_NAME org.ticktock.tablepie)
+target_link_libraries(ticktock_tablepie_action PRIVATE Qt6::Widgets Qt6::Qml Qt6::Quick Plasma::Plasma Plasma::PlasmaQuick KF6::ConfigCore KF6::CoreAddons)
+
 # The static pies' descriptors, which System Settings edits them from
 # (tick-tock-themes docs/pie-layouts.md).
 install(FILES pies/table.json pies/widget.json DESTINATION ${KDE_INSTALL_DATADIR}/tick-tock/pies)

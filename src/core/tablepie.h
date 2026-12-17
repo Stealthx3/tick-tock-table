@@ -43,6 +43,9 @@ inline constexpr const char *ActivateDesktop = "table.desktop.activate"; ///< ar
 inline constexpr const char *NewDesktop = "table.desktop.new";
 inline constexpr const char *Settings = "table.settings"; ///< The Table's settings.
 inline constexpr const char *Wallpaper = "table.wallpaper"; ///< args.do: next, choose, dial or slideshow.
+/// Plasma's own desktop menu (its standard menu and the folder view's own
+/// actions), at the pie's place. Only on Plasma's desktop (TableState::plasmaDesktop).
+inline constexpr const char *PlasmaMenu = "table.plasma-menu";
 
 // The widget pie (rule 2.39). args.widget: the widget's id on its Table.
 inline constexpr const char *ConfigureWidget = "widget.configure";
@@ -84,7 +87,17 @@ struct TableState {
     bool slideshow = false; ///< The wallpaper is a slideshow, so Next has a next image.
     bool dialAvailable = false; ///< The clock-dial wallpaper (rule 5.4) is installed.
     std::vector<std::string> layout; ///< ticktockrc [Layouts] table; empty: the default.
+    /// The pie opens on Plasma's own desktop, not on the Table: the screen's
+    /// layout in the Table's settings is Plasma's Desktop or Folder View.
+    /// What only the Table has (the widget overlay) stays in its slot,
+    /// dimmed, saying why; Settings opens the desktop's settings and
+    /// Plasma's own menu.
+    bool plasmaDesktop = false;
 };
+
+/// Why a slice is dimmed on Plasma's own desktop: it needs the Table
+/// (TableState::plasmaDesktop, WidgetState::plasmaDesktop). PLACEHOLDER wording.
+inline constexpr const char *OnlyOnTheTable = "Only on the Table";
 
 /// One item of the menu, in the shape of the menu model's items.
 struct Slice {
@@ -127,6 +140,9 @@ struct WidgetState {
     std::vector<std::string> otherScreens;
     std::vector<WidgetOwnAction> actions;
     std::vector<std::string> layout; ///< ticktockrc [Layouts] widget; empty: the default.
+    /// The widget is on Plasma's own desktop, not on the Table: Lock in place
+    /// and Overlay only, which only the Table keeps, are dimmed and say why.
+    bool plasmaDesktop = false;
 };
 
 /// The stable key of a widget's own action: its name, else its label;

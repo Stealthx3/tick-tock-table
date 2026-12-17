@@ -260,10 +260,31 @@ Slice tablePie(const TableState &state)
                                 leaf("manage", "Manage widgets", actions::ToggleOverlay, {}, state.overlayAvailable),
                                 std::move(remove),
                             });
+    if (state.plasmaDesktop) {
+        // The widget overlay is the Table's: it lifts the Table's widgets.
+        Slice &manage = widgets.items[1];
+        manage.enabled = false;
+        manage.description = OnlyOnTheTable;
+    }
     // Dimmed as a whole when nothing inside can run (rules 2.28, 2.30).
     widgets.enabled = std::any_of(widgets.items.begin(), widgets.items.end(), [](const Slice &i) {
         return i.enabled;
     });
+
+    // Settings opens the Table's settings (Plasma's dialog for the desktop,
+    // where its layout is chosen). On Plasma's own desktop it is a category
+    // (PLACEHOLDER placement, by the session that built it, 2026-12-17):
+    // Desktop settings… (the default, in line) and Plasma's menu, so what
+    // Plasma's own right-click menu offers stays reachable.
+    Slice settings = leaf("settings", "Settings", actions::Settings);
+    if (state.plasmaDesktop) {
+        settings = submenu("settings",
+                           "Settings",
+                           {
+                               leaf("desktop-settings", "Desktop settings…", actions::Settings),
+                               leaf("plasma-menu", "Plasma's menu", actions::PlasmaMenu),
+                           });
+    }
 
     root.items = {
         std::move(widgets),
@@ -277,7 +298,7 @@ Slice tablePie(const TableState &state)
         std::move(newMenu),
         std::move(screens),
         std::move(desktops),
-        leaf("settings", "Settings", actions::Settings),
+        std::move(settings),
         std::move(wallpaper),
     };
 
@@ -366,6 +387,14 @@ Slice widgetPie(const WidgetState &state)
     };
     Slice lock = flip("lock", "Lock in place", actions::LockWidget, state.locked);
     Slice overlayOnly = flip("overlay-only", "Overlay only", actions::OverlayOnly, state.overlayOnly);
+    if (state.plasmaDesktop) {
+        // Both flips are kept in the Table's own settings and only the
+        // Table's layout follows them.
+        for (Slice *s : {&lock, &overlayOnly}) {
+            s->enabled = false;
+            s->description = OnlyOnTheTable;
+        }
+    }
 
     // Widget actions: the widget's own actions, in its order. With none, the
     // slice stays in place, dimmed (rules 2.28, 2.30).
@@ -416,7 +445,7 @@ Slice widgetPie(const WidgetState &state)
 
     root.items = {
         leaf("configure", "Configure…", actions::ConfigureWidget, w, state.hasSettings),
-        leaf("resize", "Resize", actions::ResizeWidget, w, movable && !state.locked),
+        leaf("resize", "Resize", actions::ResizeWidget, w, movable && (state.plasmaDesktop || !state.locked)),
         std::move(lock),
         std::move(otherScreen),
         std::move(remove),

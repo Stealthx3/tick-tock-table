@@ -132,6 +132,21 @@ if(TICKTOCK_BUILD_HOST AND KWIN_WAYLAND_EXECUTABLE AND PLASMASHELL_EXECUTABLE
             "$<$<TARGET_EXISTS:tick-tock-context-pies>:$<TARGET_FILE:tick-tock-context-pies>>")
     set_tests_properties(tick-tock-table.e2e.card PROPERTIES LABELS e2e TIMEOUT 360)
 
+    # The Table pie on Plasma's own desktop (the maintainer, 2026-12-17): the
+    # screen's layout switched to Plasma's Desktop; a right-click on bare
+    # desktop, the Menu key and a touch press and hold open the Table pie, and
+    # a file icon keeps context pies' file pie.
+    add_test(NAME tick-tock-table.e2e.plasma-desktop
+        COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/e2e/test-plasma-desktop.sh"
+            "${CMAKE_BINARY_DIR}/bin"
+            "${TICKTOCK_TABLE_STAGE_DIR}"
+            "${_shell_package}"
+            "${TICKTOCK_TABLE_SHELL_FILES_DIR}"
+            $<TARGET_FILE:ticktock-fake-input>
+            "$<TARGET_PROPERTY:TickTockInputQml,SOURCE_DIR>/../../data/desktop-release1.json"
+            "$<$<TARGET_EXISTS:tick-tock-context-pies>:$<TARGET_FILE:tick-tock-context-pies>>")
+    set_tests_properties(tick-tock-table.e2e.plasma-desktop PROPERTIES LABELS e2e TIMEOUT 360)
+
     # The clock-dial wallpaper (rule 5.4).
     add_test(NAME tick-tock-table.e2e.dial
         COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/e2e/test-dial.sh"
