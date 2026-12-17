@@ -27,7 +27,7 @@ ecm_add_qml_module(TickTockTableHostQml URI "org.ticktock.table.host" VERSION 0.
 target_include_directories(TickTockTableHostQml PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/qml")
 target_sources(TickTockTableHostQml PRIVATE qml/screenlayout.cpp qml/screenlayout.h qml/tablescreens.cpp qml/tablescreens.h
     qml/tablecard.cpp qml/tablecard.h qml/tablepackages.cpp qml/tablepackages.h
-    qml/overlayrouter.cpp qml/overlayrouter.h qml/tableeffects.cpp qml/tableeffects.h
+    qml/overlayrouter.cpp qml/overlayrouter.h qml/overlayshield.cpp qml/overlayshield.h qml/tableeffects.cpp qml/tableeffects.h
     qml/tablesettings.cpp qml/tablesettings.h qml/tablelaunchers.cpp qml/tablelaunchers.h
     qml/tablei18n.cpp qml/tablei18n.h
     qml/tableactivepie.cpp qml/tableactivepie.h
