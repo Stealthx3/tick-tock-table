@@ -113,6 +113,11 @@ void TablePieAction::ensureOverlay()
 
 QList<QAction *> TablePieAction::contextualActions()
 {
+    // None on the Table: Plasma's containment then leaves the press alone,
+    // exactly as with no action bound (the Table takes its input itself).
+    if (onTable()) {
+        return {};
+    }
     // One action: Plasma's containment then triggers it with the press's
     // position as its data instead of showing a menu.
     return {m_action};

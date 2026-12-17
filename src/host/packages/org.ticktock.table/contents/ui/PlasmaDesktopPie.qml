@@ -279,8 +279,9 @@ Item {
 
     // Bare desktop: every input here belongs to the Table pie. Input it has
     // no binding for (a left click, the wheel) goes on to the folder view.
-    // It never takes the keyboard focus: the folder view keeps it, for its
-    // own keys; the Menu key comes through the containment action.
+    // It takes the keyboard focus only while a pie is open (see openPie):
+    // otherwise the folder view keeps it, for its own keys, and the Menu key
+    // comes through the containment action.
     PieInputArea {
         id: inputArea
         anchors.fill: parent
@@ -395,6 +396,7 @@ Item {
         const view = guest.folderView();
         const row = guest.fileRowAt(x, y);
         if (!view || row < 0) {
+            console.info(tableLog, "tick-tock-table: on Plasma's desktop: no icon at", Math.round(x) + "," + Math.round(y));
             return;
         }
         const model = view.model;
@@ -745,6 +747,15 @@ Item {
         if (!win.strokeHeld) {
             win.takeKeyboard();
         }
+        // If KWin does not hand the pie's surface the keyboard (as on the
+        // Table, seen for a pie opened by a press on a widget), it stays with
+        // this window: the input area takes the focus while the pie is open,
+        // so Esc and the pie's keys still reach it, and gives it back to
+        // what had it (the folder view) when the pie closes.
+        if (!inputArea.activeFocus) {
+            guest.focusBefore = guest.Window.activeFocusItem;
+            inputArea.forceActiveFocus();
+        }
         const levels = win.controller.levels;
         const slices = levels.length > 0 ? levels[levels.length - 1].slices : [];
         const doc = JSON.parse(json).menu;
@@ -861,6 +872,8 @@ Item {
         }
     }
 
+    /// The item that had the keyboard focus before a pie opened.
+    property Item focusBefore: null
     property bool plasmaMenuPending: false
     function showPendingPlasmaMenu() {
         if (!guest.plasmaMenuPending || (pieLoader.item && pieLoader.item.visible)) {
@@ -943,6 +956,10 @@ Item {
         }
         function onClosed(reason) {
             console.info(tableLog, "tick-tock-table: pie closed, reason", reason);
+            if (inputArea.activeFocus && guest.focusBefore) {
+                guest.focusBefore.forceActiveFocus();
+            }
+            guest.focusBefore = null;
         }
     }
 

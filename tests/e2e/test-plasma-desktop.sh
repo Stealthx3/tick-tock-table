@@ -132,7 +132,7 @@ flick() {
 }
 # Esc until no pie of plasmashell's is open.
 closeall() {
-    for i in 1 2 3; do
+    for i in 1 2 3 4 5; do
         o=$(grep -n 'pie open at' "$log" | tail -n 1 | cut -d: -f1); c=$(grep -n 'pie closed, reason' "$log" | tail -n 1 | cut -d: -f1)
         [ "${c:-0}" -ge "${o:-0}" ] && break
         "$TT_FAKE" key 1 sleep 600
