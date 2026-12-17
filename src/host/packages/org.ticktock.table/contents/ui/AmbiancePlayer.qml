@@ -2,15 +2,19 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
 // Loops the theme's ambiance (rule 1.18). Loaded by path from
-// TableAmbiance.qml, so a system without Qt Multimedia only goes without it.
-// The volume never jumps (decision 39): it fades to each new level, out in
-// fadeOutMs and in over fadeInMs, and pauses once faded to silence. A new
-// sound (a theme change) is no exception: the old one fades out first, then
-// the new one fades in from silence.
+// TableAmbiance.qml. The volume never jumps (decision 39): it fades to each
+// new level, out in fadeOutMs and in over fadeInMs, and pauses once faded to
+// silence. A new sound (a theme change) is no exception: the old one fades
+// out first, then the new one fades in from silence.
+//
+// Where the sound goes is the first of `outputs` that can play it: the
+// shell's own sound stream (AmbianceStream.qml; about a quarter of the
+// wakeups of Qt's media player, docs/status/2026-12-16-ambiance-stream.md),
+// else Qt's media player (AmbianceMedia.qml). A system with neither only goes
+// without the ambiance. The fades stay here, so both sound the same.
 
 import QtQml
 import QtQuick
-import QtMultimedia
 
 Item {
     // Test and debugging output ("tick-tock-table: ..."), off unless
@@ -37,17 +41,43 @@ Item {
 
     /// The source playing now; `source` waits here while the old one fades out.
     property url playing
+    /// Playing (true) or paused (false) on the output.
+    property bool running: false
 
-    MediaPlayer {
-        id: media
-        source: player.playing
-        loops: MediaPlayer.Infinite
-        audioOutput: AudioOutput {
-            volume: player.toAmplitude(player.heard)
+    /// The ways out, first first: each a QML file with `source`, `volume` (an
+    /// amplitude), `playing`, `available` and `way`. One that does not load
+    /// or is not available gives way to the next.
+    property var outputs: ["AmbianceStream.qml", "AmbianceMedia.qml"]
+    property int outputIndex: 0
+    /// How it plays now (the output's `way`), empty while none can.
+    readonly property string way: output.status === Loader.Ready && output.item.available ? output.item.way : ""
+
+    Loader {
+        id: output
+        objectName: "ambianceOutput"
+        source: player.outputIndex < player.outputs.length ? player.outputs[player.outputIndex] : ""
+        function next(why) {
+            console.info(tableLog, "tick-tock-table: ambiance output", player.outputs[player.outputIndex], why);
+            if (player.outputIndex + 1 >= player.outputs.length) {
+                console.warn("tick-tock-table: the ambiance has no way to play (no sound stream that loops, no QtMultimedia); the Table stays silent");
+            }
+            player.outputIndex += 1;
         }
-        onErrorOccurred: (error, errorString) => console.warn("tick-tock-table: the ambiance cannot play:", errorString)
-        // Test and debugging aid: 1 playing, 2 paused, 0 stopped.
-        onPlaybackStateChanged: console.info(tableLog, "tick-tock-table: ambiance player state", playbackState)
+        onStatusChanged: {
+            if (status === Loader.Error) {
+                next("does not load");
+            }
+        }
+        onLoaded: {
+            if (!item.available) {
+                next("cannot play here");
+                return;
+            }
+            item.source = Qt.binding(() => player.playing);
+            item.volume = Qt.binding(() => player.toAmplitude(player.heard));
+            item.playing = Qt.binding(() => player.running);
+            console.info(tableLog, "tick-tock-table: ambiance plays through", item.way);
+        }
     }
 
     NumberAnimation {
@@ -58,7 +88,7 @@ Item {
             if (player.heard > 0) {
                 return;
             }
-            media.pause();
+            player.running = false;
             if (String(player.playing) !== String(player.source)) {
                 // Faded out for a new sound: swap, then fade it in.
                 player.playing = player.source;
@@ -81,7 +111,7 @@ Item {
         }
         const to = String(player.playing) !== "" ? player.volume : 0;
         if (to > 0) {
-            media.play();
+            player.running = true;
         }
         fade.to = to;
         fade.duration = to < player.heard ? player.fadeOutMs : player.fadeInMs;
