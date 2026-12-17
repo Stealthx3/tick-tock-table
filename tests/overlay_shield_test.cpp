@@ -207,6 +207,12 @@ private Q_SLOTS:
     void aScreenReaderPressesNothingWhileItIsUp()
     {
         QAccessible::setActive(true);
+        // Qt 6.8 turns accessibility on only through the platform's own, and
+        // the offscreen platform has none: there it stays off (Debian 13 in
+        // the shell's CI). A real session has the platform's.
+        if (!QAccessible::isActive()) {
+            QSKIP("accessibility can't be turned on on this platform");
+        }
         press("plainButton");
         press("kdeButton");
         const QStringList atRest{u"plain"_s, u"kde"_s};
