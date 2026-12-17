@@ -1,0 +1,9 @@
+# SPDX-FileCopyrightText: Tick-Tock contributors
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# A stand-in for Qt Multimedia's QML module, for the QML tests only
+# (tests/CMakeLists.txt puts this folder first on the import path):
+# AmbianceMedia.qml's player, without sound and with the timing the tests ask.
+module QtMultimedia
+MediaPlayer 6.0 MediaPlayer.qml
+AudioOutput 6.0 AudioOutput.qml
