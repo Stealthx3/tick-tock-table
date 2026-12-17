@@ -956,8 +956,12 @@ Item {
         }
         function onClosed(reason) {
             console.info(tableLog, "tick-tock-table: pie closed, reason", reason);
-            if (inputArea.activeFocus && guest.focusBefore) {
-                guest.focusBefore.forceActiveFocus();
+            if (inputArea.activeFocus) {
+                if (guest.focusBefore) {
+                    guest.focusBefore.forceActiveFocus();
+                } else {
+                    inputArea.focus = false; // nothing had it
+                }
             }
             guest.focusBefore = null;
         }

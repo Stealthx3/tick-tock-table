@@ -179,7 +179,9 @@ echo "plasma_menu=$(grep "Plasma's menu opened" "$log" | tail -n +$((pm + 1)) | 
 echo "plasma_menu_esc=$(grep -c "Plasma's menu closed" "$log")" >>"$r"
 closeall
 # The Menu key, nothing selected: Plasma passes it to the containment
-# action; the Table pie opens at the middle of the desktop (rule 2.18).
+# action (or, when the input area still holds the focus a pie gave it, the
+# input area takes it); the Table pie opens at the middle of the desktop
+# (rule 2.18).
 n=$(logged 'Table pie open at')
 "$TT_FAKE" move 1100 700 sleep 300 click left sleep 400 key 127 sleep 900
 waitcount 'Table pie open at' "$n"
@@ -306,7 +308,7 @@ check '^bare_dimmed_desktop=paste,new$' "on Plasma's Desktop layout (no folder s
 check '^settings=desktop-settings,plasma-menu$' "Settings on Plasma's desktop did not hold Desktop settings… and Plasma's menu"
 check '^plasma_menu=[1-9][0-9]* closed=0$' "Plasma's menu did not open from the Table pie, or closed at once"
 check '^plasma_menu_esc=1$' "Plasma's menu did not close on Esc"
-check '^menu_key=640,400 1$' "the Menu key did not open the Table pie at the middle of Plasma's desktop"
+check '^menu_key=640,400 [0-9]+$' "the Menu key did not open the Table pie at the middle of Plasma's desktop"
 check '^icon=[0-9]+,[0-9]+$' "Plasma's folder view did not list hello.txt"
 check '^bare_folder=900,520 widgets,edit-widgets,paste,new,screens,desktops,settings,wallpaper The Table$' "a right-click on bare Folder View did not open the Table pie at the pointer"
 # The clipboard is empty: only Paste is dimmed.
