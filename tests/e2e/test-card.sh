@@ -87,7 +87,8 @@ export QT_QPA_PLATFORM=wayland
 dbus-update-activation-environment WAYLAND_DISPLAY QT_QPA_PLATFORM XDG_RUNTIME_DIR XDG_CONFIG_HOME XDG_DATA_HOME XDG_DATA_DIRS \
     XDG_CACHE_HOME XDG_STATE_HOME LIBGL_ALWAYS_SOFTWARE 2>/dev/null
 h="$TT_HOME"; r="$h/result"; log="$h/plasmashell.log"
-. "$TT_PULL"
+. "$TT_E2E/pie.sh"
+. "$TT_E2E/pull.sh"
 script() {
     dbus-send --session --print-reply=literal --dest=org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "string:$1" 2>&1 | tr -s ' \n' ' '
 }
@@ -154,19 +155,12 @@ flick() {
 # Each step waits for the log line that says the pie, or its submenu, is open
 # (up to 15 s), not for a fixed time: a slow runner (Plasma 6.6 in CI) opens
 # them late.
-waitcount() { # PATTERN COUNT: until the log has more than COUNT matching lines
-    for i in $(seq 1 75); do [ "$(grep -c "$1" "$log")" -gt "$2" ] && return 0; sleep 0.2; done
-    return 1
-}
 choose() {
     opened=$(grep -c 'Table pie open at' "$log")
     "$TT_FAKE" move "$1" "$2" sleep 300 click right sleep 300
-    waitcount 'Table pie open at' "$opened"
-    sleep 0.8
-    line=$(grep 'Table pie open at' "$log" | tail -n 1 | sed 's/.*open at //; s/ hub .*//')
-    angle=$(echo "${line#*:}" | tr ',' '\n' | sed -n "s/^$3@//p")
+    at=$(pie_slice 'Table pie open at' "$opened" "$3") || return 1
     subs=$(grep -c 'submenu .* open at' "$log")
-    "$TT_FAKE" move "$1" "$2" sleep 100 $(flick "$1" "$2" "$angle") sleep 200 click left sleep 400
+    "$TT_FAKE" move "$1" "$2" sleep 100 $(flick "$1" "$2" "${at##* }") sleep 200 click left sleep 400
     if [ -n "${4:-}" ]; then
         waitcount 'submenu .* open at' "$subs"
         sleep 0.8
@@ -176,10 +170,8 @@ choose() {
         if [ -n "$pt" ]; then
             "$TT_FAKE" move "${pt%,*}" "${pt#*,}" sleep 300 click left sleep 1500
         else
-            sub=$(grep 'submenu .* open at' "$log" | tail -n 1 | sed 's/.*open at //')
-            at=${sub%%:*}; sx=${at%,*}; sy=${at#*,}
-            a2=$(echo "${sub#*:}" | tr ',' '\n' | sed -n "s/^$4@//p")
-            "$TT_FAKE" move "$sx" "$sy" sleep 200 $(flick "$sx" "$sy" "$a2") sleep 200 click left sleep 1500
+            at=$(pie_slice 'submenu .* open at' "$subs" "$4") || return 1
+            "$TT_FAKE" move ${at% *} sleep 200 $(flick $at) sleep 200 click left sleep 1500
         fi
     else
         sleep 0.6
@@ -326,7 +318,9 @@ echo "cards_after_restart=$(script 'print(desktops()[0].widgets("org.kde.plasma.
 waitlog "widgets shown" 10
 echo "shown_after_restart=$(grep 'widgets shown' "$log" | tail -n 1 | sed 's/.*widgets shown: //')" >>"$r"
 tp=$(grep -c 'Table pie open at' "$log"); wp=$(grep -c 'widget pie open at' "$log")
+n=$(logged ' pie open at')
 "$TT_FAKE" move 48 48 sleep 400 click right sleep 800 key 1 sleep 500
+waitcount ' pie open at' "$n"
 echo "corner_pie=$(( $(grep -c 'Table pie open at' "$log") - tp )) $(( $(grep -c 'widget pie open at' "$log") - wp ))" >>"$r"
 ready=$(grep -c 'widget overlay ready' "$log")
 script 'desktops()[0].widgets("org.ticktock.table.overlay")[0].remove()' >/dev/null
@@ -397,7 +391,7 @@ exit 0
 SESSION
 chmod +x "$home/session.sh"
 
-TT_HOME="$home" TT_PULL="$(cd "$(dirname "$0")" && pwd)/pull.sh" TT_QMLPATH="$QMLPATH" TT_MATRIX="$MATRIX" TT_FAKE="$FAKE" TT_WIDGET="$WIDGET" TT_CONTEXTPIES="$CONTEXTPIES" \
+TT_HOME="$home" TT_E2E="$(cd "$(dirname "$0")" && pwd)" TT_QMLPATH="$QMLPATH" TT_MATRIX="$MATRIX" TT_FAKE="$FAKE" TT_WIDGET="$WIDGET" TT_CONTEXTPIES="$CONTEXTPIES" \
 XDG_CONFIG_HOME="$home/config" XDG_DATA_HOME="$home/data" XDG_CACHE_HOME="$home/cache" XDG_STATE_HOME="$home/state" \
 XDG_RUNTIME_DIR="$home/runtime" XDG_DATA_DIRS="$home/share:$STAGE:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}" \
 KWIN_WAYLAND_NO_PERMISSION_CHECKS=1 LIBGL_ALWAYS_SOFTWARE=1 \
@@ -407,6 +401,7 @@ KWIN_WAYLAND_NO_PERMISSION_CHECKS=1 LIBGL_ALWAYS_SOFTWARE=1 \
 echo "--- result"; cat "$home/result" 2>/dev/null
 ok=1
 check() { grep -Eq "$1" "$home/result" 2>/dev/null || { echo "FAIL: $2"; ok=0; }; }
+if grep -q '^no_slice=' "$home/result" 2>/dev/null; then sed -n 's/^no_slice=/FAIL: slice /p' "$home/result"; ok=0; fi
 check '^cards_start= ?0$' "the Table did not start without a card"
 check '^menu_hello.txt=1$' "the drop on bare wallpaper did not reach the Table card"
 check '^card_added=1$' "the first drop did not add the Table card"

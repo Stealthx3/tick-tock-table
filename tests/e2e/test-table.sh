@@ -79,7 +79,8 @@ export QT_QPA_PLATFORM=wayland
 dbus-update-activation-environment WAYLAND_DISPLAY QT_QPA_PLATFORM XDG_RUNTIME_DIR XDG_CONFIG_HOME XDG_DATA_HOME XDG_DATA_DIRS \
     XDG_CACHE_HOME XDG_STATE_HOME LIBGL_ALWAYS_SOFTWARE 2>/dev/null
 h="$TT_HOME"; r="$h/result"; log="$h/plasmashell.log"
-. "$TT_PULL"
+. "$TT_E2E/pie.sh"
+. "$TT_E2E/pull.sh"
 script() {
     dbus-send --session --print-reply=literal --dest=org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "string:$1" 2>&1 | tr -s ' \n' ' '
 }
@@ -137,12 +138,12 @@ echo "widget_took_left=$(grep -c 'took a left press' "$log")" >>"$r"
 
 # The widget's own action, from the widget pie's Widget actions (9 o'clock):
 # the submenu lists it by its stable key, and choosing it runs it.
-"$TT_FAKE" move "$wx" "$wy" sleep 400 click right sleep 600 $(flick "$wx" "$wy" 270) sleep 200 click left sleep 900
-sub=$(grep 'submenu Widget actions open at' "$log" | tail -n 1 | sed 's/.*open at //')
-at=${sub%%:*}; sx=${at%,*}; sy=${at#*,}
-echo "own_actions=${sub#*:}" | sed 's/@[0-9]*//g' >>"$r"
-angle=$(echo "${sub#*:}" | tr ',' '\n' | sed -n 's/^action:ping@//p')
-"$TT_FAKE" move "$sx" "$sy" sleep 200 $(flick "$sx" "$sy" "${angle:-0}") sleep 200 click left sleep 900
+n=$(logged 'submenu Widget actions open at')
+"$TT_FAKE" move "$wx" "$wy" sleep 400 click right sleep 600 $(flick "$wx" "$wy" 270) sleep 200 click left sleep 100
+if at=$(pie_slice 'submenu Widget actions open at' "$n" action:ping); then
+    echo "own_actions=$(grep 'submenu Widget actions open at' "$log" | tail -n 1 | sed 's/.*open at [^:]*://; s/@[0-9]*//g')" >>"$r"
+    "$TT_FAKE" move ${at% *} sleep 200 $(flick $at) sleep 200 click left sleep 900
+fi
 echo "pinged=$(grep -c 'tick-tock-test-widget: pinged' "$log")" >>"$r"
 # The same with the right button held (the pie navigation rule, maintainer
 # decision 2026-12-01: movement alone never selects; the release of a held
@@ -160,17 +161,14 @@ aim() {
 }
 held_before=$(grep -c 'widget pie opened held' "$log")
 subs_before=$(grep -c 'submenu Widget actions open at' "$log")
-"$TT_FAKE" move "$wx" "$wy" sleep 400 down right sleep 600 $(aim "$wx" "$wy" 270) sleep 300 up right sleep 900
-if [ "$(grep -c 'submenu Widget actions open at' "$log")" -gt "$subs_before" ]; then
-    sub=$(grep 'submenu Widget actions open at' "$log" | tail -n 1 | sed 's/.*open at //')
-    at=${sub%%:*}; sx=${at%,*}; sy=${at#*,}
-    angle=$(echo "${sub#*:}" | tr ',' '\n' | sed -n 's/^action:ping@//p')
+"$TT_FAKE" move "$wx" "$wy" sleep 400 down right sleep 600 $(aim "$wx" "$wy" 270) sleep 300 up right sleep 100
+if at=$(pie_slice 'submenu Widget actions open at' "$subs_before" action:ping); then
     # The widget's actions change while its pie is open: Ping moves one place
     # on. The pie still runs Ping, by its key, not the action now in its old
     # place (audit P-04).
     script 'var w = desktops()[0].widgets("org.ticktock.test.storewidget")[0]; w.currentConfigGroup = ["General"]; w.writeConfig("shifted", true); w.reloadConfig();' >/dev/null
     sleep 0.5
-    "$TT_FAKE" move "$sx" "$sy" sleep 200 $(flick "$sx" "$sy" "${angle:-0}") sleep 200 click left sleep 900
+    "$TT_FAKE" move ${at% *} sleep 200 $(flick $at) sleep 200 click left sleep 900
 fi
 echo "widget_stroke=$(( $(grep -c 'widget pie opened held' "$log") - held_before )) $(grep -c 'tick-tock-test-widget: pinged' "$log")" >>"$r"
 echo "shifted_action=$(grep -c 'actions shifted true' "$log") $(grep -c -E 'the shifted-in action ran|the action with no text ran' "$log")" >>"$r"
@@ -185,7 +183,9 @@ echo "refused=$(grep -c 'pie was refused' "$log")" >>"$r"
 # on and the pie stays open (rule 2.26) until Esc.
 closed_before=$(grep -c 'pie closed, reason' "$log")
 active_before=$(grep -c 'pie window active' "$log")
+n=$(logged 'widget pie open at')
 "$TT_FAKE" move "$wx" "$wy" sleep 400 click right sleep 600 $(flick "$wx" "$wy" 90) sleep 200 click left sleep 900
+waitcount 'widget pie open at' "$n"
 echo "widget_pie=$(grep 'widget pie open at' "$log" | tail -n 1 | sed 's/.*open at //')" >>"$r"
 echo "widget_took_right=$(grep -c 'took a right press' "$log")" >>"$r"
 echo "locked=$(grep -c 'widget [0-9]* lockedWidgets true' "$log")" >>"$r"
@@ -207,7 +207,9 @@ echo "widget_pie_esc=$(( $(grep -c 'keyboard key Esc' "$log") - esc_before )) $(
 "$TT_FAKE" move "$wx" "$wy" sleep 400 click right sleep 600 $(flick "$wx" "$wy" 315) sleep 200 click left sleep 900 key 1 sleep 500
 echo "overlay_only=$(grep -c 'widget [0-9]* overlayOnlyWidgets true' "$log")" >>"$r"
 # ...so a right-click where it was opens the Table pie; Esc closes it.
+n=$(logged 'pie open at')
 "$TT_FAKE" move "$wx" "$wy" sleep 400 click right sleep 600 key 1 sleep 500
+waitcount 'pie open at' "$n"
 echo "pie_where_widget_was=$(grep 'pie open at' "$log" | tail -n 1 | sed 's/.*pie open at [0-9,]*:\([a-z-]*\)@.*/\1/')" >>"$r"
 
 # The right button held on bare wallpaper (away from the widget, which
@@ -218,12 +220,9 @@ echo "pie_where_widget_was=$(grep 'pie open at' "$log" | tail -n 1 | sed 's/.*pi
 # overlay, which lifts the widget (overlay-only ones too).
 held_before=$(grep -c 'Table pie opened held' "$log")
 subs_before=$(grep -c 'submenu Widgets open at' "$log")
-"$TT_FAKE" move 320 600 sleep 400 down right sleep 600 $(aim 320 600 0) sleep 300 up right sleep 900
-if [ "$(grep -c 'submenu Widgets open at' "$log")" -gt "$subs_before" ]; then
-    sub=$(grep 'submenu Widgets open at' "$log" | tail -n 1 | sed 's/.*open at //')
-    at=${sub%%:*}; sx=${at%,*}; sy=${at#*,}
-    a2=$(echo "${sub#*:}" | tr ',' '\n' | sed -n 's/^manage@//p')
-    "$TT_FAKE" move "$sx" "$sy" sleep 200 $(flick "$sx" "$sy" "${a2:-120}") sleep 200 click left sleep 1200
+"$TT_FAKE" move 320 600 sleep 400 down right sleep 600 $(aim 320 600 0) sleep 300 up right sleep 100
+if at=$(pie_slice 'submenu Widgets open at' "$subs_before" manage); then
+    "$TT_FAKE" move ${at% *} sleep 200 $(flick $at) sleep 200 click left sleep 1200
 fi
 echo "stroke=$(( $(grep -c 'Table pie opened held' "$log") - held_before )) $(grep -c 'chose widgets/manage table.overlay.toggle' "$log")" >>"$r"
 echo "pie=$(grep 'Table pie open at' "$log" | tail -n 1 | sed 's/.*open at //')" >>"$r"
@@ -235,6 +234,7 @@ echo "blur=$(grep -c 'overlay blur behind requested' "$log") $(grep 'overlay blu
 # puts everything back.
 before=$(grep -c 'widget pie open at' "$log")
 "$TT_FAKE" move "$wx" "$wy" sleep 400 click right sleep 700 key 1 sleep 600
+waitcount 'widget pie open at' "$before"
 echo "widget_pie_in_overlay=$(( $(grep -c 'widget pie open at' "$log") - before ))" >>"$r"
 "$TT_FAKE" sleep 300 key 1 sleep 800
 echo "overlay_hidden_esc=$(grep -c 'widget overlay hidden' "$log")" >>"$r"
@@ -282,6 +282,7 @@ echo "widget_move=$(echo "$wx $wy $moved $back" | awk '{ dx = $3 - $1; dy = $4 -
 "$TT_FAKE" move 320 600 sleep 300 click left sleep 600
 before=$(grep -c 'widget pie open at' "$log")
 "$TT_FAKE" move "$wx" "$wy" sleep 400 click right sleep 700 key 1 sleep 500
+waitcount 'widget pie open at' "$before"
 echo "widget_pie_after_resize=$(( $(grep -c 'widget pie open at' "$log") - before ))" >>"$r"
 
 # The remembered zoom (tick-tock-pie-engine docs/zoom.md), an accessibility
@@ -291,22 +292,30 @@ echo "widget_pie_after_resize=$(( $(grep -c 'widget pie open at' "$log") - befor
 # keys: every pie opens at 1 and the log says "key -"; that passes too, until
 # the shell's pins move past it.
 printf '[Pie][Zoom]\ntable=1.5\nwidget=0.8\n' >"$XDG_CONFIG_HOME/ticktockrc"
+n=$(logged 'Table pie zoom')
 "$TT_FAKE" move 320 600 sleep 400 click right sleep 700 key 1 sleep 500
+waitcount 'Table pie zoom' "$n"
 echo "zoom_table=$(grep 'Table pie zoom' "$log" | tail -n 1 | sed 's/.*pie zoom //')" >>"$r"
+n=$(logged 'widget pie zoom')
 "$TT_FAKE" move "$wx" "$wy" sleep 400 click right sleep 700 key 1 sleep 500
+waitcount 'widget pie zoom' "$n"
 echo "zoom_widget=$(grep 'widget pie zoom' "$log" | tail -n 1 | sed 's/.*pie zoom //')" >>"$r"
 rm -f "$XDG_CONFIG_HOME/ticktockrc"
 
 # A layout stored by System Settings ([Layouts]) applies to the next pie.
 printf '[Layouts]\ntable=item:settings,item:wallpaper,empty,item:paste\n' >"$XDG_CONFIG_HOME/ticktockrc"
+n=$(logged 'Table pie open at')
 "$TT_FAKE" move 320 600 sleep 400 click right sleep 700 key 1 sleep 500
+waitcount 'Table pie open at' "$n"
 echo "layout_pie=$(grep 'Table pie open at' "$log" | tail -n 1 | sed 's/.*open at [0-9,]*://; s/@[0-9]*//g')" >>"$r"
 rm -f "$XDG_CONFIG_HOME/ticktockrc"
 
 # Remove is pulled past the rim (rule 2.14): a click on it only aims it and
 # the widget stays; pressed on the slice and pulled out well past the notch
 # (pull.sh), let go there, it runs.
+n=$(logged 'widget pie open at')
 "$TT_FAKE" move "$wx" "$wy" sleep 400 click right sleep 600 move "$wx" $((wy + 100)) sleep 200 click left sleep 700 key 1 sleep 600
+waitcount 'widget pie open at' "$n"
 echo "remove_click=$(script 'print(desktops()[0].widgets("org.ticktock.test.storewidget").length)') $(grep 'pie open at' "$log" | tail -n 1 | sed 's/.*tick-tock-table: \([a-zA-Z]*\) pie open.*/\1/')" >>"$r"
 pull_remove "$wx" "$wy"
 echo "remove_pull=$(script 'print(desktops()[0].widgets("org.ticktock.test.storewidget").length)')" >>"$r"
@@ -319,16 +328,16 @@ echo "remove_chosen=$(grep -c 'chose remove widget.remove' "$log")" >>"$r"
 script 'desktops()[0].addWidget("org.ticktock.test.storewidget")' >/dev/null
 sleep 2
 echo "added=$(script 'print(desktops()[0].widgets("org.ticktock.test.storewidget").length)')" >>"$r"
-"$TT_FAKE" move 640 600 sleep 400 click right sleep 600 $(flick 640 600 0) sleep 200 click left sleep 900
-sub=$(grep 'submenu Widgets open at' "$log" | tail -n 1 | sed 's/.*open at //')
-at=${sub%%:*}; sx=${at%,*}; sy=${at#*,}
-a=$(echo "${sub#*:}" | tr ',' '\n' | sed -n 's/^remove@//p')
-"$TT_FAKE" move "$sx" "$sy" sleep 200 $(flick "$sx" "$sy" "${a:-240}") sleep 200 click left sleep 900
-sub=$(grep 'submenu Remove open at' "$log" | tail -n 1 | sed 's/.*open at //')
-echo "remove_menu=$(echo "${sub#*:}" | sed 's/@[0-9]*//g; s/widget:[0-9]*/widget/g')" >>"$r"
-at=${sub%%:*}; sx=${at%,*}; sy=${at#*,}
-a=$(echo "${sub#*:}" | tr ',' '\n' | head -n 1 | sed 's/.*@//')
-"$TT_FAKE" $(pull_args "$sx" "$sy" "${a:-0}")
+n=$(logged 'submenu Widgets open at')
+"$TT_FAKE" move 640 600 sleep 400 click right sleep 600 $(flick 640 600 0) sleep 200 click left sleep 100
+if at=$(pie_slice 'submenu Widgets open at' "$n" remove); then
+    n=$(logged 'submenu Remove open at')
+    "$TT_FAKE" move ${at% *} sleep 200 $(flick $at) sleep 200 click left sleep 100
+    if at=$(pie_slice 'submenu Remove open at' "$n" '#1'); then
+        echo "remove_menu=$(grep 'submenu Remove open at' "$log" | tail -n 1 | sed 's/.*open at [^:]*://; s/@[0-9]*//g; s/widget:[0-9]*/widget/g')" >>"$r"
+        "$TT_FAKE" $(pull_args $at)
+    fi
+fi
 echo "table_remove=$(script 'print(desktops()[0].widgets("org.ticktock.test.storewidget").length)') $(grep -c 'removing widget' "$log")" >>"$r"
 
 # Two widgets removed in a row, each from its own widget pie (the maintainer
@@ -354,7 +363,9 @@ echo "two_removed=$(script 'print(desktops()[0].widgets("org.ticktock.test.store
 # Esc closes it. This press is accepted by the input surface, so Qt sends no
 # context-menu event and this step does not reproduce the crash by itself
 # (checked by an A/B run); the engine's context-menu-guard test does.
+n=$(logged 'Table pie open at')
 "$TT_FAKE" move 0 0 sleep 400 click right sleep 700 key 1 sleep 500
+waitcount 'Table pie open at' "$n"
 echo "corner=$(kill -0 $pid 2>/dev/null && echo alive || echo dead) $(grep 'Table pie open at' "$log" | tail -n 1 | sed 's/.*open at \([0-9]*,[0-9]*\):.*/\1/')" >>"$r"
 
 # Menu on the focused Table (rules 1.8, 2.18): a key brings no position, so
@@ -365,7 +376,9 @@ for i in 1 2 3; do
     [ "${c:-0}" -gt "${o:-0}" ] && break
     "$TT_FAKE" key 1 sleep 600
 done
+n=$(logged 'Table pie open at')
 "$TT_FAKE" move 1180 700 sleep 300 click left sleep 400 key 127 sleep 900
+waitcount 'Table pie open at' "$n"
 echo "menu_key=$(grep 'Table pie open at' "$log" | tail -n 1 | sed 's/.*open at \([0-9]*,[0-9]*\):.*/\1/')" >>"$r"
 "$TT_FAKE" key 1 sleep 500
 
@@ -376,6 +389,7 @@ script 'desktops()[0].addWidget("org.ticktock.test.storewidget", 880, 160, 192, 
 sleep 2
 nf=$(grep -c 'keyboard focus on widget' "$log"); np=$(grep -c 'widget pie open at' "$log")
 "$TT_FAKE" move 1180 700 sleep 300 click left sleep 400 key 15 sleep 400 key 127 sleep 900
+waitcount 'widget pie open at' "$np"
 focused=$(grep 'keyboard focus on widget' "$log" | tail -n +$((nf + 1)) | tail -n 1 | sed 's/.* at //')
 opened=$(grep 'widget pie open at' "$log" | tail -n +$((np + 1)) | tail -n 1 | sed 's/.*open at \([0-9]*,[0-9]*\).*/\1/')
 echo "tab_widget=${focused:-none} ${opened:-none}" >>"$r"
@@ -400,6 +414,7 @@ if [ -n "$TT_HOLDER" ]; then
     kill $hp 2>/dev/null; wait $hp 2>/dev/null
     n=$(grep -c 'Table pie open at' "$log")
     "$TT_FAKE" move 1180 700 sleep 300 click right sleep 900
+waitcount 'Table pie open at' "$n"
     echo "after_fallthrough=$(( $(grep -c 'Table pie open at' "$log") - n ))" >>"$r"
     "$TT_FAKE" key 1 sleep 500
 else
@@ -416,6 +431,7 @@ for i in 1 2 3; do
 done
 n=$(grep -c 'Table pie open at' "$log")
 "$TT_FAKE" sleep 150 touch-down 0 320 600 touch-frame sleep 900 touch-up 0 touch-frame sleep 900
+waitcount 'Table pie open at' "$n"
 echo "touch_hold=$(( $(grep -c 'Table pie open at' "$log") - n ))" >>"$r"
 "$TT_FAKE" key 1 sleep 500
 
@@ -426,10 +442,11 @@ for i in 1 2 3; do
     [ "${c:-0}" -gt "${o:-0}" ] && break
     "$TT_FAKE" key 1 sleep 600
 done
-"$TT_FAKE" move 320 600 sleep 300 click right sleep 900
-line=$(grep 'Table pie open at' "$log" | tail -n 1 | sed 's/.*open at //; s/ hub .*//')
-a=$(echo "${line#*:}" | tr ',' '\n' | sed -n 's/^edit-widgets@//p')
-"$TT_FAKE" move 320 600 sleep 100 $(flick 320 600 "${a:-45}") sleep 200 click left sleep 1500
+n=$(logged 'Table pie open at')
+"$TT_FAKE" move 320 600 sleep 300 click right sleep 100
+if at=$(pie_slice 'Table pie open at' "$n" edit-widgets); then
+    "$TT_FAKE" move ${at% *} sleep 100 $(flick $at) sleep 200 click left sleep 1500
+fi
 em() { dbus-send --session --print-reply=literal --dest=org.kde.plasmashell /PlasmaShell org.freedesktop.DBus.Properties.Get string:org.kde.PlasmaShell string:editMode 2>/dev/null | awk '{print $NF}'; }
 echo "edit_widgets=$(grep -c "Plasma's edit mode on" "$log") $(em)" >>"$r"
 dbus-send --session --print-reply --dest=org.kde.plasmashell /PlasmaShell org.freedesktop.DBus.Properties.Set string:org.kde.PlasmaShell string:editMode variant:boolean:false >/dev/null 2>&1
@@ -584,7 +601,7 @@ exit 0
 SESSION
 chmod +x "$home/session.sh"
 
-TT_HOME="$home" TT_PULL="$(cd "$(dirname "$0")" && pwd)/pull.sh" TT_QMLPATH="$QMLPATH" TT_MATRIX="$MATRIX" TT_FAKE="$FAKE" TT_WIDGET="$WIDGET" TT_HOLDER="$HOLDER" \
+TT_HOME="$home" TT_E2E="$(cd "$(dirname "$0")" && pwd)" TT_QMLPATH="$QMLPATH" TT_MATRIX="$MATRIX" TT_FAKE="$FAKE" TT_WIDGET="$WIDGET" TT_HOLDER="$HOLDER" \
 XDG_CONFIG_HOME="$home/config" XDG_DATA_HOME="$home/data" XDG_CACHE_HOME="$home/cache" XDG_STATE_HOME="$home/state" \
 XDG_RUNTIME_DIR="$home/runtime" XDG_DATA_DIRS="$home/share:$STAGE:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}" \
 KWIN_WAYLAND_NO_PERMISSION_CHECKS=1 LIBGL_ALWAYS_SOFTWARE=1 \
@@ -594,6 +611,7 @@ KWIN_WAYLAND_NO_PERMISSION_CHECKS=1 LIBGL_ALWAYS_SOFTWARE=1 \
 echo "--- result"; cat "$home/result" 2>/dev/null
 ok=1
 check() { grep -Eq "$1" "$home/result" 2>/dev/null || { echo "FAIL: $2"; ok=0; }; }
+if grep -q '^no_slice=' "$home/result" 2>/dev/null; then sed -n 's/^no_slice=/FAIL: slice /p' "$home/result"; ok=0; fi
 check '^widget_installed=0$' "kpackagetool6 could not install the test widget"
 check '^layout=.*panels=0 desktops=[1-9]' "the shell package did not load with no panels"
 check '^table=.*type=org.ticktock.table widgets=1 overlays=1' "the desktop is not an empty Table holding its overlay"

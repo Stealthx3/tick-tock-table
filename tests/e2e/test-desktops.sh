@@ -62,6 +62,7 @@ export QT_QPA_PLATFORM=wayland
 dbus-update-activation-environment WAYLAND_DISPLAY QT_QPA_PLATFORM XDG_RUNTIME_DIR XDG_CONFIG_HOME XDG_DATA_HOME XDG_DATA_DIRS \
     XDG_CACHE_HOME XDG_STATE_HOME LIBGL_ALWAYS_SOFTWARE 2>/dev/null
 h="$TT_HOME"; r="$h/result"; log="$h/plasmashell.log"
+. "$TT_E2E/pie.sh"
 script() {
     dbus-send --session --print-reply=literal --dest=org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "string:$1" 2>&1 | tr -s ' \n' ' '
 }
@@ -111,11 +112,10 @@ set_image() { # as plasma-apply-wallpaperimage sets one
 # ring N: the Table pie, Desktops (7:30), then the ring's Nth slice (1 is
 # the first desktop; the last is New), aimed where the log draws it.
 ring() {
-    "$TT_FAKE" move 320 600 sleep 400 click right sleep 600 $(flick 320 600 225) sleep 200 click left sleep 900
-    sub=$(grep 'submenu Desktops open at' "$log" | tail -n 1 | sed 's/.*open at //')
-    at=${sub%%:*}; sx=${at%,*}; sy=${at#*,}
-    angle=$(echo "${sub#*:}" | tr ',' '\n' | sed -n "${1}p" | sed 's/.*@//')
-    "$TT_FAKE" move "$sx" "$sy" sleep 200 $(flick "$sx" "$sy" "$angle") sleep 200 click left sleep 1500
+    n=$(logged 'submenu Desktops open at')
+    "$TT_FAKE" move 320 600 sleep 400 click right sleep 600 $(flick 320 600 225) sleep 200 click left sleep 100
+    at=$(pie_slice 'submenu Desktops open at' "$n" "#$1") || return 1
+    "$TT_FAKE" move ${at% *} sleep 200 $(flick $at) sleep 200 click left sleep 1500
 }
 
 a="file://$h/a.png"; b="file://$h/b.png"
@@ -177,7 +177,7 @@ exit 0
 SESSION
 chmod +x "$home/session.sh"
 
-TT_HOME="$home" TT_QMLPATH="$QMLPATH" TT_MATRIX="$MATRIX" TT_FAKE="$FAKE" TT_WIDGET="$WIDGET" \
+TT_HOME="$home" TT_E2E="$(cd "$(dirname "$0")" && pwd)" TT_QMLPATH="$QMLPATH" TT_MATRIX="$MATRIX" TT_FAKE="$FAKE" TT_WIDGET="$WIDGET" \
 XDG_CONFIG_HOME="$home/config" XDG_DATA_HOME="$home/data" XDG_CACHE_HOME="$home/cache" XDG_STATE_HOME="$home/state" \
 XDG_RUNTIME_DIR="$home/runtime" XDG_DATA_DIRS="$home/share:$STAGE:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}" \
 KWIN_WAYLAND_NO_PERMISSION_CHECKS=1 LIBGL_ALWAYS_SOFTWARE=1 \
@@ -187,6 +187,7 @@ KWIN_WAYLAND_NO_PERMISSION_CHECKS=1 LIBGL_ALWAYS_SOFTWARE=1 \
 echo "--- result"; cat "$home/result" 2>/dev/null
 ok=1
 check() { grep -Eq "$1" "$home/result" 2>/dev/null || { echo "FAIL: $2"; ok=0; }; }
+if grep -q '^no_slice=' "$home/result" 2>/dev/null; then sed -n 's/^no_slice=/FAIL: slice /p' "$home/result"; ok=0; fi
 check '^fade=scaled$' "the image wallpaper's cross-fade was not found to scale"
 check '^desktops_start= ?1$' "the nested session did not start with one virtual desktop"
 check '^ring=desktop,new-desktop@[0-9]+$' "Desktops did not open a ring of the desktop plus New"
