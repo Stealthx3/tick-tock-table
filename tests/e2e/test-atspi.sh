@@ -102,6 +102,63 @@ for d, role, name, desc in out:
     print("NODE %d %s | %s | %s" % (d, role, name, desc))
 PY
 walk() { python3 "$h/walk.py" 2>&1; }
+# A screen reader at a button on the overlay: presses it at rest, while the
+# overlay closes (a press comes with no input event that could be kept from
+# the widget), and after a summon on the way down.
+cat >"$h/press.py" <<'PY'
+import subprocess, sys, time
+import gi
+gi.require_version("Atspi", "2.0")
+from gi.repository import Atspi, GLib
+
+log, name = sys.argv[1:]
+
+def find(node):
+    try:
+        if node.get_name() == name and node.get_n_actions() > 0:
+            return node
+        for i in range(node.get_child_count()):
+            found = find(node.get_child_at_index(i))
+            if found:
+                return found
+    except (GLib.Error, AttributeError):
+        pass
+    return None
+
+def count(what):
+    return open(log, errors="replace").read().count(what)
+
+def press():
+    before = count("typing-widget: button pressed")
+    for i in range(button.get_n_actions()):
+        if button.get_action_name(i).lower() == "press":
+            button.do_action(i)
+            break
+    time.sleep(0.1)
+    return count("typing-widget: button pressed") - before
+
+def summon():
+    subprocess.run(["dbus-send", "--session", "--print-reply", "--dest=org.kde.plasmashell", "/org/ticktock/Table/Overlay",
+                    "org.ticktock.Table.Overlay.Summon", "string:Virtual-0"], stdout=subprocess.DEVNULL)
+
+button = None
+desktop = Atspi.get_desktop(0)
+for i in range(desktop.get_child_count()):
+    app = desktop.get_child_at_index(i)
+    if app and "plasmashell" in (app.get_name() or "").lower():
+        button = button or find(app)
+if not button:
+    print("no button")
+    sys.exit()
+rest = press()
+hidden = count("widget overlay hidden")
+summon()
+closing = press()
+summon()
+met = count("widget overlay hidden") == hidden
+time.sleep(1.5)
+print("rest", rest, "closing", closing, "again", press(), "met" if met else "missed")
+PY
 overlay() {
     dbus-send --session --print-reply --dest=org.kde.plasmashell /org/ticktock/Table/Overlay org.ticktock.Table.Overlay.Summon string: >/dev/null 2>&1
     sleep 2
@@ -155,6 +212,23 @@ echo "widget_held=$(( $(grep -c 'lifted, scale' "$log") - lifted )) $(grep -c '^
 sed 's/ \[focused\]$//; s/^NODE [0-9]* //' "$h/tree-focus.txt" | sort >"$h/nodes-focus.txt"
 sed 's/ \[focused\]$//; s/^NODE [0-9]* //' "$h/tree-held.txt" | sort >"$h/nodes-held.txt"
 echo "held_extra=$(comm -13 "$h/nodes-focus.txt" "$h/nodes-held.txt" | grep -c .)" >>"$r"
+
+# Its button pressed by a screen reader, as press.py says; at half speed the
+# fall takes 480 ms. A machine too slow to meet it tries again.
+kpackagetool6 -t Plasma/Applet -i "$TT_WIDGET/../typing-widget" >>"$h/kpackagetool.log" 2>&1
+# On the first screen only, so the button found is the one on its overlay.
+script 'desktops().forEach(function (d) { if (d.screen === 0) { d.addWidget("org.ticktock.test.typing", 160, 480, 192, 96); } })' >/dev/null
+waitlog "tick-tock-typing-widget: running" 10
+sleep 1
+kwriteconfig6 --file ticktockrc --group Table --key WidgetOverlaySpeed slower
+"$TT_FAKE" move 700 700 sleep 300
+for try in 1 2 3 4 5; do
+    overlay
+    pressed=$(python3 "$h/press.py" "$log" "Typing widget button" 2>&1 | tail -n 1)
+    overlay
+    case "$pressed" in *missed) ;; *) break ;; esac
+done
+echo "reader_press=$pressed" >>"$r"
 kill $pid 2>/dev/null
 wait $pid 2>/dev/null
 exit 0
@@ -180,6 +254,7 @@ check '^widget_focus=[a-z ]+\|Tick-Tock Test Widget$' "a widget reached by Tab i
 check '^widget_focus=(panel|grouping|section|group)\|' "a widget reached by Tab has no meaningful role (filler or unknown)"
 check '^widget_held=1 [1-9]' "a widget held to move was not lifted, or lost its named node while lifted"
 check '^held_extra=0$' "holding a widget to move put new nodes on the accessibility tree"
+check '^reader_press=rest 1 closing 0 again 1 met$' "a screen reader pressed a widget's button while the overlay was closing, or could not at rest or after a summon on its way down"
 if [ "$ok" = 1 ]; then
     echo "ok: the summoned widget overlay is a named, described pane on the accessibility tree, and gone when dismissed; a widget reached by Tab is a named node with a role, and holding it to move adds nothing"
     exit 0

@@ -107,6 +107,7 @@ ContainmentItem {
         }
         if (root.closing) { // summoned again on its way down
             root.closing = false;
+            shield.lower();
             root.blur(true);
             root.moveTo(1, root.riseMs);
             return;
@@ -132,6 +133,7 @@ ContainmentItem {
         if (!root.shown) {
             return;
         }
+        shield.raise();
         root.closing = true;
         root.blur(false);
         root.moveTo(0, root.fallMs);
@@ -139,6 +141,7 @@ ContainmentItem {
 
     function hide() {
         root.closing = false;
+        shield.lower();
         overlayWindow.visible = false;
         liftArea.Accessible.announce(i18nd("tick-tock-table", "Widget overlay closed."));
         if (root.table) {
@@ -211,7 +214,7 @@ ContainmentItem {
             // During the rise and fall the widgets fade as one picture, not
             // each through the others; at rest they are drawn directly.
             layer.enabled: motion.running
-            enabled: !root.closing
+            enabled: !shield.disables
             opacity: root.rise
             // For screen readers (plan task 7.1): one named pane holding the
             // lifted widgets, which are Plasma's own and say their own names.
@@ -222,6 +225,15 @@ ContainmentItem {
             // PLACEHOLDER distance: the widgets rise to the front.
             transform: Translate { y: Math.round((1 - root.rise) * 24) }
             Keys.onEscapePressed: root.close()
+        }
+
+        // On its way down the overlay gives its widgets no more input. Not by
+        // disabling them: in KDE's theming that recolors every one first.
+        Host.OverlayShield {
+            id: shield
+            anchors.fill: parent
+            covered: liftArea
+            onLowered: kept => console.info(tableLog, "tick-tock-table: overlay kept", kept, "input event(s) from its widgets while closing")
         }
 
         // Esc wherever the focus is inside the overlay, a lifted widget included.

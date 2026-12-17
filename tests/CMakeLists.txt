@@ -67,6 +67,18 @@ if(TICKTOCK_BUILD_HOST AND TICKTOCK_MSGFMT)
     set_tests_properties(tick-tock-table.host.i18n PROPERTIES SKIP_RETURN_CODE 77)
 endif()
 
+# Input kept from the widget overlay's widgets while it closes (rule 5.7).
+if(TICKTOCK_BUILD_HOST)
+    find_package(Qt6 ${QT_MIN_VERSION} REQUIRED COMPONENTS Quick Test)
+    add_executable(table_overlay_shield_test overlay_shield_test.cpp
+        ${PROJECT_SOURCE_DIR}/src/host/qml/overlayshield.cpp ${PROJECT_SOURCE_DIR}/src/host/qml/overlayshield.h)
+    set_target_properties(table_overlay_shield_test PROPERTIES AUTOMOC ON)
+    target_include_directories(table_overlay_shield_test PRIVATE ${PROJECT_SOURCE_DIR}/src/host/qml)
+    target_link_libraries(table_overlay_shield_test PRIVATE Qt6::Quick Qt6::Test)
+    add_test(NAME tick-tock-table.host.overlay-shield COMMAND table_overlay_shield_test)
+    set_tests_properties(tick-tock-table.host.overlay-shield PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+endif()
+
 # The exit check, end to end (e2e/test-table.sh): in a headless nested KWin,
 # plasmashell loads the Tick-Tock shell package with this project's layout.js
 # and defaults; the Table is empty with its overlay, a right-click opens the

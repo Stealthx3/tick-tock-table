@@ -337,6 +337,52 @@ sleep 2
 surfaces dismissed
 echo "restart_summon=$(kill -0 $pid 2>/dev/null && echo alive || echo dead) $(grep -c 'widget overlay shown' "$log" | sed 's/^[1-9].*/shown/') $(grep -c 'RangeError' "$log")" >>"$r"
 
+# While it closes, the overlay's widgets get no input; summoned again on the
+# way down, the keyboard is back where it was. In a widget with a text field
+# over a button, "a" is typed at rest, "b" and Tab during the fall with a
+# click on the button, and "c" after the second summon, so the field says
+# "ac". At half speed the fall takes 480 ms. A machine too slow to meet it (the
+# overlay was hidden meanwhile, or did not see all six presses and releases)
+# tries again, from an empty field. One driver stays connected throughout: the
+# nested KWin has no keyboard or pointer but the drivers', and a new one's
+# first event can be gone before plasmashell listens to it.
+kpackagetool6 -t Plasma/Applet -i "$TT_WIDGET/../typing-widget" >>"$h/kpackagetool.log" 2>&1
+script 'desktops().forEach(function (d) { d.addWidget("org.ticktock.test.typing", 880, 576, 192, 96); })' >/dev/null
+waitlog "tick-tock-typing-widget: running" 10
+sleep 1
+kwriteconfig6 --file ticktockrc --group Table --key WidgetOverlaySpeed slower
+call() { dbus-send --session --print-reply --dest=org.kde.plasmashell /org/ticktock/Table/Overlay org.ticktock.Table.Overlay.Summon string:Virtual-0 >/dev/null 2>&1; }
+pressed() { grep -c 'tick-tock-typing-widget: button pressed' "$log"; }
+kept() { grep 'tick-tock-table: overlay kept' "$log" | tail -n 1 | sed 's/.*kept \([0-9]*\) .*/\1/'; }
+"$TT_FAKE" sleep 60000 &
+seat=$!
+for try in 1 2 3 4 5; do
+    call; sleep 2
+    # Ctrl+A and Backspace empty the field, whatever an earlier try left.
+    "$TT_FAKE" move 976 648 sleep 300 click left sleep 200 move 976 600 sleep 300 click left sleep 200 \
+        keydown 29 key 30 keyup 29 sleep 50 key 14 sleep 50 key 30 sleep 300 move 976 648 sleep 300
+    rest=$(pressed); gone=$(hidden)
+    call
+    "$TT_FAKE" key 48 key 15 click left sleep 100
+    closing=$(( $(pressed) - rest ))
+    call
+    met=$(( $(hidden) - gone ))
+    sleep 1.5
+    kept=$(kept)
+    "$TT_FAKE" key 46 sleep 500
+    typed=$(grep 'tick-tock-typing-widget: text is' "$log" | tail -n 1 | sed 's/.*text is //')
+    "$TT_FAKE" click left sleep 500
+    again=$(( $(pressed) - rest - closing ))
+    call; sleep 2
+    [ "$met" = 0 ] && [ "${kept:-0}" -ge 6 ] && break
+done
+kill $seat 2>/dev/null
+echo "closing_input=rest $rest closing $closing again $again typed $typed hidden $met kept ${kept:-0}" >>"$r"
+echo "closing_tries=$try" >>"$r"
+script 'desktops().forEach(function (d) { d.widgets("org.ticktock.test.typing").forEach(function (w) { w.remove(); }); })' >/dev/null
+kwriteconfig6 --file ticktockrc --group Table --key WidgetOverlaySpeed --delete
+sleep 1
+
 # One shared Table card (maintainer decision, 2026-12-08; audit C-01): with
 # [Table] TableCardShared, New ▸ Folder on each screen adds one card in all;
 # with it off (the default), the second screen adds its own.
@@ -442,6 +488,9 @@ check '^seeded_0x0=[1-9]' "the saved layout could not be set up for the restart 
 check '^restart_places=1$' "widgets saved under the 0x0 key were packed into the corner after a restart"
 check '^restart_shortcut=Meta\+Space$' "a restart with a saved overlay and no shortcut did not give Meta+Space back"
 check '^restart_summon=alive shown 0$' "after a restart, summoning the overlay crashed plasmashell or overflowed its stack"
+check '^closing_input=.* hidden 0 kept ([6-9]|[1-9][0-9]+)$' "the fall was never met in time, so input while the overlay closes was not checked"
+check '^closing_input=rest [1-9][0-9]* closing 0 ' "a click reached a widget while the overlay was closing, or none did at rest"
+check '^closing_input=.* again 1 typed ac ' "a widget got keys while the overlay was closing, or no keyboard or click after a summon on its way down"
 check '^screens_card=Virtual-0 on 0,0 1280x800( primary)?; Virtual-1 on 1280,0 1280x800( primary)?$' "the screens were not side by side again for the Table card steps"
 check '^shared_card=1 2$' "with one shared Table card, New on the second screen added another card, or a folder was missing (C-01)"
 check '^card_shared_on=[0-9]+ true$' "TableCardShared true was not written (C-01 setup)"
