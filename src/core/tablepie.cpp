@@ -214,6 +214,11 @@ Slice tablePie(const TableState &state)
                                 leaf("arrange", "Arrange", actions::Screens, {{"mode", "arrange"}}, state.canArrangeScreens),
                                 leaf("only-this", "Only this", actions::Screens, {{"mode", "only-this"}}, state.canChangeScreens),
                             });
+    // The icon set's glyphs for them (artbook edition 5.17, p. 18, "The Table
+    // and widgets"; tick-tock-themes docs/icons.md).
+    for (auto &item : screens.items) {
+        item.icon = "tt-" + (item.id == "only-this" ? std::string("onlythis") : item.id);
+    }
     for (auto &item : screens.items) {
         if (!state.screenMode.empty() && item.actionArgs.at("mode") == state.screenMode) {
             item.description = "Current"; // PLACEHOLDER wording, as for the current desktop.
@@ -266,6 +271,10 @@ Slice tablePie(const TableState &state)
         manage.enabled = false;
         manage.description = OnlyOnTheTable;
     }
+    // Add widget and Remove are the icon set's (edition 5.17, p. 18); Manage
+    // widgets has no glyph there and keeps its label (rule 1.14).
+    widgets.items[0].icon = "tt-addwidget";
+    widgets.items[2].icon = "tt-delete";
     // Dimmed as a whole when nothing inside can run (rules 2.28, 2.30).
     widgets.enabled = std::any_of(widgets.items.begin(), widgets.items.end(), [](const Slice &i) {
         return i.enabled;
@@ -303,8 +312,9 @@ Slice tablePie(const TableState &state)
     };
 
     // The artbook's icons, from tick-tock-themes (its docs/icons.md), as plate
-    // dk-pie draws them. Submenu items use their labels (rule 1.14).
-    const char *icons[] = {"tt-addwidget", "tt-resize", "tt-copy", "tt-files", "tt-desktop", "tt-nextdesk", "tt-settings", "tt-picture"};
+    // dk-pie draws them (edition 5.17, p. 120: Paste's clipboard, New's plus).
+    // Submenu items without a glyph in the icon set use their labels (rule 1.14).
+    const char *icons[] = {"tt-addwidget", "tt-resize", "tt-paste", "tt-new", "tt-desktop", "tt-nextdesk", "tt-settings", "tt-picture"};
     for (std::size_t i = 0; i < root.items.size(); ++i) {
         root.items[i].icon = icons[i];
     }

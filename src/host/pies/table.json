@@ -7,8 +7,8 @@
   "items": [
     {"id": "widgets", "label": "Widgets", "icon": "tt-addwidget"},
     {"id": "edit-widgets", "label": "Edit widgets", "icon": "tt-resize"},
-    {"id": "paste", "label": "Paste", "icon": "tt-copy"},
-    {"id": "new", "label": "New", "icon": "tt-files"},
+    {"id": "paste", "label": "Paste", "icon": "tt-paste"},
+    {"id": "new", "label": "New", "icon": "tt-new"},
     {"id": "screens", "label": "Screens", "icon": "tt-desktop"},
     {"id": "desktops", "label": "Desktops", "icon": "tt-nextdesk"},
     {"id": "settings", "label": "Settings", "icon": "tt-settings", "fixed": true},
