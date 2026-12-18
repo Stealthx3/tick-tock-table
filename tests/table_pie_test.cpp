@@ -139,6 +139,19 @@ static void testOrder()
     CHECK(child(pie, "edit-widgets") && child(pie, "edit-widgets")->enabled && child(pie, "edit-widgets")->actionType == std::string(actions::EditWidgets));
     CHECK(child(pie, "settings")->actionType == std::string(actions::Settings));
     CHECK(wallpaper && wallpaper->actionType.empty());
+
+    // The icon set's glyphs (artbook edition 5.17, p. 18; plate dk-pie, p. 120).
+    std::vector<std::string> icons;
+    for (const Slice &s : pie.items) {
+        icons.push_back(s.icon);
+    }
+    CHECK((icons == std::vector<std::string>{"tt-addwidget", "tt-resize", "tt-paste", "tt-new", "tt-desktop", "tt-nextdesk", "tt-settings", "tt-picture"}));
+    std::vector<std::string> screenIcons;
+    for (const Slice &s : screens->items) {
+        screenIcons.push_back(s.icon);
+    }
+    CHECK((screenIcons == std::vector<std::string>{"tt-mirror", "tt-extend", "tt-arrange", "tt-onlythis"}));
+    CHECK(widgets && widgets->items[0].icon == "tt-addwidget" && widgets->items[1].icon.empty() && widgets->items[2].icon == "tt-delete");
 }
 
 static void testDimmingKeepsSlots()
