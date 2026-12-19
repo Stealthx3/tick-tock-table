@@ -8,7 +8,7 @@
     {"id": "configure", "label": "Configure…", "icon": "tt-settings"},
     {"id": "resize", "label": "Resize", "icon": "tt-resize"},
     {"id": "lock", "label": "Lock in place", "icon": "tt-lock"},
-    {"id": "other-screen", "label": "Other screen", "icon": "tt-desktop"},
+    {"id": "other-screen", "label": "Other screen", "icon": "tt-otherscreen"},
     {"id": "remove", "label": "Remove", "icon": "tt-delete"},
     {"id": "add-widget", "label": "Add widget", "icon": "tt-addwidget"},
     {"id": "widget-actions", "label": "Widget actions", "icon": "tt-widgetactions"},
