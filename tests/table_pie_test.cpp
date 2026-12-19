@@ -450,6 +450,7 @@ static void testPlasmaDesktop()
     CHECK(!child(wp, "overlay-only")->enabled && child(wp, "overlay-only")->description == OnlyOnTheTable);
     // A lock kept from the Table does not hold here: Resize stays.
     CHECK(child(wp, "resize")->enabled && child(wp, "configure")->enabled && child(wp, "other-screen")->enabled);
+    CHECK(child(wp, "other-screen")->icon == "tt-otherscreen"); // as in the window pie
     CHECK(child(wp, "remove")->enabled && child(wp, "remove")->pull);
 }
 

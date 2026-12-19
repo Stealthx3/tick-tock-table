@@ -143,8 +143,8 @@ ContainmentItem {
                 label: i18ndc("tick-tock-table", "the pie after a screen change", "Keep this layout?"), // PLACEHOLDER wording: no document gives it
                 description: i18ndc("tick-tock-table", "the pie after a screen change", "Reverts in 15 seconds"),
                 items: [
-                    { id: "keep", label: i18ndc("tick-tock-table", "keeps the new screen layout", "Keep"), icon: "dialog-ok-apply", action: { type: "table.screens.keep", args: {} } },
-                    { id: "revert", label: i18ndc("tick-tock-table", "goes back to the old screen layout", "Revert"), icon: "edit-undo", action: { type: "table.screens.revert", args: {} } },
+                    { id: "keep", label: i18ndc("tick-tock-table", "keeps the new screen layout", "Keep"), icon: "tt-check", action: { type: "table.screens.keep", args: {} } },
+                    { id: "revert", label: i18ndc("tick-tock-table", "goes back to the old screen layout", "Revert"), icon: "tt-undo", action: { type: "table.screens.revert", args: {} } },
                 ],
             },
         };

@@ -464,7 +464,7 @@ Slice widgetPie(const WidgetState &state)
         std::move(overlayOnly),
     };
     // Themes' icons (its docs/icons.md).
-    const char *icons[] = {"tt-settings", "tt-resize", "tt-lock", "tt-desktop", "tt-delete", "tt-addwidget", "tt-widgetactions", "tt-overlayonly"};
+    const char *icons[] = {"tt-settings", "tt-resize", "tt-lock", "tt-otherscreen", "tt-delete", "tt-addwidget", "tt-widgetactions", "tt-overlayonly"};
     for (std::size_t i = 0; i < root.items.size(); ++i) {
         root.items[i].icon = icons[i];
     }
