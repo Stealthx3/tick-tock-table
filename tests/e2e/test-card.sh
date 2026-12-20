@@ -240,6 +240,22 @@ if [ -n "$TT_CONTEXTPIES" ] && [ -x "$TT_CONTEXTPIES" ]; then
         [ -n "$at" ] && break
         sleep 0.2
     done
+    # Two other files selected with Ctrl: a right-click on one of them is for
+    # both. Then the right-click on hello.txt, which is not selected, is for
+    # it alone (Trash would take the others along).
+    item_at() { echo "$items" | tr ';' '\n' | sed -n "s/^ *$1@//p" | head -n 1; }
+    one=$(item_at second.txt); two=$(item_at third.txt)
+    fp_before=$(grep -c 'file pie opened' "$log")
+    if [ -n "$one" ] && [ -n "$two" ]; then
+        "$TT_FAKE" move "${one%,*}" "${one#*,}" sleep 400 click left sleep 400 \
+            keydown 29 sleep 100 move "${two%,*}" "${two#*,}" sleep 400 click left sleep 200 keyup 29 sleep 400 click right
+        waitcount 'file pie opened' "$fp_before" || true
+        sleep 1
+    fi
+    echo "file_pie_selection=$(grep 'file pie asked for' "$log" | tail -n 1 | sed 's/.*: //')" >>"$r"
+    dbus-send --session --print-reply --dest=org.ticktock.ContextPies /ContextPies org.ticktock.ContextPies.Dismiss >/dev/null 2>&1
+    for i in $(seq 1 25); do [ "$(cprop PieOpen)" = false ] && break; sleep 0.2; done
+    sleep 0.5
     widget_before=$(grep -c 'widget pie open at' "$log")
     fp_before=$(grep -c 'file pie opened' "$log")
     if [ -n "$at" ]; then
@@ -248,7 +264,7 @@ if [ -n "$TT_CONTEXTPIES" ] && [ -x "$TT_CONTEXTPIES" ]; then
         waitcount 'file pie opened' "$fp_before" || true
         sleep 1
     fi
-    echo "file_pie=$(grep -c 'file pie opened' "$log") $(cprop PieOpen) $(cprop Hub) widget=$(( $(grep -c 'widget pie open at' "$log") - widget_before ))" >>"$r"
+    echo "file_pie=$(( $(grep -c 'file pie opened' "$log") - fp_before )) $(cprop PieOpen) $(cprop Hub) widget=$(( $(grep -c 'widget pie open at' "$log") - widget_before ))" >>"$r"
     # Idle, the hub shows the pie's title (the file). Only once the pointer has
     # left the hub and come back is it aimed, and reads "Home".
     echo "file_pie_for=$(grep 'file pie asked for' "$log" | tail -n 1 | sed 's/.*: //')" >>"$r"
@@ -277,7 +293,7 @@ if [ -n "$TT_CONTEXTPIES" ] && [ -x "$TT_CONTEXTPIES" ]; then
     # How: as a ring around the icon (context pies' ShowFileActionsAround),
     # or at its middle with a context pies from before it.
     echo "file_pie_how=$(grep 'file pie opened' "$log" | tail -n 1 | sed 's/.*file pie opened *//')" >>"$r"
-    dbus-send --session --dest=org.ticktock.ContextPies /ContextPies org.ticktock.ContextPies.Dismiss 2>/dev/null
+    dbus-send --session --print-reply --dest=org.ticktock.ContextPies /ContextPies org.ticktock.ContextPies.Dismiss >/dev/null 2>&1
     sleep 0.5
     kill $cp_pid 2>/dev/null
 else
@@ -422,7 +438,8 @@ check '^cards= ?1$' "there is not exactly one Table card"
 check '^card_url= ?desktop:/' "the card does not show the desktop folder"
 check '^card_id= ?true' "the Table does not know its card"
 check '^file_pie=(skipped|1 true hello\.txt( .*)? widget=0)' "a right-click on a file in the Table card did not open its file pie (context pies)"
-check '^(file_pie=skipped|file_pie_for=hello\.txt$)' "the file pie was not asked for hello.txt"
+check '^(file_pie=skipped|file_pie_selection=second\.txt, third\.txt$)' "a right-click on one of two selected files did not open the file pie for both"
+check '^(file_pie=skipped|file_pie_for=hello\.txt$)' "the file pie was not asked for hello.txt alone"
 check '^(file_pie=skipped|file_pie_hub_back=Home( .*)?)$' "the file pie's hub did not read Home after the pointer left it and came back"
 check '^card_removed=1 +0$' "Remove on the card's widget pie did not remove the card"
 check '^cards_after_restart= ?0$' "the removed Table card came back when plasmashell started again"

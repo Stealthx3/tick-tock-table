@@ -270,7 +270,7 @@ if [ -n "$TT_CONTEXTPIES" ] && [ -x "$TT_CONTEXTPIES" ] && [ -n "$icon" ]; then
     sleep 1
     echo "file_pie=$(( $(logged "on Plasma's desktop: file pie opened") - fp )) $(cprop PieOpen) $(cprop Hub) table=$(( $(logged 'Table pie open at') - tp ))" >>"$r"
     echo "file_pie_for=$(grep "on Plasma's desktop: file pie asked for" "$log" | tail -n 1 | sed 's/.*: //')" >>"$r"
-    dbus-send --session --dest=org.ticktock.ContextPies /ContextPies org.ticktock.ContextPies.Dismiss 2>/dev/null
+    dbus-send --session --print-reply --dest=org.ticktock.ContextPies /ContextPies org.ticktock.ContextPies.Dismiss >/dev/null 2>&1
     sleep 0.5
     kill $cp_pid 2>/dev/null
 else

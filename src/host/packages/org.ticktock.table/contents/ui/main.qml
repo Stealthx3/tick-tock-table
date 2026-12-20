@@ -968,6 +968,8 @@ ContainmentItem {
         }
         const model = view.model;
         if (!model.isSelected(row)) {
+            // For this one alone: setSelected() adds to what is selected.
+            model.clearSelection();
             model.setSelected(row);
         }
         const urls = [];
@@ -1133,6 +1135,7 @@ ContainmentItem {
             // job reports file:///…/Desktop/<name>, percent-encoded.
             if (root.fileName(String(model.data(model.index(row, 0), urlRole))) === root.fileName(url)) {
                 view.view.currentIndex = row;
+                model.clearSelection();
                 model.setSelected(row);
                 view.rename();
                 console.info(tableLog, "tick-tock-table: renaming in the Table card:", url);
