@@ -8,7 +8,7 @@
 # tick-tock-controls' notch, PullSettings::notchDistance (src/core/pull.h):
 # how far past the rim a pull must go to run its action, at zoom 1. The only
 # copy here; nothing in the running shell reports it.
-PULL_NOTCH=110
+PULL_NOTCH=150
 # The pie's rim at zoom 1 (tick-tock-pie-engine, Metrics::radius), and the
 # sessions' one virtual output.
 PULL_RIM=150
