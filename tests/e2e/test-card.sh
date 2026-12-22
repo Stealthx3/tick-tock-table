@@ -232,27 +232,37 @@ if [ -n "$TT_CONTEXTPIES" ] && [ -x "$TT_CONTEXTPIES" ]; then
     done
     cprop() { dbus-send --session --print-reply=literal --dest=org.ticktock.ContextPies /ContextPies org.freedesktop.DBus.Properties.Get string:org.ticktock.ContextPies "string:$1" 2>&1 | tr -s ' \n' ' ' | sed 's/^ *variant *//; s/^[a-z]* //; s/ *$//'; }
     # The card's file item has a point once the card has laid its items out:
-    # wait (up to 15 s) for a "card items:" line that names hello.txt.
-    at=""
+    # wait (up to 15 s) for a "card items:" line that names hello.txt, and
+    # second.txt and third.txt for the selection below. third.txt came with
+    # the paste: on a slow machine the card lays it out after the paste job
+    # has reported, so an earlier line has no point for it.
+    item_at() { echo "$items" | tr ';' '\n' | sed -n "s/^ *$1@//p" | head -n 1; }
+    at=""; one=""; two=""
     for i in $(seq 1 75); do
         items=$(grep 'card items:' "$log" | tail -n 1 | sed 's/.*card items: //')
-        at=$(echo "$items" | tr ';' '\n' | sed -n 's/^ *hello.txt@//p' | head -n 1)
-        [ -n "$at" ] && break
+        at=$(item_at hello.txt); one=$(item_at second.txt); two=$(item_at third.txt)
+        [ -n "$at" ] && [ -n "$one" ] && [ -n "$two" ] && break
         sleep 0.2
     done
     # Two other files selected with Ctrl: a right-click on one of them is for
     # both. Then the right-click on hello.txt, which is not selected, is for
     # it alone (Trash would take the others along).
-    item_at() { echo "$items" | tr ';' '\n' | sed -n "s/^ *$1@//p" | head -n 1; }
-    one=$(item_at second.txt); two=$(item_at third.txt)
     fp_before=$(grep -c 'file pie opened' "$log")
-    if [ -n "$one" ] && [ -n "$two" ]; then
+    asked_before=$(grep -c 'file pie asked for' "$log")
+    if [ -z "$one" ] || [ -z "$two" ]; then
+        missing="no point for second.txt or third.txt in: $items"
+    else
+        missing=""
         "$TT_FAKE" move "${one%,*}" "${one#*,}" sleep 400 click left sleep 400 \
             keydown 29 sleep 100 move "${two%,*}" "${two#*,}" sleep 400 click left sleep 200 keyup 29 sleep 400 click right
         waitcount 'file pie opened' "$fp_before" || true
         sleep 1
     fi
-    echo "file_pie_selection=$(grep 'file pie asked for' "$log" | tail -n 1 | sed 's/.*: //')" >>"$r"
+    if [ -n "$missing" ]; then
+        echo "file_pie_selection=($missing)" >>"$r"
+    else
+        echo "file_pie_selection=$(grep 'file pie asked for' "$log" | tail -n "+$((asked_before + 1))" | tail -n 1 | sed 's/.*: //')" >>"$r"
+    fi
     dbus-send --session --print-reply --dest=org.ticktock.ContextPies /ContextPies org.ticktock.ContextPies.Dismiss >/dev/null 2>&1
     for i in $(seq 1 25); do [ "$(cprop PieOpen)" = false ] && break; sleep 0.2; done
     sleep 0.5
