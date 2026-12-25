@@ -1558,17 +1558,17 @@ ContainmentItem {
                     // decision, 2026-12-10): from the moment the hold is
                     // reached until it is let go, the widget scales up a
                     // little over a soft shadow, and drops back on release.
-                    // With reduced motion ([Animation] AllEffects off) only
+                    // With reduced motion (Plasma's animation speed off) only
                     // the shadow, no scale. PLACEHOLDER values (no theme key
                     // for a lift yet): 1.04 times, a 120 ms ease, the shadow
                     // in the theme's shadow colour, blurred and 6 px down.
                     readonly property bool lifted: holdDrag.heldItem === container
-                    readonly property real liftScale: lifted && PieEngine.AnimationSpeed.allEffects > 0 ? 1.04 : 1
+                    readonly property real liftScale: lifted && Host.TableSettings.allEffects > 0 ? 1.04 : 1
                     scale: liftScale
                     transformOrigin: Item.Center
                     Behavior on scale {
                         NumberAnimation {
-                            duration: 120 * PieEngine.AnimationSpeed.allEffects
+                            duration: 120 * Host.TableSettings.allEffects
                             easing.type: Easing.OutCubic
                         }
                     }
@@ -1582,7 +1582,7 @@ ContainmentItem {
                         shadowVerticalOffset: 6
                     }
                     onLiftedChanged: console.info(tableLog, "tick-tock-table: widget", widgetId, lifted ? "lifted, scale" : "set down, scale",
-                                                  lifted && PieEngine.AnimationSpeed.allEffects > 0 ? 1.04 : 1, "shadow", lifted)
+                                                  lifted && Host.TableSettings.allEffects > 0 ? 1.04 : 1, "shadow", lifted)
 
                     Rectangle {
                         anchors.fill: parent

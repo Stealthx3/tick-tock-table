@@ -9,8 +9,6 @@
 #include <KConfigGroup>
 #include <KSharedConfig>
 
-#include <animationspeed.h>
-
 TableSettings::TableSettings(QObject *parent)
     : QObject(parent)
 {
@@ -37,6 +35,12 @@ TableSettings::TableSettings(QObject *parent)
         } else if (group.name() == QLatin1String("Animation")) {
             Q_EMIT changed();
         }
+    });
+    // Plasma's global animation speed (kdeglobals) too: a change there is a
+    // change of every speed here.
+    connect(&m_speed, &PlasmaSpeed::changed, this, [this] {
+        qCInfo(lcTable) << "tick-tock-table: animation speed changed: all effects now" << m_speed.allEffects();
+        Q_EMIT changed();
     });
     m_held = current();
 }
@@ -100,12 +104,15 @@ bool TableSettings::overlaySummonPieSlice() const
     return TableConfig::overlaySummonPieSlice();
 }
 
+double TableSettings::allEffectsFactor() const
+{
+    return m_speed.allEffects();
+}
+
 double TableSettings::speedFactor(const QString &key) const
 {
-    const KSharedConfig::Ptr config = KSharedConfig::openConfig(QStringLiteral("ticktockrc"));
-    config->reparseConfiguration();
-    return ticktock::table::speedFactor(config->group(QStringLiteral("Table")).readEntry(key, QString()).toStdString(),
-                                        config->group(QStringLiteral("Animation")).readEntry("AllEffects", QString()).toStdString());
+    m_speed.reparse();
+    return m_speed.speedFactor(key);
 }
 
 QStringList TableSettings::pieLayout(const QString &pie) const

@@ -7,6 +7,12 @@
 
 #include "tableconfig.h"
 
+#include <summonkey.h>
+
+#include <KConfigGroup>
+#include <KGlobalAccel>
+#include <KSharedConfig>
+
 #include <QDBusConnection>
 #include <QDBusMessage>
 #include <QDBusReply>
@@ -96,9 +102,56 @@ bool OverlayRouter::refused(bool (*on)(), const char *key) const
     return true;
 }
 
+bool OverlayRouter::keyRefused(const QString &shortcut) const
+{
+    // A summon that is off still closes what is up.
+    if (anyShown()) {
+        return false;
+    }
+    // Read afresh: another process may have written it.
+    const KSharedConfig::Ptr config = KSharedConfig::openConfig(u"ticktockrc"_s);
+    config->reparseConfiguration();
+    const KConfigGroup table = config->group(u"Table"_s);
+    std::optional<bool> userKey;
+    if (table.hasKey("OverlaySummonKey")) {
+        userKey = table.readEntry("OverlaySummonKey", true);
+    }
+    const bool moved = table.readEntry("OverlaySummonKeyMovedToPlasma", false);
+    // Plasma's binding matters only when the Table's own key does not decide;
+    // ask kglobalaccel only then (a synchronous D-Bus call).
+    std::optional<bool> bound;
+    if (!userKey || moved) {
+        bound = shortcutBound(shortcut);
+    }
+    if (ticktock::table::keySummonOn(userKey, moved, bound)) {
+        return false;
+    }
+    if (userKey && !moved) {
+        qCInfo(lcTable) << "tick-tock-table: overlay summon ignored: off in [Table] OverlaySummonKey";
+    } else {
+        qCInfo(lcTable) << "tick-tock-table: overlay summon ignored: the shortcut is unbound in Plasma's Shortcuts";
+    }
+    return true;
+}
+
+std::optional<bool> OverlayRouter::shortcutBound(const QString &shortcut) const
+{
+    // kglobalaccel's current keys for plasmashell's "activate widget <id>",
+    // where Plasma's Shortcuts (System Settings) or the applet put them. Empty
+    // (or only empty sequences) is unbound. Read-only: the Table never writes
+    // kglobalshortcutsrc.
+    const QList<QKeySequence> keys = KGlobalAccel::self()->globalShortcut(u"plasmashell"_s, shortcut);
+    for (const QKeySequence &key : keys) {
+        if (!key.isEmpty()) {
+            return true;
+        }
+    }
+    return false;
+}
+
 void OverlayRouter::shortcutPressed(const QString &, const QString &shortcut, qlonglong)
 {
-    if (!isOurs(shortcut) || refused(&TableConfig::overlaySummonKey, "OverlaySummonKey")) {
+    if (!isOurs(shortcut) || keyRefused(shortcut)) {
         return;
     }
     // The same key press also reaches the applet as its activation, in
@@ -129,9 +182,9 @@ void OverlayRouter::shortcutReleased(const QString &, const QString &shortcut, q
     }
 }
 
-void OverlayRouter::activated(int)
+void OverlayRouter::activated(int appletId)
 {
-    if (refused(&TableConfig::overlaySummonKey, "OverlaySummonKey")) {
+    if (keyRefused(u"activate widget %1"_s.arg(appletId))) {
         return;
     }
     // The press already seen through kglobalaccel's signal, or a key repeat

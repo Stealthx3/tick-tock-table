@@ -12,6 +12,8 @@
 #include <QStringList>
 #include <qqmlregistration.h>
 
+#include "plasmaspeed.h"
+
 #include <KConfigWatcher>
 
 class TableSettings : public QObject
@@ -23,6 +25,10 @@ class TableSettings : public QObject
     Q_PROPERTY(bool overlaySummonPieSlice READ overlaySummonPieSlice NOTIFY changed)
     /// [Table] TableCardShared: one Table card for every screen, not one each.
     Q_PROPERTY(bool tableCardShared READ tableCardShared NOTIFY changed)
+    /// The all-effects speed factor: Plasma's kdeglobals [KDE]
+    /// AnimationDurationFactor, else the old [Animation] AllEffects until it
+    /// is moved to Plasma, else 1. 0 is reduced motion.
+    Q_PROPERTY(double allEffects READ allEffectsFactor NOTIFY changed)
 
 public:
     explicit TableSettings(QObject *parent = nullptr);
@@ -43,6 +49,8 @@ public:
     Q_INVOKABLE bool wallpaperPerDesktopNow();
     /// OverlaySummonPieSlice, as the Table pie opens.
     Q_INVOKABLE bool overlaySummonPieSliceNow();
+
+    double allEffectsFactor() const;
 
     /// The factor for the effect with this [Table] speed key
     /// (WidgetOverlaySpeed, WallpaperChangeSpeed), read afresh.
@@ -70,5 +78,6 @@ private:
     void reread();
 
     KConfigWatcher::Ptr m_watcher;
+    mutable PlasmaSpeed m_speed;
     Held m_held;
 };
