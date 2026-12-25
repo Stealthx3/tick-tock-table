@@ -13,7 +13,8 @@
 #      holding Plasma's own menu; the Menu key and a touch press and hold
 #      open it too; New ▸ Folder lands on the desktop, named in place;
 #   4. a right-click on a file icon opens context pies' file pie for it, not
-#      the Table pie (with context pies' host in the build).
+#      the Table pie (with context pies' host in the build); pushed off the
+#      icon to fit on screen, it aims nothing until the pointer moves.
 #
 # Usage: test-plasma-desktop.sh <qml import and plugin path> <staged share dir>
 #                               <shell package dir> <table shell files dir>
@@ -269,11 +270,26 @@ if [ -n "$TT_CONTEXTPIES" ] && [ -x "$TT_CONTEXTPIES" ] && [ -n "$icon" ]; then
     "$TT_FAKE" move "${icon%,*}" "${icon#*,}" sleep 400 click right
     waitcount "on Plasma's desktop: file pie opened" "$fp" || true
     sleep 1
-    # Whose pie it is: its root's label. Not the hub: the pie fits on the
-    # screen, so by the icon in the corner it opens away from the pointer,
-    # and the session's held pointer rests on a slice, which the hub names.
+    # Whose pie it is: its root's label.
     echo "file_pie=$(( $(logged "on Plasma's desktop: file pie opened") - fp )) $(cprop PieOpen) $(cprop MenuDocument | sed 's/.*"menu":{"id":"[^"]*","label":"\([^"]*\)".*/\1/') table=$(( $(logged 'Table pie open at') - tp ))" >>"$r"
     echo "file_pie_for=$(grep "on Plasma's desktop: file pie asked for" "$log" | tail -n 1 | sed 's/.*: //')" >>"$r"
+    # The pie fits on the screen: the ring around the icon in the top corner
+    # is pushed down off it, and the session's held pointer, on the icon,
+    # rests on one of its slices. Moved to fit, the pie aims nothing until the
+    # pointer moves (the maintainer, 2026-12-25): the hub names the file.
+    # Then 4 px across the slice (around the pie's centre, so the pointer
+    # stays as far from it): that slice is aimed, and the hub names it.
+    center=$(cprop PieCenter)
+    rest=$(cprop Hub | sed 's/ ·.*//')
+    ix=${icon%,*}; iy=${icon#*,}
+    to=$(awk -v x="$ix" -v y="$iy" -v c="$center" 'BEGIN {
+        split(c, a, ","); dx = x - a[1]; dy = y - a[2]; d = sqrt(dx * dx + dy * dy); if (d < 1) d = 1
+        tx = -4 * dy / d; ty = 4 * dx / d
+        if (x + tx < 0 || y + ty < 0) { tx = -tx; ty = -ty }
+        printf "%d %d %d", x + tx + (tx < 0 ? -0.5 : 0.5), y + ty + (ty < 0 ? -0.5 : 0.5), d + 0.5 }')
+    "$TT_FAKE" move ${to% *} sleep 500
+    moved=$(cprop Hub | sed 's/ ·.*//')
+    echo "file_pie_aim=$center from=$icon distance=${to##* } rest=$rest moved=$moved slices=$(cprop Slices)" >>"$r"
     dbus-send --session --print-reply --dest=org.ticktock.ContextPies /ContextPies org.ticktock.ContextPies.Dismiss >/dev/null 2>&1
     sleep 0.5
     kill $cp_pid 2>/dev/null
@@ -325,6 +341,14 @@ check '^renamed=1$' "New ▸ Folder was not named in place in Plasma's folder vi
 check '^created=ab hello\.txt $' "New ▸ Folder did not land in ~/Desktop under the typed name"
 check '^file_pie=(skipped|1 true hello\.txt( .*)? table=0)' "a right-click on a file icon did not open its file pie (context pies), or opened the Table pie"
 check '^(file_pie=skipped|file_pie_for=hello\.txt$)' "the file pie was not asked for hello.txt"
+if grep -q '^file_pie=1 ' "$home/result" 2>/dev/null; then
+    check '^file_pie_aim=[0-9]+,[0-9]+ from=[0-9]+,[0-9]+ distance=[0-9]+ rest=hello\.txt moved=' "the file pie, moved to fit on screen, aimed the slice under the resting pointer before it moved"
+    aim=$(sed -n 's/^file_pie_aim=.* moved=\(.*\) slices=\(.*\)$/\1|\2/p' "$home/result")
+    case "|${aim#*|}|" in
+        *"|${aim%%|*}|"*) [ -n "${aim%%|*}" ] && [ "${aim%%|*}" != hello.txt ] || { echo "FAIL: moving the pointer on the file pie did not aim a slice"; ok=0; } ;;
+        *) echo "FAIL: moving the pointer on the file pie did not aim a slice"; ok=0 ;;
+    esac
+fi
 check '^alive=yes$' "plasmashell did not live through the test"
 if [ "$ok" = 1 ]; then
     echo "ok: on Plasma's own desktop, the Table pie opens on bare desktop (right-click, Menu, touch hold) and a file icon keeps its file pie"
