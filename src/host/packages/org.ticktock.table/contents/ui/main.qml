@@ -1301,16 +1301,47 @@ ContainmentItem {
     /// on the Dell after a login, though the Table is shown) counts as the
     /// first: only a Table on a later screen leaves it to the first. layout.js sets it only when it first lays out the
     /// Table, so an overlay added again later (one removed as a card on the
-    /// Dell) had none. A shortcut an overlay already has is left alone.
+    /// Dell) had none. A shortcut an overlay already has is left alone, and so is
+    /// one kglobalaccel knows with no key (the person unbound it).
     function ensureOverlayShortcut() {
         if (!root.firstScreen || Plasmoid.immutable) {
             return;
         }
-        const out = String(Plasmoid.corona.evaluateScript("var p = '" + root.overlayPlugin + "'; var held = false; "
+        const scriptHead = "var p = '" + root.overlayPlugin + "'; ";
+        // The one-time move of [Table] OverlaySummonKey into Plasma's binding:
+        // false unbinds this Table's own overlay shortcut (nothing else in
+        // Plasma's shortcuts), true leaves it; then the move is marked done
+        // and only Plasma's binding decides.
+        const move = Host.TableSettings.summonKeyMove();
+        if (move === 1) {
+            Plasmoid.corona.evaluateScript(scriptHead + "var ds = desktops(); for (var i = 0; i < ds.length; ++i) { var ws = ds[i].widgets(p); "
+                + "for (var j = 0; j < ws.length; ++j) { ws[j].globalShortcut = ''; } }");
+            console.info(tableLog, "tick-tock-table: widget overlay shortcut unbound: [Table] OverlaySummonKey was off");
+        }
+        if (move !== 0) {
+            Host.TableSettings.markSummonKeyMoved();
+            if (move === 1) {
+                return; // do not bind it again in the same breath
+            }
+        }
+        // Meta+Space only for an overlay whose action kglobalaccel has never
+        // known: one the person unbound in System Settings, Shortcuts, is
+        // known with no key, and stays unbound. Nothing is read or written in
+        // kglobalshortcutsrc but the read.
+        const ids = String(Plasmoid.corona.evaluateScript(scriptHead + "var held = false; var ids = []; "
             + "var ds = desktops(); for (var i = 0; i < ds.length; ++i) { var ws = ds[i].widgets(p); "
-            + "for (var j = 0; j < ws.length; ++j) { if (ws[j].globalShortcut != '') { held = true; } } } "
-            + "var t = desktopById(" + Plasmoid.id + "); if (!held && t && t.widgets(p).length > 0) { "
-            + "t.widgets(p)[0].globalShortcut = 'Meta+Space'; print('set'); }")).trim();
+            + "for (var j = 0; j < ws.length; ++j) { if (ws[j].globalShortcut != '') { held = true; } ids.push(ws[j].id); } } "
+            + "print(held ? 'held' : ids.join(','))")).trim();
+        if (ids === "held" || ids === "") {
+            return;
+        }
+        for (const id of ids.split(",")) {
+            if (Host.TableSettings.overlayShortcutKnown(Number(id))) {
+                return;
+            }
+        }
+        const out = String(Plasmoid.corona.evaluateScript(scriptHead + "var t = desktopById(" + Plasmoid.id + "); "
+            + "if (t && t.widgets(p).length > 0) { t.widgets(p)[0].globalShortcut = 'Meta+Space'; print('set'); }")).trim();
         if (out === "set") {
             console.info(tableLog, "tick-tock-table: widget overlay shortcut Meta+Space set on", root.screenName);
         }
@@ -1558,17 +1589,17 @@ ContainmentItem {
                     // decision, 2026-12-10): from the moment the hold is
                     // reached until it is let go, the widget scales up a
                     // little over a soft shadow, and drops back on release.
-                    // With reduced motion ([Animation] AllEffects off) only
+                    // With reduced motion (Plasma's animation speed off) only
                     // the shadow, no scale. PLACEHOLDER values (no theme key
                     // for a lift yet): 1.04 times, a 120 ms ease, the shadow
                     // in the theme's shadow colour, blurred and 6 px down.
                     readonly property bool lifted: holdDrag.heldItem === container
-                    readonly property real liftScale: lifted && PieEngine.AnimationSpeed.allEffects > 0 ? 1.04 : 1
+                    readonly property real liftScale: lifted && Host.TableSettings.allEffects > 0 ? 1.04 : 1
                     scale: liftScale
                     transformOrigin: Item.Center
                     Behavior on scale {
                         NumberAnimation {
-                            duration: 120 * PieEngine.AnimationSpeed.allEffects
+                            duration: 120 * Host.TableSettings.allEffects
                             easing.type: Easing.OutCubic
                         }
                     }
@@ -1582,7 +1613,7 @@ ContainmentItem {
                         shadowVerticalOffset: 6
                     }
                     onLiftedChanged: console.info(tableLog, "tick-tock-table: widget", widgetId, lifted ? "lifted, scale" : "set down, scale",
-                                                  lifted && PieEngine.AnimationSpeed.allEffects > 0 ? 1.04 : 1, "shadow", lifted)
+                                                  lifted && Host.TableSettings.allEffects > 0 ? 1.04 : 1, "shadow", lifted)
 
                     Rectangle {
                         anchors.fill: parent

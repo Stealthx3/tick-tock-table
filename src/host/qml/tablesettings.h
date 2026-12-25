@@ -12,6 +12,8 @@
 #include <QStringList>
 #include <qqmlregistration.h>
 
+#include "plasmaspeed.h"
+
 #include <KConfigWatcher>
 
 class TableSettings : public QObject
@@ -23,6 +25,10 @@ class TableSettings : public QObject
     Q_PROPERTY(bool overlaySummonPieSlice READ overlaySummonPieSlice NOTIFY changed)
     /// [Table] TableCardShared: one Table card for every screen, not one each.
     Q_PROPERTY(bool tableCardShared READ tableCardShared NOTIFY changed)
+    /// The all-effects speed factor: Plasma's kdeglobals [KDE]
+    /// AnimationDurationFactor, else the old [Animation] AllEffects until it
+    /// is moved to Plasma, else 1. 0 is reduced motion.
+    Q_PROPERTY(double allEffects READ allEffectsFactor NOTIFY changed)
 
 public:
     explicit TableSettings(QObject *parent = nullptr);
@@ -44,9 +50,21 @@ public:
     /// OverlaySummonPieSlice, as the Table pie opens.
     Q_INVOKABLE bool overlaySummonPieSliceNow();
 
+    double allEffectsFactor() const;
+
     /// The factor for the effect with this [Table] speed key
     /// (WidgetOverlaySpeed, WallpaperChangeSpeed), read afresh.
     Q_INVOKABLE double speedFactor(const QString &key) const;
+
+    /// The one-time move of [Table] OverlaySummonKey into Plasma's binding
+    /// (summonkey.h): 0 nothing to do, 1 unbind the overlay's own shortcut
+    /// and then mark moved, 2 only mark moved. Read afresh.
+    Q_INVOKABLE int summonKeyMove() const;
+    /// Writes [Table] OverlaySummonKeyMovedToPlasma=true (Notify).
+    Q_INVOKABLE void markSummonKeyMoved();
+    /// kglobalshortcutsrc already holds plasmashell's "activate widget <id>",
+    /// even with no key: the action was registered once. Read-only.
+    Q_INVOKABLE bool overlayShortcutKnown(int appletId) const;
 
     /// ticktockrc [Layouts] <pie>: the slices as System Settings arranged them,
     /// empty for the default. Read afresh each time, so a change applies to
@@ -70,5 +88,6 @@ private:
     void reread();
 
     KConfigWatcher::Ptr m_watcher;
+    mutable PlasmaSpeed m_speed;
     Held m_held;
 };
