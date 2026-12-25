@@ -73,6 +73,7 @@ dbus-update-activation-environment WAYLAND_DISPLAY QT_QPA_PLATFORM XDG_RUNTIME_D
     XDG_CACHE_HOME XDG_STATE_HOME LIBGL_ALWAYS_SOFTWARE 2>/dev/null
 h="$TT_HOME"; r="$h/result"; log="$h/plasmashell.log"
 . "$TT_E2E/pie.sh"
+hold_pointer # one fake input device for the whole session (pie.sh)
 script() {
     dbus-send --session --print-reply=literal --dest=org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "string:$1" 2>&1 | tr -s ' \n' ' '
 }
@@ -268,7 +269,10 @@ if [ -n "$TT_CONTEXTPIES" ] && [ -x "$TT_CONTEXTPIES" ] && [ -n "$icon" ]; then
     "$TT_FAKE" move "${icon%,*}" "${icon#*,}" sleep 400 click right
     waitcount "on Plasma's desktop: file pie opened" "$fp" || true
     sleep 1
-    echo "file_pie=$(( $(logged "on Plasma's desktop: file pie opened") - fp )) $(cprop PieOpen) $(cprop Hub) table=$(( $(logged 'Table pie open at') - tp ))" >>"$r"
+    # Whose pie it is: its root's label. Not the hub: the pie fits on the
+    # screen, so by the icon in the corner it opens away from the pointer,
+    # and the session's held pointer rests on a slice, which the hub names.
+    echo "file_pie=$(( $(logged "on Plasma's desktop: file pie opened") - fp )) $(cprop PieOpen) $(cprop MenuDocument | sed 's/.*"menu":{"id":"[^"]*","label":"\([^"]*\)".*/\1/') table=$(( $(logged 'Table pie open at') - tp ))" >>"$r"
     echo "file_pie_for=$(grep "on Plasma's desktop: file pie asked for" "$log" | tail -n 1 | sed 's/.*: //')" >>"$r"
     dbus-send --session --print-reply --dest=org.ticktock.ContextPies /ContextPies org.ticktock.ContextPies.Dismiss >/dev/null 2>&1
     sleep 0.5

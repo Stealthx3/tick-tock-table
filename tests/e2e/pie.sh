@@ -57,10 +57,14 @@ pie_slice() {
 # compression), and the seat's loss of the pointer, in the same batch, throws
 # it away: the pie then waits for a release that never comes
 # (tick-tock-shell#157, Ubuntu 26.10). With the holder, the calls only move
-# and click.
+# and click. Every session that sends input calls it once, before plasmashell
+# starts, so plasmashell binds its pointer once; the holder goes when the
+# session script exits, however it exits.
 hold_pointer() {
+    [ -n "${pointer_holder:-}" ] && return 0
     "$TT_FAKE" sleep 600000 &
     pointer_holder=$!
+    trap release_pointer EXIT
 }
 release_pointer() {
     [ -n "${pointer_holder:-}" ] && kill "$pointer_holder" 2>/dev/null
