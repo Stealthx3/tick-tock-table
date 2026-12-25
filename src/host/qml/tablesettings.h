@@ -48,6 +48,11 @@ public:
     /// (WidgetOverlaySpeed, WallpaperChangeSpeed), read afresh.
     Q_INVOKABLE double speedFactor(const QString &key) const;
 
+    /// Opens System Settings > Workspace > Table (kcm_ticktock_table):
+    /// `systemsettings kcm_ticktock_table`, else `kcmshell6 kcm_ticktock_table`.
+    /// False when neither program is installed.
+    Q_INVOKABLE bool openSystemSettings() const;
+
     /// ticktockrc [Layouts] <pie>: the slices as System Settings arranged them,
     /// empty for the default. Read afresh each time, so a change applies to
     /// the next pie.
