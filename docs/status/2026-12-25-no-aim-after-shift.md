@@ -4,7 +4,7 @@
 
 - **Change (test only):** `e2e.plasma-desktop`, step 4, after the file pie opens with the session's held pointer on hello.txt's icon: the hub must still name the file (`rest=hello.txt`, nothing aimed). Then the pointer moves 4 px across the slice, around the ring's centre so it stays as far from it, and the hub must name one of the pie's slices. The result line `file_pie_aim=` gives the pie's centre, the icon, their distance and both hub names.
 - **Needs the pin moved together:** with the pie engine before tick-tock-pie-engine#139 the new check fails (the hub names the slice at once). tick-tock-shell moves both pins in one round.
-- **Runs:** the whole-shell build (tick-tock-shell main, each component at its main, with this branch, tick-tock-pie-engine#139 and the same day's themes branch), in the shell CI's Ubuntu 26.04 and 26.10 images (podman): `e2e.plasma-desktop` passes 5 of 5 runs per image, each with `rest=hello.txt moved=Open` (the ring's middle 122 px below the icon). With the engine before #139 it fails, `rest=Open`. The full ctest once per image: every table test passes.
+- **Runs:** the whole-shell build (tick-tock-shell main, each component at its main, with this branch, tick-tock-pie-engine#139 and the same day's themes branch), in the shell CI's Ubuntu 26.04 and 26.10 images (podman): `e2e.plasma-desktop` passes 5 of 5 runs per image, each with `rest=hello.txt moved=Open` (the ring's middle 122 px below the icon). With an engine that leaves rings as on main, it failed in both images with `rest=Open`. The full ctest once per image: every table test passes.
 - **Users:** not affected by this PR; the pie engine's change is the one users see.
 
 Open points: none. Interface needs: none.
