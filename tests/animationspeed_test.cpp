@@ -65,5 +65,12 @@ int main()
     // A binding that could not be asked counts as bound.
     CHECK(keySummonOn(std::nullopt, false, std::nullopt));
 
+    // The one-time move: absent or moved does nothing; false unbinds; true marks only.
+    CHECK(keyMove(std::nullopt, false) == KeyMove::None);
+    CHECK(keyMove(false, true) == KeyMove::None);
+    CHECK(keyMove(true, true) == KeyMove::None);
+    CHECK(keyMove(false, false) == KeyMove::Unbind);
+    CHECK(keyMove(true, false) == KeyMove::MarkOnly);
+
     return failures == 0 ? 0 : 1;
 }

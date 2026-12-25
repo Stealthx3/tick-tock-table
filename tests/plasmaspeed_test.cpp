@@ -6,6 +6,7 @@
 // XDG_CONFIG_HOME, and follows a change of it live.
 
 #include "plasmaspeed.h"
+#include "summonkeyconfig.h"
 
 #include <KConfig>
 #include <KConfigGroup>
@@ -44,6 +45,7 @@ private Q_SLOTS:
     {
         QFile::remove(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + QStringLiteral("/ticktockrc"));
         QFile::remove(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + QStringLiteral("/kdeglobals"));
+        QFile::remove(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + QStringLiteral("/kglobalshortcutsrc"));
     }
 
     void plasmaKeyWins()
@@ -84,6 +86,31 @@ private Q_SLOTS:
         PlasmaSpeed s;
         QCOMPARE(s.speedFactor(QStringLiteral("WidgetOverlaySpeed")), 2.0);
         QCOMPARE(s.speedFactor(QStringLiteral("WallpaperChangeSpeed")), 0.0);
+    }
+    void summonKeyMoveIsOneTimeAndKeepsTheKey()
+    {
+        using ticktock::table::KeyMove;
+        QCOMPARE(SummonKeyConfig::pendingMove(), KeyMove::None);
+        setTicktock(QStringLiteral("Table"), QStringLiteral("OverlaySummonKey"), QStringLiteral("false"));
+        QCOMPARE(SummonKeyConfig::pendingMove(), KeyMove::Unbind);
+        SummonKeyConfig::markMoved();
+        QCOMPARE(SummonKeyConfig::pendingMove(), KeyMove::None);
+        KConfig c(QStringLiteral("ticktockrc"));
+        QVERIFY(c.group(QStringLiteral("Table")).hasKey("OverlaySummonKey")); // never deleted
+        QVERIFY(c.group(QStringLiteral("Table")).readEntry("OverlaySummonKeyMovedToPlasma", false));
+        setTicktock(QStringLiteral("Table"), QStringLiteral("OverlaySummonKeyMovedToPlasma"), QString());
+        setTicktock(QStringLiteral("Table"), QStringLiteral("OverlaySummonKey"), QStringLiteral("true"));
+        QCOMPARE(SummonKeyConfig::pendingMove(), KeyMove::MarkOnly);
+    }
+    void shortcutKnownEvenWhenUnbound()
+    {
+        QVERIFY(!SummonKeyConfig::shortcutKnown(QStringLiteral("activate widget 7")));
+        {
+            KConfig c(QStringLiteral("kglobalshortcutsrc"), KConfig::SimpleConfig);
+            c.group(QStringLiteral("plasmashell")).writeEntry("activate widget 7", QStringLiteral("none,Meta+Space,Activate Widget"));
+        }
+        QVERIFY(SummonKeyConfig::shortcutKnown(QStringLiteral("activate widget 7")));
+        QVERIFY(!SummonKeyConfig::shortcutKnown(QStringLiteral("activate widget 8")));
     }
     void liveChangeOfKdeglobals()
     {

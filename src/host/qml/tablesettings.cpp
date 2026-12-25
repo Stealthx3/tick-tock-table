@@ -6,6 +6,8 @@
 #include "tableconfig.h"
 #include "tablelog.h"
 
+#include "summonkeyconfig.h"
+
 #include <KConfigGroup>
 #include <KSharedConfig>
 
@@ -113,6 +115,22 @@ double TableSettings::speedFactor(const QString &key) const
 {
     m_speed.reparse();
     return m_speed.speedFactor(key);
+}
+
+int TableSettings::summonKeyMove() const
+{
+    return static_cast<int>(SummonKeyConfig::pendingMove());
+}
+
+void TableSettings::markSummonKeyMoved()
+{
+    SummonKeyConfig::markMoved();
+    qCInfo(lcTable) << "tick-tock-table: OverlaySummonKey moved to Plasma's shortcut";
+}
+
+bool TableSettings::overlayShortcutKnown(int appletId) const
+{
+    return SummonKeyConfig::shortcutKnown(QStringLiteral("activate widget %1").arg(appletId));
 }
 
 QStringList TableSettings::pieLayout(const QString &pie) const

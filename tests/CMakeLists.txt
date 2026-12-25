@@ -95,7 +95,8 @@ if(TICKTOCK_BUILD_HOST)
     find_package(KF6 ${KF_MIN_VERSION} REQUIRED COMPONENTS Config)
     find_program(DBUS_RUN_SESSION dbus-run-session)
     add_executable(table_plasmaspeed_test plasmaspeed_test.cpp
-        ${PROJECT_SOURCE_DIR}/src/host/qml/plasmaspeed.cpp ${PROJECT_SOURCE_DIR}/src/host/qml/plasmaspeed.h)
+        ${PROJECT_SOURCE_DIR}/src/host/qml/plasmaspeed.cpp ${PROJECT_SOURCE_DIR}/src/host/qml/plasmaspeed.h
+        ${PROJECT_SOURCE_DIR}/src/host/qml/summonkeyconfig.cpp ${PROJECT_SOURCE_DIR}/src/host/qml/summonkeyconfig.h)
     set_target_properties(table_plasmaspeed_test PROPERTIES AUTOMOC ON)
     target_include_directories(table_plasmaspeed_test PRIVATE ${PROJECT_SOURCE_DIR}/src/host/qml)
     target_link_libraries(table_plasmaspeed_test PRIVATE TickTock::TableCore Qt6::Test KF6::ConfigCore)

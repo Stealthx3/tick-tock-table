@@ -29,4 +29,19 @@ inline bool keySummonOn(std::optional<bool> userKey, bool movedToPlasma, std::op
     return boundInPlasma.value_or(true);
 }
 
+/// The one-time move of [Table] OverlaySummonKey into Plasma's binding.
+enum class KeyMove {
+    None, ///< nothing to move: the key is absent or already moved.
+    Unbind, ///< the key is false: unbind the overlay's own shortcut, then mark moved.
+    MarkOnly, ///< the key is true: leave the binding as it is, mark moved.
+};
+
+inline KeyMove keyMove(std::optional<bool> userKey, bool movedToPlasma)
+{
+    if (!userKey || movedToPlasma) {
+        return KeyMove::None;
+    }
+    return *userKey ? KeyMove::MarkOnly : KeyMove::Unbind;
+}
+
 } // namespace ticktock::table

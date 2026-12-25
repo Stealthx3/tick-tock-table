@@ -56,6 +56,16 @@ public:
     /// (WidgetOverlaySpeed, WallpaperChangeSpeed), read afresh.
     Q_INVOKABLE double speedFactor(const QString &key) const;
 
+    /// The one-time move of [Table] OverlaySummonKey into Plasma's binding
+    /// (summonkey.h): 0 nothing to do, 1 unbind the overlay's own shortcut
+    /// and then mark moved, 2 only mark moved. Read afresh.
+    Q_INVOKABLE int summonKeyMove() const;
+    /// Writes [Table] OverlaySummonKeyMovedToPlasma=true (Notify).
+    Q_INVOKABLE void markSummonKeyMoved();
+    /// kglobalshortcutsrc already holds plasmashell's "activate widget <id>",
+    /// even with no key: the action was registered once. Read-only.
+    Q_INVOKABLE bool overlayShortcutKnown(int appletId) const;
+
     /// ticktockrc [Layouts] <pie>: the slices as System Settings arranged them,
     /// empty for the default. Read afresh each time, so a change applies to
     /// the next pie.
