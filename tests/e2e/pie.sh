@@ -45,3 +45,24 @@ pie_slice() {
     fi
     echo "${pie_at%,*} ${pie_at#*,} $pie_angle"
 }
+
+# hold_pointer: keeps one fake input device connected until release_pointer,
+# as a computer keeps its mouse. The nested KWin has no input device of its
+# own, and each $TT_FAKE call adds one and takes it away again, so without a
+# holder the seat gains and loses its pointer (and keyboard) with every call,
+# and plasmashell's Qt drops its wl_pointer each time, with any event it has
+# not handed on yet. When plasmashell's GUI thread is held up across a click
+# (a busy CI runner), the press and the release arrive in one batch, Qt keeps
+# the release back for the next turn of its event loop (pointer frame
+# compression), and the seat's loss of the pointer, in the same batch, throws
+# it away: the pie then waits for a release that never comes
+# (tick-tock-shell#157, Ubuntu 26.10). With the holder, the calls only move
+# and click.
+hold_pointer() {
+    "$TT_FAKE" sleep 600000 &
+    pointer_holder=$!
+}
+release_pointer() {
+    [ -n "${pointer_holder:-}" ] && kill "$pointer_holder" 2>/dev/null
+    pointer_holder=""
+}

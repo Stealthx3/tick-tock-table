@@ -84,6 +84,7 @@ start_shell() {
         sleep 1
     done
 }
+hold_pointer
 start_shell
 echo "layout=$answer" >>"$r"
 waitlog "widget overlay ready" 20
@@ -145,6 +146,7 @@ echo "plugin_after_restart=$(plugin)" >>"$r"
 
 kill $pid 2>/dev/null
 wait $pid 2>/dev/null
+release_pointer
 exit 0
 SESSION
 chmod +x "$home/session.sh"
@@ -171,8 +173,8 @@ if [ "$ok" = 1 ]; then
     echo "ok: the dial is the first wallpaper, keeps the hour, comes back from the Wallpaper ring and yields to a chosen wallpaper"
     exit 0
 fi
-echo "--- plasmashell (tick-tock lines and errors)"
-grep -E "tick-tock|qml|QML|error|Error|warn" "$home/plasmashell.log" "$home/plasmashell.log.first" 2>/dev/null | grep -v "^$" | tail -n 40
+echo "--- plasmashell (tick-tock lines, presses and releases, errors)"
+grep -E "tick-tock|ticktock.input: [a-z-]+ (press|release) |qml|QML|error|Error|warn" "$home/plasmashell.log" "$home/plasmashell.log.first" 2>/dev/null | grep -v "^$" | tail -n 50
 echo "--- kwin"; grep -v '^dbus-daemon' "$home/kwin.log" | tail -n 10
 failed=1
 exit 1
