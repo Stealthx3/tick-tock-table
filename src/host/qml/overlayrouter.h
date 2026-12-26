@@ -27,6 +27,7 @@
 #include <QObject>
 #include <QPointer>
 #include <QTimer>
+#include <optional>
 #include <qqmlregistration.h>
 
 class QQmlEngine;
@@ -82,6 +83,13 @@ private:
     bool isOurs(const QString &shortcut) const;
     /// True when this summon would open the overlay and is off ([Table]).
     bool refused(bool (*on)(), const char *key) const;
+    /// True when the key summon of this shortcut ("activate widget <id>")
+    /// would open the overlay and is off: [Table] OverlaySummonKey when the
+    /// user's file holds it and it was not moved to Plasma (one more release),
+    /// else unbound in Plasma's Shortcuts.
+    bool keyRefused(const QString &shortcut) const;
+    /// Whether kglobalaccel holds a key for plasmashell's shortcut.
+    std::optional<bool> shortcutBound(const QString &shortcut) const;
     bool anyShown() const;
     /// The overlay's Table is in the activity in use (its `current`).
     static bool isCurrent(QObject *overlay);

@@ -6,13 +6,13 @@
 #include "tableconfig.h"
 #include "tablelog.h"
 
+#include "summonkeyconfig.h"
+
 #include <KConfigGroup>
 #include <KSharedConfig>
 
 #include <QProcess>
 #include <QStandardPaths>
-
-#include <animationspeed.h>
 
 TableSettings::TableSettings(QObject *parent)
     : QObject(parent)
@@ -40,6 +40,12 @@ TableSettings::TableSettings(QObject *parent)
         } else if (group.name() == QLatin1String("Animation")) {
             Q_EMIT changed();
         }
+    });
+    // Plasma's global animation speed (kdeglobals) too: a change there is a
+    // change of every speed here.
+    connect(&m_speed, &PlasmaSpeed::changed, this, [this] {
+        qCInfo(lcTable) << "tick-tock-table: animation speed changed: all effects now" << m_speed.allEffects();
+        Q_EMIT changed();
     });
     m_held = current();
 }
@@ -103,12 +109,31 @@ bool TableSettings::overlaySummonPieSlice() const
     return TableConfig::overlaySummonPieSlice();
 }
 
+double TableSettings::allEffectsFactor() const
+{
+    return m_speed.allEffects();
+}
+
 double TableSettings::speedFactor(const QString &key) const
 {
-    const KSharedConfig::Ptr config = KSharedConfig::openConfig(QStringLiteral("ticktockrc"));
-    config->reparseConfiguration();
-    return ticktock::table::speedFactor(config->group(QStringLiteral("Table")).readEntry(key, QString()).toStdString(),
-                                        config->group(QStringLiteral("Animation")).readEntry("AllEffects", QString()).toStdString());
+    m_speed.reparse();
+    return m_speed.speedFactor(key);
+}
+
+int TableSettings::summonKeyMove() const
+{
+    return static_cast<int>(SummonKeyConfig::pendingMove());
+}
+
+void TableSettings::markSummonKeyMoved()
+{
+    SummonKeyConfig::markMoved();
+    qCInfo(lcTable) << "tick-tock-table: OverlaySummonKey moved to Plasma's shortcut";
+}
+
+bool TableSettings::overlayShortcutKnown(int appletId) const
+{
+    return SummonKeyConfig::shortcutKnown(QStringLiteral("activate widget %1").arg(appletId));
 }
 
 bool TableSettings::openSystemSettings() const

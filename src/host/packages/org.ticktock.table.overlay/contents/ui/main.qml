@@ -63,7 +63,7 @@ ContainmentItem {
 
     // The motion studies' guesses, doubled for the default speed: the dim and
     // the widgets come in 140 ms, and sink and fade faster, in 120 ms. Scaled
-    // by [Table] WidgetOverlaySpeed, else [Animation] AllEffects.
+    // by [Table] WidgetOverlaySpeed, else Plasma's animation speed.
     readonly property int riseMs: 280
     readonly property int fallMs: 240
 

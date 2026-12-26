@@ -38,6 +38,11 @@ add_executable(table_screens_test screens_test.cpp)
 target_link_libraries(table_screens_test PRIVATE TickTock::TableCore)
 add_test(NAME tick-tock-table.core.screens COMMAND table_screens_test)
 
+# The animation speed (Plasma's key first) and the overlay's key summon rule.
+add_executable(table_animationspeed_test animationspeed_test.cpp)
+target_link_libraries(table_animationspeed_test PRIVATE TickTock::TableCore)
+add_test(NAME tick-tock-table.core.animationspeed COMMAND table_animationspeed_test)
+
 # The renderer's QML type gives the same document as the core.
 if(TICKTOCK_BUILD_RENDERER)
     find_package(Qt6 ${QT_MIN_VERSION} REQUIRED COMPONENTS QuickTest)
@@ -80,6 +85,25 @@ if(TICKTOCK_BUILD_HOST)
     target_link_libraries(table_overlay_shield_test PRIVATE Qt6::Quick Qt6::Test)
     add_test(NAME tick-tock-table.host.overlay-shield COMMAND table_overlay_shield_test)
     set_tests_properties(tick-tock-table.host.overlay-shield PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+endif()
+
+# The Table reads Plasma's animation speed through KConfig, live. Run in a
+# session bus of its own (dbus-run-session) where there is one: the live step
+# needs the change notification; without a bus it skips that step.
+if(TICKTOCK_BUILD_HOST)
+    find_package(Qt6 ${QT_MIN_VERSION} REQUIRED COMPONENTS Test)
+    find_package(KF6 ${KF_MIN_VERSION} REQUIRED COMPONENTS Config)
+    find_program(DBUS_RUN_SESSION dbus-run-session)
+    add_executable(table_plasmaspeed_test plasmaspeed_test.cpp
+        ${PROJECT_SOURCE_DIR}/src/host/qml/plasmaspeed.cpp ${PROJECT_SOURCE_DIR}/src/host/qml/plasmaspeed.h
+        ${PROJECT_SOURCE_DIR}/src/host/qml/summonkeyconfig.cpp ${PROJECT_SOURCE_DIR}/src/host/qml/summonkeyconfig.h)
+    set_target_properties(table_plasmaspeed_test PROPERTIES AUTOMOC ON)
+    target_include_directories(table_plasmaspeed_test PRIVATE ${PROJECT_SOURCE_DIR}/src/host/qml)
+    target_link_libraries(table_plasmaspeed_test PRIVATE TickTock::TableCore Qt6::Test KF6::ConfigCore)
+    add_test(NAME tick-tock-table.host.plasmaspeed COMMAND ${DBUS_RUN_SESSION} $<TARGET_FILE:table_plasmaspeed_test>)
+    if(NOT DBUS_RUN_SESSION)
+        set_tests_properties(tick-tock-table.host.plasmaspeed PROPERTIES DISABLED TRUE)
+    endif()
 endif()
 
 # The exit check, end to end (e2e/test-table.sh): in a headless nested KWin,
