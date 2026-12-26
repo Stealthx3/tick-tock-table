@@ -483,7 +483,8 @@ ContainmentItem {
             break;
         }
         case "table.settings":
-            Plasmoid.internalAction("configure").trigger();
+            // The Table's settings are System Settings > Workspace > Table.
+            Host.TableSettings.openSystemSettings();
             break;
         case "table.wallpaper":
             root.wallpaperAction(args.do);

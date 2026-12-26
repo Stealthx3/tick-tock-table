@@ -11,6 +11,9 @@
 #include <KConfigGroup>
 #include <KSharedConfig>
 
+#include <QProcess>
+#include <QStandardPaths>
+
 TableSettings::TableSettings(QObject *parent)
     : QObject(parent)
 {
@@ -131,6 +134,21 @@ void TableSettings::markSummonKeyMoved()
 bool TableSettings::overlayShortcutKnown(int appletId) const
 {
     return SummonKeyConfig::shortcutKnown(QStringLiteral("activate widget %1").arg(appletId));
+}
+
+bool TableSettings::openSystemSettings() const
+{
+    for (const QString &program : {QStringLiteral("systemsettings"), QStringLiteral("kcmshell6")}) {
+        if (QStandardPaths::findExecutable(program).isEmpty()) {
+            continue;
+        }
+        qCInfo(lcTable) << "tick-tock-table: opening the Table's settings with" << program;
+        if (QProcess::startDetached(program, {QStringLiteral("kcm_ticktock_table")})) {
+            return true;
+        }
+    }
+    qCWarning(lcTable) << "tick-tock-table: neither systemsettings nor kcmshell6 could be started";
+    return false;
 }
 
 QStringList TableSettings::pieLayout(const QString &pie) const

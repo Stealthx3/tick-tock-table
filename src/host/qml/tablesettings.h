@@ -56,6 +56,10 @@ public:
     /// (WidgetOverlaySpeed, WallpaperChangeSpeed), read afresh.
     Q_INVOKABLE double speedFactor(const QString &key) const;
 
+    /// Opens System Settings > Workspace > Table (kcm_ticktock_table):
+    /// `systemsettings kcm_ticktock_table`, else `kcmshell6 kcm_ticktock_table`.
+    /// False when neither program is installed.
+    Q_INVOKABLE bool openSystemSettings() const;
     /// The one-time move of [Table] OverlaySummonKey into Plasma's binding
     /// (summonkey.h): 0 nothing to do, 1 unbind the overlay's own shortcut
     /// and then mark moved, 2 only mark moved. Read afresh.
