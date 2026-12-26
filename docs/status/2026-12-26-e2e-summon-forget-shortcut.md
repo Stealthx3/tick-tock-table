@@ -1,0 +1,10 @@
+# e2e summon: shortcut checks after the binding rule (2026-12-26, branch `test/e2e-summon-forget-shortcut`)
+
+`e2e.summon` found no holder for Meta+Space after the restart on the mains of 2026-12-26. On Ubuntu it also failed both screen-number checks (`late_a`, `late_b`); Arch skips those. Cause: since #143, an overlay whose "activate widget <id>" action kglobalaccel knows with no key stays unbound, because that is how a person's unbinding in System Settings, Shortcuts looks. The test cleared the shortcuts with `globalShortcut = ""`, which leaves exactly that state. The product works as #143 intends. The tests stood for something else.
+
+- **Restart check (test changed):** it stands for the Dell after a reboot (2026-12-05), whose overlay had been added again under an id kglobalaccel never knew. Now, with plasmashell down, the test asks kglobalaccel to forget the overlays' actions (`org.kde.KGlobalAccel.unregister`), and a new check `forgot_shortcuts` says it did. The restart then gives Meta+Space back. Forgetting while plasmashell runs is not faithful: plasmashell still holds the actions as registered, so a key it sets afterwards never reaches kglobalaccel. The helper's comment says so.
+- **Screen-number checks (test changed):** these no longer clear the shortcut. Meta+Space must keep exactly one holder while a Table loses its screen number and gets it back. With a live plasmashell, the case of no holder at all is now only a person's unbinding, which must stay unbound. An overlay that kglobalaccel never knew gets Meta+Space as soon as it is added (`shortcut_back`) or at start (the restart check).
+- **Runs:** the whole-shell build (tick-tock-shell main, every component at its main of 2026-12-26, this branch as table) in the shell CI's Ubuntu 26.04 image (podman, `libkf6globalaccel-dev` added). `e2e.summon` passes, with `late_a`/`late_b` run, not skipped. Not run on the 26.10 image.
+- **Build-dep:** main needs KF6 GlobalAccel since #143. tick-tock-shell#163 adds it to the shell's CI lists, debian/control and the Fedora spec.
+
+Open points: none. Interface needs: none.

@@ -256,6 +256,22 @@ echo "shortcut_back=$(script 'var s = ""; var ds = desktops(); for (var i = 0; i
 # KWin and Plasma do that (the Arch container's Plasma 6.8 keeps the Tables on
 # their screens; there the step is skipped, not failed). Each state is waited
 # for, not slept through.
+# The overlays' shortcuts cleared, and kglobalaccel made to forget their
+# actions ("activate widget <id>"), as for an overlay it never knew; $forgot
+# counts the actions it let go. Forget only with plasmashell down: while it
+# runs, it still holds the actions as registered, and a key it sets later
+# never reaches kglobalaccel.
+clear_shortcuts() {
+    overlay_ids=$(script 'var s = ""; var ds = desktops(); for (var i = 0; i < ds.length; ++i) { var w = ds[i].widgets("org.ticktock.table.overlay"); for (var j = 0; j < w.length; ++j) { s += w[j].id + " "; w[j].globalShortcut = ""; } } print(s)')
+}
+forget_shortcuts() {
+    forgot=0
+    for id in $overlay_ids; do
+        dbus-send --session --print-reply=literal --dest=org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel.unregister \
+            string:plasmashell "string:activate widget $id" 2>/dev/null | grep -q true && forgot=$((forgot + 1))
+    done
+    sleep 1 # kglobalaccel writes kglobalshortcutsrc a moment later
+}
 sc() { script 'var s = ""; var ds = desktops(); for (var i = 0; i < ds.length; ++i) { var w = ds[i].widgets("org.ticktock.table.overlay"); s += ds[i].screen + ":"; for (var j = 0; j < w.length; ++j) { s += String(w[j].globalShortcut); } s += ","; } print(s)' | tr -d ' '; }
 waitsc() { # grep -E pattern, seconds: 0 when the Tables' state matches in time
     for i in $(seq 1 $(($2 * 2))); do sc | grep -Eq "$1" && return 0; sleep 0.5; done; return 1
@@ -265,7 +281,11 @@ waitsc() { # grep -E pattern, seconds: 0 when the Tables' state matches in time
 # screen at x >= 1280.
 sidebyside() { kscreen-doctor output.Virtual-0.position.0,0 output.Virtual-1.position.1280,0 >>"$h/kscreen.log" 2>&1; }
 echo "late_0=$(sc)" >>"$r"
-script 'var ds = desktops(); for (var i = 0; i < ds.length; ++i) { var w = ds[i].widgets("org.ticktock.table.overlay"); for (var j = 0; j < w.length; ++j) { w[j].globalShortcut = ""; } }' >/dev/null
+# Meta+Space stays where it is: it keeps one holder while a Table loses its
+# screen number and gets it back. (Until tick-tock-table#143 the step cleared
+# the shortcuts first, for the Table to set it again; an action kglobalaccel
+# knows with no key is now a person's unbinding and stays unbound, and an
+# overlay with none that kglobalaccel never knew is the restart check below.)
 kscreen-doctor output.Virtual-0.disable >>"$h/kscreen.log" 2>&1
 lost=0
 if waitsc '(^|,)-1:' 10; then
@@ -301,10 +321,17 @@ overlay Summon ""
 sleep 3
 echo "places_after=$(shownset)" >>"$r"
 # A saved overlay with no shortcut (the Dell after a reboot, 2026-12-05): the
-# restart below must give Meta+Space back.
-script 'var ds = desktops(); for (var i = 0; i < ds.length; ++i) { var w = ds[i].widgets("org.ticktock.table.overlay"); for (var j = 0; j < w.length; ++j) { w[j].globalShortcut = ""; } }' >/dev/null
+# restart below must give Meta+Space back. On the Dell the overlay had been
+# added again, under an id kglobalaccel had never known. Clearing the shortcut
+# here leaves its action known with no key, which is a person unbinding it in
+# System Settings, Shortcuts (Plasma's binding decides since
+# tick-tock-table#143, and that one stays unbound): with plasmashell down,
+# kglobalaccel forgets the action too.
+clear_shortcuts
 sleep 1
 kill $pid; wait $pid 2>/dev/null
+forget_shortcuts
+echo "forgot_shortcuts=$forgot" >>"$r"
 # The layout as the Dell had it: saved under the 0x0 key (the Table had no
 # screen when it was laid out), none for the real screen size.
 cfg="$h/config/plasma-org.ticktock.desktop-appletsrc"
@@ -486,6 +513,7 @@ check '^late_b=(skipped|([^M,]*:,)*[^M,]*:Meta\+Space,([^M,]*:,)*$)' "Meta+Space
 check '^places_before=1$' "the widgets were not laid out the same on both Tables"
 check '^places_after=1$' "the widgets moved when a Table lost its screen and got it back, or in the overlay"
 check '^seeded_0x0=[1-9]' "the saved layout could not be set up for the restart check"
+check '^forgot_shortcuts=[1-9]' "kglobalaccel did not forget the overlays' shortcuts before the restart check"
 check '^restart_places=1$' "widgets saved under the 0x0 key were packed into the corner after a restart"
 check '^restart_shortcut=Meta\+Space$' "a restart with a saved overlay and no shortcut did not give Meta+Space back"
 check '^restart_summon=alive shown 0$' "after a restart, summoning the overlay crashed plasmashell or overflowed its stack"
