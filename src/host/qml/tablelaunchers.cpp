@@ -126,6 +126,26 @@ bool TableLaunchers::AddLauncher(const QString &app)
     return added.toBool();
 }
 
+bool TableLaunchers::askClicked(const char *method, const QString &app)
+{
+    QVariant answer;
+    return m_clicked && QMetaObject::invokeMethod(m_clicked, method, Q_RETURN_ARG(QVariant, answer), Q_ARG(QVariant, appId(app))) && answer.toBool();
+}
+
+bool TableLaunchers::CanRemoveLauncher(const QString &app)
+{
+    return askClicked("canRemoveLauncher", app);
+}
+
+bool TableLaunchers::RemoveLauncher(const QString &app)
+{
+    if (askClicked("removeLauncher", app)) {
+        return true;
+    }
+    qCInfo(lcTable) << "tick-tock-table: RemoveLauncher: nothing removed for" << app;
+    return false;
+}
+
 bool TableLaunchers::ShowWidgetPie(const QString &app)
 {
     for (const QPointer<QObject> &t : std::as_const(m_tables)) {
@@ -152,12 +172,13 @@ bool TableLaunchers::ShowTablePieAt(int x, int y)
     return false;
 }
 
-bool TableLaunchers::showAppPie(const QString &app, const QPointF &globalPos)
+bool TableLaunchers::showAppPie(QObject *table, const QString &app, const QPointF &globalPos)
 {
     QDBusConnection bus = QDBusConnection::sessionBus();
     if (!bus.interface() || !bus.interface()->isServiceRegistered(ContextPies)) {
         return false;
     }
+    m_clicked = table;
     callAppPie(u"ShowLauncherActions"_s, appId(app), globalPos.toPoint());
     return true;
 }

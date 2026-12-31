@@ -14,7 +14,8 @@
 #      open it too; New ▸ Folder lands on the desktop, named in place;
 #   4. a right-click on a file icon opens context pies' file pie for it, not
 #      the Table pie (with context pies' host in the build); pushed off the
-#      icon to fit on screen, it aims nothing until the pointer moves.
+#      icon to fit on screen, it aims nothing until the pointer moves;
+#   5. RemoveLauncher takes a right-clicked app launcher off it.
 #
 # Usage: test-plasma-desktop.sh <qml import and plugin path> <staged share dir>
 #                               <shell package dir> <table shell files dir>
@@ -66,6 +67,15 @@ cp "$SHELLFILES/layout.js" "$SHELLFILES/defaults" "$pkg/contents/"
 printf 'XDG_DESKTOP_DIR="%s/Desktop"\n' "$home" >"$home/config/user-dirs.dirs"
 mkdir -p "$home/Desktop"
 echo hello >"$home/Desktop/hello.txt"
+# An app for AddLauncher (as in test-card.sh).
+mkdir -p "$home/data/applications" "$home/config/menus"
+for menu in applications.menu "${XDG_MENU_PREFIX:-plasma-}applications.menu"; do
+    cat >"$home/config/menus/$menu" <<'MENU'
+<!DOCTYPE Menu PUBLIC "-//freedesktop//DTD Menu 1.0//EN" "http://www.freedesktop.org/standards/menu-spec/1.0/menu.dtd">
+<Menu><Name>Applications</Name><DefaultAppDirs/><Include><All/></Include></Menu>
+MENU
+done
+printf '[Desktop Entry]\nType=Application\nName=TT Test App\nExec=true\nIcon=utilities-terminal\n' >"$home/data/applications/tt-test-app.desktop"
 
 cat >"$home/session.sh" <<'SESSION'
 #!/bin/sh
@@ -74,6 +84,7 @@ dbus-update-activation-environment WAYLAND_DISPLAY QT_QPA_PLATFORM XDG_RUNTIME_D
     XDG_CACHE_HOME XDG_STATE_HOME LIBGL_ALWAYS_SOFTWARE 2>/dev/null
 h="$TT_HOME"; r="$h/result"; log="$h/plasmashell.log"
 . "$TT_E2E/pie.sh"
+. "$TT_E2E/launchers.sh"
 hold_pointer # one fake input device for the whole session (pie.sh)
 script() {
     dbus-send --session --print-reply=literal --dest=org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "string:$1" 2>&1 | tr -s ' \n' ' '
@@ -293,6 +304,18 @@ if [ -n "$TT_CONTEXTPIES" ] && [ -x "$TT_CONTEXTPIES" ] && [ -n "$icon" ]; then
     dbus-send --session --print-reply --dest=org.ticktock.ContextPies /ContextPies org.ticktock.ContextPies.Dismiss >/dev/null 2>&1
     sleep 0.5
     kill $cp_pid 2>/dev/null
+    wait $cp_pid 2>/dev/null
+
+    # 5. An app's launcher here: right-clicked, RemoveLauncher takes it off.
+    start_contextpies
+    table_call AddLauncher tt-test-app >/dev/null
+    sleep 2
+    echo "remove_from=$(launchers_on)" >>"$r"
+    echo "remove_not_clicked=$(table_call RemoveLauncher tt-test-app)" >>"$r"
+    echo "remove_click=$(click_launcher tt-test-app)" >>"$r"
+    dismiss_pie
+    echo "remove_done=$(table_call RemoveLauncher tt-test-app) $(launchers_on)" >>"$r"
+    stop_contextpies
 else
     echo "file_pie=skipped (no context pies host, or no icon)" >>"$r"
 fi
@@ -348,6 +371,12 @@ if grep -q '^file_pie=1 ' "$home/result" 2>/dev/null; then
         *"|${aim%%|*}|"*) [ -n "${aim%%|*}" ] && [ "${aim%%|*}" != hello.txt ] || { echo "FAIL: moving the pointer on the file pie did not aim a slice"; ok=0; } ;;
         *) echo "FAIL: moving the pointer on the file pie did not aim a slice"; ok=0 ;;
     esac
+fi
+if ! grep -q '^file_pie=skipped' "$home/result" 2>/dev/null; then
+    check '^remove_from=tt-test-app$' "AddLauncher did not put the launcher on Plasma's desktop"
+    check '^remove_not_clicked=boolean false$' "RemoveLauncher took off a launcher that was not right-clicked"
+    check '^remove_click=yes$' "a right-click on the launcher on Plasma's desktop did not open its app-icon pie"
+    check '^remove_done=boolean true none$' "RemoveLauncher did not take the right-clicked launcher off Plasma's desktop"
 fi
 check '^alive=yes$' "plasmashell did not live through the test"
 if [ "$ok" = 1 ]; then
