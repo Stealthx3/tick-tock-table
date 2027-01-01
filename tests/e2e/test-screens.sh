@@ -6,13 +6,15 @@
 # virtual outputs side by side:
 #   1. plasmashell puts a Table on each screen;
 #   2. the widget pie's Other screen moves a widget to the other screen's
-#      Table (rule 2.39);
+#      Table (rule 2.39); with context pies' host, an app has a launcher on
+#      each screen, and RemoveLauncher takes off only the right-clicked one;
 #   3. the Table pie's Screens slice applies Only this, Extend, Mirror and
 #      Extend again through libkscreen, and the compositor takes each layout.
 #
-# Usage: as test-table.sh.
+# Usage: as test-table.sh, and last, optional, <tick-tock-context-pies>.
 set -u
 QMLPATH="$1"; STAGE="$2"; SHELLPKG="$3"; SHELLFILES="$4"; WIDGET="$5"; FAKE="$6"; MATRIX="$7"
+CONTEXTPIES="${8:-}"
 SHELL_ID=org.ticktock.desktop
 
 if [ -n "${TICKTOCK_TEST_KEEP:-}" ]; then
@@ -57,6 +59,16 @@ JSON
 fi
 cp "$SHELLFILES/layout.js" "$SHELLFILES/defaults" "$pkg/contents/"
 
+# An app for the launchers (as in test-card.sh).
+mkdir -p "$home/data/applications" "$home/config/menus"
+for menu in applications.menu "${XDG_MENU_PREFIX:-plasma-}applications.menu"; do
+    cat >"$home/config/menus/$menu" <<'MENU'
+<!DOCTYPE Menu PUBLIC "-//freedesktop//DTD Menu 1.0//EN" "http://www.freedesktop.org/standards/menu-spec/1.0/menu.dtd">
+<Menu><Name>Applications</Name><DefaultAppDirs/><Include><All/></Include></Menu>
+MENU
+done
+printf '[Desktop Entry]\nType=Application\nName=TT Test App\nExec=true\nIcon=utilities-terminal\n' >"$home/data/applications/tt-test-app.desktop"
+
 cat >"$home/session.sh" <<'SESSION'
 #!/bin/sh
 export QT_QPA_PLATFORM=wayland
@@ -64,6 +76,7 @@ dbus-update-activation-environment WAYLAND_DISPLAY QT_QPA_PLATFORM XDG_RUNTIME_D
     XDG_CACHE_HOME XDG_STATE_HOME LIBGL_ALWAYS_SOFTWARE 2>/dev/null
 h="$TT_HOME"; r="$h/result"; log="$h/plasmashell.log"
 . "$TT_E2E/pie.sh"
+. "$TT_E2E/launchers.sh"
 hold_pointer # one fake input device for the whole session (pie.sh)
 script() {
     dbus-send --session --print-reply=literal --dest=org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "string:$1" 2>&1 | tr -s ' \n' ' '
@@ -115,6 +128,27 @@ flick() {
 echo "moved=$(grep 'tick-tock-table: widget .* to screen' "$log" | tail -n 1 | sed 's/.* to screen //')" >>"$r"
 echo "widgets_after_move=$(script 'print(desktopForScreen(0).widgets("org.ticktock.test.storewidget").length + "," + desktopForScreen(1).widgets("org.ticktock.test.storewidget").length)')" >>"$r"
 
+# The same app's launcher on each screen: RemoveLauncher takes off the one
+# right-clicked last, on the second screen, not the first screen's.
+if [ -n "$TT_CONTEXTPIES" ] && [ -x "$TT_CONTEXTPIES" ]; then
+    start_contextpies
+    for s in 0 1; do
+        script 'var w = desktopForScreen('$s').addWidget("org.kde.plasma.icon"); w.currentConfigGroup = ["General"]; w.writeConfig("url", "file://'"$XDG_DATA_HOME"'/applications/tt-test-app.desktop"); w.reloadConfig();' >/dev/null
+    done
+    sleep 2
+    echo "launchers_before=$(launchers_on 0) $(launchers_on 1)" >>"$r"
+    first=$(click_launcher tt-test-app 0)
+    dismiss_pie
+    echo "launchers_clicked=$first $(click_launcher tt-test-app 1)" >>"$r"
+    dismiss_pie
+    echo "launchers_after=$(table_call RemoveLauncher tt-test-app) $(launchers_on 0) $(launchers_on 1)" >>"$r"
+    # The first screen's was right-clicked too, but not last.
+    echo "launchers_again=$(table_call RemoveLauncher tt-test-app) $(launchers_on 0) $(launchers_on 1)" >>"$r"
+    stop_contextpies
+else
+    echo "launchers_before=skipped (no context pies host)" >>"$r"
+fi
+
 # screens MODE: the Table pie on the first screen, a flick and a click on
 # Screens (6 o'clock), then on MODE in the submenu, as the log draws it.
 screens() {
@@ -162,11 +196,11 @@ exit 0
 SESSION
 chmod +x "$home/session.sh"
 
-TT_HOME="$home" TT_E2E="$(cd "$(dirname "$0")" && pwd)" TT_QMLPATH="$QMLPATH" TT_MATRIX="$MATRIX" TT_FAKE="$FAKE" TT_WIDGET="$WIDGET" \
+TT_HOME="$home" TT_E2E="$(cd "$(dirname "$0")" && pwd)" TT_QMLPATH="$QMLPATH" TT_MATRIX="$MATRIX" TT_FAKE="$FAKE" TT_WIDGET="$WIDGET" TT_CONTEXTPIES="$CONTEXTPIES" \
 XDG_CONFIG_HOME="$home/config" XDG_DATA_HOME="$home/data" XDG_CACHE_HOME="$home/cache" XDG_STATE_HOME="$home/state" \
 XDG_RUNTIME_DIR="$home/runtime" XDG_DATA_DIRS="$home/share:$STAGE:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}" \
 KWIN_WAYLAND_NO_PERMISSION_CHECKS=1 LIBGL_ALWAYS_SOFTWARE=1 \
-    timeout 200 dbus-run-session -- kwin_wayland --virtual --output-count 2 --width 1280 --height 800 --no-lockscreen \
+    timeout 230 dbus-run-session -- kwin_wayland --virtual --output-count 2 --width 1280 --height 800 --no-lockscreen \
     --exit-with-session "$home/session.sh" >"$home/kwin.log" 2>&1
 
 echo "--- result"; cat "$home/result" 2>/dev/null
@@ -185,6 +219,12 @@ check '^tables= ?org.ticktock.table@0,org.ticktock.table@1$' "plasmashell did no
 check '^screens_start=[^ ]+ on 0,0 1280x800( primary)?; [^ ]+ on 1280,0 1280x800( primary)?$' "the Table did not read the two screens side by side"
 check '^moved=[^ ]+ moved$' "Other screen did not move the widget"
 check '^widgets_after_move= ?0,1$' "the widget is not on the other screen's Table"
+if ! grep -q '^launchers_before=skipped' "$home/result" 2>/dev/null; then
+    check '^launchers_before=tt-test-app tt-test-app$' "the test app does not have a launcher on each screen"
+    check '^launchers_clicked=yes yes$' "a right-click on a launcher did not open its app-icon pie"
+    check '^launchers_after=boolean true tt-test-app none$' "RemoveLauncher did not take off the second screen's launcher alone"
+    check '^launchers_again=boolean false tt-test-app none$' "a second RemoveLauncher took the first screen's launcher off"
+fi
 check '^screens_submenu=mirror@[0-9]+,extend@[0-9]+,arrange@[0-9]+,only-this@[0-9]+$' "Screens did not open Mirror, Extend, Arrange and Only this"
 check '^only_this=now [^ ]+ on 0,0 1280x800 primary; [^ ]+ off$|^only_this=now [^ ]+ off; [^ ]+ on 0,0 1280x800 primary$' "Only this did not leave only the first screen on"
 check '^doctor_only_this=(1|none)$' "kscreen-doctor does not see one output enabled after Only this"

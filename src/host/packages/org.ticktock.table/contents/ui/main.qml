@@ -1093,7 +1093,7 @@ ContainmentItem {
             return false;
         }
         const at = root.mapToGlobal(x, y);
-        if (!Host.TableLaunchers.showAppPie(app, at)) {
+        if (!Host.TableLaunchers.showAppPie(root, app, at)) {
             return false;
         }
         root.appPieContainer = container;
@@ -1112,6 +1112,32 @@ ContainmentItem {
             return false;
         }
         root.openWidgetPie(root.appPieContainer, root.appPieAt.x, root.appPieAt.y, false, root.widgetPieMode());
+        return true;
+    }
+
+    /// CanRemoveLauncher and RemoveLauncher: the launcher of `app` last
+    /// right-clicked here goes off this Table as its widget pie's Remove takes
+    /// it (Plasma's notification can undo it). Its "remove" action, or null
+    /// when there is no such launcher, or with widgets locked.
+    function launcherRemoval(app) {
+        const container = root.appPieContainer;
+        if (Plasmoid.immutable || !container || root.launcherApp(container) !== app) {
+            return null;
+        }
+        const remove = container.applet.plasmoid.internalAction("remove");
+        return remove && remove.enabled ? remove : null;
+    }
+    function canRemoveLauncher(app) {
+        return root.launcherRemoval(app) !== null;
+    }
+    function removeLauncher(app) {
+        const remove = root.launcherRemoval(app);
+        if (!remove) {
+            return false;
+        }
+        console.info(tableLog, "tick-tock-table: RemoveLauncher", app, "on", root.screenName + ": widget", root.appPieContainer.applet.plasmoid.id);
+        root.appPieContainer = null; // gone: a second call needs a new right-click
+        remove.trigger();
         return true;
     }
 

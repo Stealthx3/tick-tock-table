@@ -7,7 +7,9 @@
 #   2. a file dragged from another window onto bare wallpaper adds the card,
 #      Plasma's folder view on ~/Desktop, and lands in ~/Desktop through KIO
 #      (here copied, chosen from KIO's menu);
-#   3. a second file lands in the same card; no second card appears.
+#   3. a second file lands in the same card; no second card appears;
+#   4. of two app launchers, RemoveLauncher takes off the one right-clicked
+#      last, it stays off after a restart, and AddLauncher puts it back.
 #
 # Usage: test-card.sh <qml import path> <staged share dir> <shell package dir>
 #                     <table shell files dir> <table-drag-source>
@@ -80,6 +82,7 @@ for menu in applications.menu "${XDG_MENU_PREFIX:-plasma-}applications.menu"; do
 MENU
 done
 printf '[Desktop Entry]\nType=Application\nName=TT Test App\nExec=true\nIcon=utilities-terminal\n' >"$home/data/applications/tt-test-app.desktop"
+printf '[Desktop Entry]\nType=Application\nName=TT Other App\nExec=true\nIcon=utilities-terminal\n' >"$home/data/applications/tt-other-app.desktop"
 
 cat >"$home/session.sh" <<'SESSION'
 #!/bin/sh
@@ -89,6 +92,7 @@ dbus-update-activation-environment WAYLAND_DISPLAY QT_QPA_PLATFORM XDG_RUNTIME_D
 h="$TT_HOME"; r="$h/result"; log="$h/plasmashell.log"
 . "$TT_E2E/pie.sh"
 . "$TT_E2E/pull.sh"
+. "$TT_E2E/launchers.sh"
 hold_pointer # one fake input device for the whole session (pie.sh)
 script() {
     dbus-send --session --print-reply=literal --dest=org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "string:$1" 2>&1 | tr -s ' \n' ' '
@@ -408,6 +412,57 @@ if [ -n "$TT_CONTEXTPIES" ] && [ -x "$TT_CONTEXTPIES" ] && [ -n "$at" ]; then
     echo "app_pie_widget=$(( $(grep -c 'widget pie open at' "$log") - wp ))" >>"$r"
     "$TT_FAKE" key 1 sleep 300
     kill $cp_pid 2>/dev/null
+    wait $cp_pid 2>/dev/null
+
+    # RemoveLauncher(app), the app-icon pie's way to take a launcher off the
+    # Table (the maintainer, 2026-12-31). A second app's launcher joins the
+    # first; the last right-click was on the first.
+    start_contextpies
+    table_call AddLauncher tt-other-app >/dev/null
+    sleep 2
+    echo "remove_from=$(launchers_on)" >>"$r"
+    echo "remove_not_clicked=$(table_call CanRemoveLauncher tt-other-app) $(table_call RemoveLauncher tt-other-app) $(launchers_on)" >>"$r"
+    echo "remove_click=$(click_launcher tt-other-app)" >>"$r"
+    dismiss_pie
+    # With widgets locked nothing goes; unlocked, that launcher does, once.
+    script 'desktops()[0].locked = true' >/dev/null
+    echo "remove_locked=$(table_call CanRemoveLauncher tt-other-app) $(table_call RemoveLauncher tt-other-app) $(launchers_on)" >>"$r"
+    script 'desktops()[0].locked = false' >/dev/null
+    echo "remove_first_app=$(table_call RemoveLauncher tt-test-app) $(launchers_on)" >>"$r"
+    echo "remove_done=$(table_call CanRemoveLauncher tt-other-app) $(table_call RemoveLauncher tt-other-app.desktop) $(launchers_on)" >>"$r"
+    echo "remove_again=$(table_call RemoveLauncher tt-other-app) $(launchers_on)" >>"$r"
+    stop_contextpies
+    # Still gone when plasmashell starts again; Add to Table puts it back.
+    sleep 1
+    kill $pid 2>/dev/null
+    wait $pid 2>/dev/null
+    mv "$log" "$log.second"
+    QML_IMPORT_PATH="$TT_QMLPATH" TICKTOCK_INPUT_MATRIX="$TT_MATRIX" QT_FORCE_STDERR_LOGGING=1 QT_LOGGING_RULES="js.debug=true;org.ticktock.table.info=true;qml.debug=true;org.ticktock.input.debug=true" \
+        plasmashell --no-respawn -p org.ticktock.desktop >"$log" 2>&1 &
+    pid=$!
+    waitlog "the Table is ready" 90
+    waitlog "widgets shown" 10
+    echo "remove_restart=$(launchers_on)" >>"$r"
+    echo "remove_put_back=$(table_call AddLauncher tt-other-app) $(launchers_on)" >>"$r"
+    # The same through the pie, once context pies has the slice: Remove (a
+    # click), then Remove from Table, pulled past the rim (rule 2.14).
+    sleep 2
+    start_contextpies
+    click_launcher tt-other-app >/dev/null
+    at=$(slice_point id:remove) && "$TT_FAKE" move $at sleep 300 click left sleep 800
+    if at=$(slice_point id:remove-from-table); then
+        # shellcheck disable=SC2086 # numbers
+        "$TT_FAKE" move $at sleep 300 click left sleep 600
+        echo "remove_pie_click=$(launchers_on)" >>"$r"
+        center=$(dbus-send --session --print-reply=literal --dest=org.ticktock.ContextPies /ContextPies org.freedesktop.DBus.Properties.Get string:org.ticktock.ContextPies string:LevelCenter 2>&1 | tr -d ' \n' | sed 's/^variant//')
+        # shellcheck disable=SC2046 # its arguments
+        "$TT_FAKE" $(pull_args "${center%,*}" "${center#*,}" 180)
+        for i in $(seq 1 25); do [ "$(launchers_on)" = tt-test-app ] && break; sleep 0.2; done
+        echo "remove_pie_pull=$(launchers_on)" >>"$r"
+    else
+        echo "remove_pie_pull=skipped (this context pies has no Remove from Table)" >>"$r"
+    fi
+    stop_contextpies
 else
     echo "app_pie=skipped (no context pies host)" >>"$r"
 fi
@@ -422,7 +477,7 @@ TT_HOME="$home" TT_E2E="$(cd "$(dirname "$0")" && pwd)" TT_QMLPATH="$QMLPATH" TT
 XDG_CONFIG_HOME="$home/config" XDG_DATA_HOME="$home/data" XDG_CACHE_HOME="$home/cache" XDG_STATE_HOME="$home/state" \
 XDG_RUNTIME_DIR="$home/runtime" XDG_DATA_DIRS="$home/share:$STAGE:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}" \
 KWIN_WAYLAND_NO_PERMISSION_CHECKS=1 LIBGL_ALWAYS_SOFTWARE=1 \
-    timeout 300 dbus-run-session -- kwin_wayland --virtual --width 1280 --height 800 --no-lockscreen \
+    timeout 390 dbus-run-session -- kwin_wayland --virtual --width 1280 --height 800 --no-lockscreen \
     --exit-with-session "$home/session.sh" >"$home/kwin.log" 2>&1
 
 echo "--- result"; cat "$home/result" 2>/dev/null
@@ -467,6 +522,19 @@ else
     check '^app_pie=(skipped|ShowLauncherActions 0$)' "a right-click on a launcher did not open the app-icon pie alone"
     if ! grep -q '^app_pie=skipped' "$home/result"; then
         check '^app_pie_widget=1$' "More's slice did not open the launcher's widget pie"
+        check '^remove_from=tt-other-app,tt-test-app$' "the Table does not hold the two test launchers"
+        check '^remove_not_clicked=boolean false boolean false tt-other-app,tt-test-app$' "RemoveLauncher took off a launcher that was not the last right-clicked"
+        check '^remove_click=yes$' "a right-click on the second launcher did not open its app-icon pie"
+        check '^remove_locked=boolean false boolean false tt-other-app,tt-test-app$' "RemoveLauncher took off a launcher with widgets locked"
+        check '^remove_first_app=boolean false tt-other-app,tt-test-app$' "RemoveLauncher for the app not right-clicked took a launcher off"
+        check '^remove_done=boolean true boolean true tt-test-app$' "RemoveLauncher did not take off the right-clicked launcher alone"
+        check '^remove_again=boolean false tt-test-app$' "a second RemoveLauncher did not say there is nothing to remove"
+        check '^remove_restart=tt-test-app$' "the removed launcher came back when plasmashell started again"
+        if ! grep -q '^remove_pie_pull=skipped' "$home/result"; then
+            check '^remove_pie_click=tt-other-app,tt-test-app$' "a click on the app-icon pie's Remove from Table took the launcher off (it must be pulled)"
+            check '^remove_pie_pull=tt-test-app$' "the app-icon pie's Remove from Table, pulled past the rim, did not take the right-clicked launcher off"
+        fi
+        check '^remove_put_back=boolean true tt-other-app,tt-test-app$' "AddLauncher did not put the removed launcher back"
     fi
 fi
 check '^cards_after_drop= ?0 1$' "a drop added the removed Table card back, or did not land in ~/Desktop"

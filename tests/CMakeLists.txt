@@ -166,7 +166,7 @@ if(TICKTOCK_BUILD_HOST AND KWIN_WAYLAND_EXECUTABLE AND PLASMASHELL_EXECUTABLE
             $<TARGET_FILE:ticktock-fake-input>
             "$<TARGET_PROPERTY:TickTockInputQml,SOURCE_DIR>/../../data/desktop-release1.json"
             "$<$<TARGET_EXISTS:tick-tock-context-pies>:$<TARGET_FILE:tick-tock-context-pies>>")
-    set_tests_properties(tick-tock-table.e2e.card PROPERTIES LABELS e2e TIMEOUT 360)
+    set_tests_properties(tick-tock-table.e2e.card PROPERTIES LABELS e2e TIMEOUT 450)
 
     # The Table pie on Plasma's own desktop (the maintainer, 2026-12-17): the
     # screen's layout switched to Plasma's Desktop; a right-click on bare
@@ -301,8 +301,9 @@ if(TICKTOCK_BUILD_HOST AND KWIN_WAYLAND_EXECUTABLE AND PLASMASHELL_EXECUTABLE
                 "${TICKTOCK_TABLE_SHELL_FILES_DIR}"
                 "${CMAKE_CURRENT_SOURCE_DIR}/e2e/test-widget"
                 $<TARGET_FILE:ticktock-fake-input>
-                "$<TARGET_PROPERTY:TickTockInputQml,SOURCE_DIR>/../../data/desktop-release1.json")
-        set_tests_properties(tick-tock-table.e2e.screens PROPERTIES LABELS e2e TIMEOUT 240 SKIP_RETURN_CODE 77)
+                "$<TARGET_PROPERTY:TickTockInputQml,SOURCE_DIR>/../../data/desktop-release1.json"
+                "$<$<TARGET_EXISTS:tick-tock-context-pies>:$<TARGET_FILE:tick-tock-context-pies>>")
+        set_tests_properties(tick-tock-table.e2e.screens PROPERTIES LABELS e2e TIMEOUT 270 SKIP_RETURN_CODE 77)
     else()
         message(STATUS "tick-tock-table: no libkscreen; the screens end-to-end test is skipped")
     endif()

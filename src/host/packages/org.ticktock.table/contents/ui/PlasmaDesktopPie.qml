@@ -707,20 +707,27 @@ Item {
         guest.openPie("widget", Host.TableI18n.menu(Table.TablePieMenu.widgetDocument(guest.widgetState(container))), x, y, mode, held);
     }
 
+    /// The desktop file id of the app a launcher widget starts, or "" when it
+    /// starts something else, as on the Table.
+    function launcherApp(container) {
+        const applet = container && container.applet ? container.applet.plasmoid : null;
+        if (!applet || applet.pluginName !== guest.launcherPlugin) {
+            return "";
+        }
+        const name = guest.fileName(String(applet.configuration.url || ""));
+        if (!name.endsWith(".desktop")) {
+            return "";
+        }
+        const id = name.slice(0, -8);
+        return Host.TableLaunchers.desktopFile(id) !== "" ? id : "";
+    }
+
     /// A launcher's right-press: context pies' app-icon pie, as on the Table.
     property Item appPieContainer: null
     property point appPieAt
     function openAppPie(container, x, y) {
-        const applet = container.applet ? container.applet.plasmoid : null;
-        if (!applet || applet.pluginName !== guest.launcherPlugin) {
-            return false;
-        }
-        const name = guest.fileName(String(applet.configuration.url || ""));
-        if (!name.endsWith(".desktop")) {
-            return false;
-        }
-        const app = name.slice(0, -8);
-        if (Host.TableLaunchers.desktopFile(app) === "" || !Host.TableLaunchers.showAppPie(app, guest.mapToGlobal(x, y))) {
+        const app = guest.launcherApp(container);
+        if (app === "" || !Host.TableLaunchers.showAppPie(guest, app, guest.mapToGlobal(x, y))) {
             return false;
         }
         guest.appPieContainer = container;
@@ -735,12 +742,38 @@ Item {
         guest.openWidgetPie(guest.appPieContainer, guest.appPieAt.x, guest.appPieAt.y, false, guest.pieMode("mouse"));
         return true;
     }
+    /// CanRemoveLauncher and RemoveLauncher: the launcher of `app` last
+    /// right-clicked here goes off this desktop as its widget pie's Remove takes
+    /// it (Plasma's notification can undo it). Its "remove" action, or null
+    /// when there is no such launcher, or with widgets locked.
+    function launcherRemoval(app) {
+        const container = guest.appPieContainer;
+        if (guest.containment.immutable || !container || guest.launcherApp(container) !== app) {
+            return null;
+        }
+        const remove = container.applet.plasmoid.internalAction("remove");
+        return remove && remove.enabled ? remove : null;
+    }
+    function canRemoveLauncher(app) {
+        return guest.launcherRemoval(app) !== null;
+    }
+    function removeLauncher(app) {
+        const remove = guest.launcherRemoval(app);
+        if (!remove) {
+            return false;
+        }
+        console.info(tableLog, "tick-tock-table: RemoveLauncher", app, "on Plasma's desktop on", guest.screenName + ": widget", guest.appPieContainer.applet.plasmoid.id);
+        guest.appPieContainer = null; // gone: a second call needs a new right-click
+        remove.trigger();
+        return true;
+    }
     Connections {
         target: Host.TableLaunchers
         function onAppPieShown(opened, how) {
             if (!guest.appPieContainer) {
                 return;
             }
+            console.info(tableLog, "tick-tock-table: on Plasma's desktop: app pie", opened ? "opened by" : "not opened:", how);
             if (!opened && Date.now() - guest.contextPieAskedAt < 6000 && !(pieLoader.item && pieLoader.item.controller.open)) {
                 guest.openWidgetPie(guest.appPieContainer, guest.appPieAt.x, guest.appPieAt.y, false, guest.pieMode("mouse"));
             }
