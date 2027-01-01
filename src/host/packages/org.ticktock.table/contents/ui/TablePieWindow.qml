@@ -105,6 +105,40 @@ Window {
             win.requestActivate();
         }
     }
+    /// The mode of a pie that a finger opens: the touch screen's in the input
+    /// matrix, child rings on a PC handheld and a node chain elsewhere, as with
+    /// an input module that does not say. The host asks as it opens the pie.
+    function modeByFinger() {
+        const mode = typeof pieInput.modeFor === "function" ? pieInput.modeFor("touch-screen") : -1;
+        if (mode !== PieController.ChildRing) {
+            return PieController.NodeChain;
+        }
+        // The press stays with the Table's window, so this surface's input
+        // layer does not see the finger: the pie is told here. And a mouse
+        // left alone under this surface says nothing until it moves.
+        if ("input" in pie) {
+            pie.input = "touch";
+            win.toldFinger = true;
+        }
+        if (typeof pieInput.openedByKey === "function") {
+            pieInput.openedByKey();
+        }
+        return mode;
+    }
+    property bool toldFinger: false
+    /// Another input opens the next pie: a right-press on a widget goes past
+    /// this input layer too, and is not the finger told of before.
+    function forgetFinger() {
+        if (win.toldFinger && pie.input === "touch") {
+            pie.input = "mouse";
+        }
+        win.toldFinger = false;
+    }
+    /// The input used last in the pie was a finger.
+    function usedByFinger() {
+        return pie.input === "touch";
+    }
+
     onActiveChanged: {
         console.info(tableLog, "tick-tock-table: pie window", active ? "active" : "inactive");
         // Lost while the pie is open and not held: ask again, within the
@@ -176,6 +210,7 @@ Window {
         y: Math.round(ringY + ringRadius + gap + height <= win.height - 8 ? ringY + ringRadius + gap : Math.max(8, ringY - ringRadius - gap - height))
     }
     PieInputArea {
+        id: pieInput
         anchors.fill: parent
         controller: controls
         focus: true

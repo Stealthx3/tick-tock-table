@@ -123,6 +123,8 @@ ContainmentItem {
     // old layout comes back after 15 s with no answer, as System Settings'
     // Display page does. Closing the pie is no answer.
     property string screensAsked: ""
+    /// A finger asked for them, in the Table pie: it gets the next one too.
+    property bool screensByFinger: false
     Timer {
         id: screensRevert
         interval: 15000
@@ -153,7 +155,7 @@ ContainmentItem {
         const x = Math.max(0, Math.min(root.width - 1, root.pieAt.x));
         const y = Math.max(0, Math.min(root.height - 1, root.pieAt.y));
         root.pieWidget = null;
-        root.openPie("Screens", JSON.stringify(doc), x, y, root.widgetPieMode(), false);
+        root.openPie("Screens", JSON.stringify(doc), x, y, root.widgetPieMode(), false, root.screensByFinger);
         screensRevert.restart();
     }
 
@@ -197,10 +199,10 @@ ContainmentItem {
     /// Where the Table pie last opened: a card the pie adds goes there.
     property point pieAt: Qt.point(0, 0)
 
-    function openTablePie(x, y, held, mode) {
+    function openTablePie(x, y, held, mode, touch) {
         root.pieWidget = null;
         root.pieAt = Qt.point(x, y);
-        root.openPie("Table", Host.TableI18n.menu(Table.TablePieMenu.document(root.tableState())), x, y, mode, held);
+        root.openPie("Table", Host.TableI18n.menu(Table.TablePieMenu.document(root.tableState())), x, y, mode, held, touch);
     }
 
     /// ShowTablePieAt (org.ticktock.Table, through Host.TableLaunchers): the
@@ -299,9 +301,9 @@ ContainmentItem {
     /// or lifted into the overlay. PLACEHOLDER: always a full pie at the
     /// pointer; the hollow ring around a small widget (atlas p. 74) needs a
     /// pie form the engine does not have yet.
-    function openWidgetPie(container, x, y, held, mode) {
+    function openWidgetPie(container, x, y, held, mode, touch) {
         root.pieWidget = container;
-        root.openPie("widget", Host.TableI18n.menu(Table.TablePieMenu.widgetDocument(root.widgetState(container))), x, y, mode, held);
+        root.openPie("widget", Host.TableI18n.menu(Table.TablePieMenu.widgetDocument(root.widgetState(container))), x, y, mode, held, touch);
     }
 
     /// The mode the widget pie's right-button catcher opens it in: the
@@ -350,15 +352,14 @@ ContainmentItem {
         holdDrag.takeTouch();
         if (plugin === root.cardPlugin || plugin === root.launcherPlugin) {
             contextStroke.begin(root.mapToGlobal(p.x, p.y));
+            root.contextPieByFinger = true;
             if (root.openFilePie(container, p.x, p.y) || root.openAppPie(container, p.x, p.y)) {
                 root.touchStrokeOf = "context";
                 return "stroke";
             }
             contextStroke.cancel(false); // neither: context pies was not asked
         }
-        const area = inputLoader.item;
-        const mode = area && typeof area.modeFor === "function" ? area.modeFor("touch-screen") : -1;
-        root.openWidgetPie(container, p.x, p.y, true, mode >= 0 ? mode : 0);
+        root.openWidgetPie(container, p.x, p.y, true, 0, true);
         root.touchStrokeOf = "pie";
         return "move";
     }
@@ -435,7 +436,7 @@ ContainmentItem {
         return kind === "widget" ? "widget" : "table";
     }
 
-    function openPie(kind, json, x, y, mode, held) {
+    function openPie(kind, json, x, y, mode, held, touch) {
         root.lastPieKind = kind;
         if (!pieLoader.item) {
             console.warn("tick-tock-table: the pie cannot open:", pieLoader.errorString);
@@ -479,6 +480,11 @@ ContainmentItem {
                     console.info(tableLog, "tick-tock-table: desktops strip backdrop: the wallpaper cannot be grabbed");
                 }
             }
+        }
+        if (touch === true) {
+            mode = win.modeByFinger();
+        } else {
+            win.forgetFinger();
         }
         root.loggedDepth = 1; // the first level is logged below, as the pie
         win.strokeHeld = held === true;
@@ -568,6 +574,7 @@ ContainmentItem {
                 KCM.KCMLauncher.openSystemSettings("kcm_kscreen");
             } else if (screenLayout.apply(args.mode)) {
                 root.screensAsked = args.mode;
+                root.screensByFinger = pieLoader.item.usedByFinger();
             } else {
                 console.warn("tick-tock-table: the screens cannot change to", args.mode);
             }
@@ -1063,6 +1070,9 @@ ContainmentItem {
     /// failed one only while the user can still be waiting for it, and not
     /// once another pie has opened.
     property double contextPieAskedAt: 0
+    /// A finger held here asked for it, not a right-press. The widget pie in
+    /// its place, and the one its More opens, are that input's too.
+    property bool contextPieByFinger: false
     function fallbackWanted() {
         return Date.now() - root.contextPieAskedAt < 6000 && !(pieLoader.item && pieLoader.item.controller.open);
     }
@@ -1111,7 +1121,7 @@ ContainmentItem {
         if (!root.appPieContainer || root.launcherApp(root.appPieContainer) !== app) {
             return false;
         }
-        root.openWidgetPie(root.appPieContainer, root.appPieAt.x, root.appPieAt.y, false, root.widgetPieMode());
+        root.openWidgetPie(root.appPieContainer, root.appPieAt.x, root.appPieAt.y, false, root.widgetPieMode(), root.contextPieByFinger);
         return true;
     }
 
@@ -1124,7 +1134,7 @@ ContainmentItem {
             }
             console.info(tableLog, "tick-tock-table: app pie", opened ? "opened by" : "not opened:", how);
             if (!opened && root.fallbackWanted()) {
-                root.openWidgetPie(root.appPieContainer, root.appPieAt.x, root.appPieAt.y, false, root.widgetPieMode());
+                root.openWidgetPie(root.appPieContainer, root.appPieAt.x, root.appPieAt.y, false, root.widgetPieMode(), root.contextPieByFinger);
             }
         }
     }
@@ -1266,7 +1276,7 @@ ContainmentItem {
             console.info(tableLog, "tick-tock-table: file pie", opened ? "opened" : "not opened", error);
             // Context pies could not read the item: the widget pie instead.
             if (!opened && root.filePieContainer && root.fallbackWanted()) {
-                root.openWidgetPie(root.filePieContainer, root.filePieFallback.x, root.filePieFallback.y, false, root.widgetPieMode());
+                root.openWidgetPie(root.filePieContainer, root.filePieFallback.x, root.filePieFallback.y, false, root.widgetPieMode(), root.contextPieByFinger);
             }
             root.filePieContainer = null;
         }
@@ -1707,6 +1717,7 @@ ContainmentItem {
                         // wallpaper.
                         onPressed: mouse => {
                             const p = mapToItem(root, mouse.x, mouse.y);
+                            root.contextPieByFinger = false;
                             // A file or folder in the Table card opens its
                             // file pie (context pies), as in Dolphin.
                             if (root.openFilePie(container, p.x, p.y)) {
@@ -1790,15 +1801,16 @@ ContainmentItem {
                         }
                         const p = inputLoader.item.mapToItem(root, x, y);
                         const widget = root.widgetAt(x, y);
+                        const touch = inputLoader.item.activeInput === "touch-screen";
                         // A finger on a widget that takes no touch itself: its
                         // hold is holdDrag's, like every widget's.
-                        if (widget && inputLoader.item.activeInput === "touch-screen" && holdDrag.touching) {
+                        if (widget && touch && holdDrag.touching) {
                             return;
                         }
                         if (widget) {
-                            root.openWidgetPie(widget, p.x, p.y, held, mode);
+                            root.openWidgetPie(widget, p.x, p.y, held, mode, touch);
                         } else {
-                            root.openTablePie(p.x, p.y, held, mode);
+                            root.openTablePie(p.x, p.y, held, mode, touch);
                         }
                     }
                 }
