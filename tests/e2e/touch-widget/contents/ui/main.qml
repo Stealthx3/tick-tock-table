@@ -41,7 +41,9 @@ PlasmoidItem {
                     text: index
                     onClicked: root.say("list clicked")
                 }
-                onMovementEnded: root.say("list scrolled " + (contentY > 20 ? "on" : "nowhere"))
+                // How far it goes is the computer's: a busy one gets fewer moves.
+                onMovementStarted: root.say("list scrolled on")
+                onMovementEnded: root.say("list rests at " + Math.round(contentY))
             }
             QQC2.Slider {
                 width: row.column

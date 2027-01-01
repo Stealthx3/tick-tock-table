@@ -134,6 +134,12 @@ closeall() {
         [ "${c:-0}" -ge "${o:-0}" ] && break
         "$TT_FAKE" key 1 sleep 600
     done
+    # Until its surface is gone: while it folds away it still takes the touch.
+    for i in $(seq 1 50); do
+        o=$(grep -n ' pie open at' "$log" | tail -n 1 | cut -d: -f1); c=$(grep -n 'pie window hidden' "$log" | tail -n 1 | cut -d: -f1)
+        [ "${c:-0}" -ge "${o:-0}" ] && break
+        sleep 0.2
+    done
     [ -n "${cp_pid:-}" ] || return 0
     dbus-send --session --print-reply --dest=org.ticktock.ContextPies /ContextPies org.ticktock.ContextPies.Dismiss >/dev/null 2>&1
     for i in $(seq 1 25); do [ "$(cprop PieOpen)" = false ] && break; sleep 0.2; done
@@ -172,6 +178,12 @@ if [ -n "$TT_CONTEXTPIES" ] && [ -x "$TT_CONTEXTPIES" ]; then
     mon=$!
     one_stroke=$(dbus-send --session --print-reply --dest=org.ticktock.ContextPies /ContextPies org.freedesktop.DBus.Introspectable.Introspect | grep -c 'ExpectStroke')
     echo "one_stroke=$one_stroke" >>"$r"
+
+    # Its first pie is the slow one, past the Table's 5 s wait for an answer on
+    # a busy computer (which opens the widget pie instead): one before the test.
+    dbus-send --session --print-reply --reply-timeout=60000 --dest=org.ticktock.ContextPies /ContextPies org.ticktock.ContextPies.ShowLauncherActions string:tt-test-app int32:300 int32:300 >/dev/null 2>&1
+    waitpie; sleep 1
+    closeall
 
     # 1. The app icon.
     set -- $(place org.kde.plasma.icon)
