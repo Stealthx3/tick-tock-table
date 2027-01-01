@@ -101,6 +101,8 @@ Item {
         onReverted: (ok, description) => console.info(tableLog, "tick-tock-table: screens reverted", ok ? "to" : "refused; still", description)
     }
     property string screensAsked: ""
+    /// A finger asked for them, in the Table pie: it gets the next one too.
+    property bool screensByFinger: false
     Timer {
         id: screensRevert
         interval: 15000
@@ -128,7 +130,7 @@ Item {
         const x = Math.max(0, Math.min(guest.width - 1, guest.pieAt.x));
         const y = Math.max(0, Math.min(guest.height - 1, guest.pieAt.y));
         guest.pieWidget = null;
-        guest.openPie("Screens", JSON.stringify(doc), x, y, guest.pieMode("mouse"), false);
+        guest.openPie("Screens", JSON.stringify(doc), x, y, guest.pieMode("mouse"), false, guest.screensByFinger);
         screensRevert.restart();
     }
 
@@ -309,7 +311,7 @@ Item {
                 guest.openFromKeyboard(held, mode);
                 return;
             }
-            guest.openTablePie(x, y, held, mode);
+            guest.openTablePie(x, y, held, mode, inputArea.activeInput === "touch-screen");
         }
     }
 
@@ -329,6 +331,7 @@ Item {
         }
         onPressed: mouse => {
             const widget = guest.widgetAt(mouse.x, mouse.y);
+            guest.contextPieByFinger = false;
             if (widget) {
                 if (guest.openAppPie(widget, mouse.x, mouse.y)) {
                     return;
@@ -365,6 +368,7 @@ Item {
             }
             iconHold.takeTouch();
             contextStroke.begin(guest.mapToGlobal(p.x, p.y));
+            guest.contextPieByFinger = true;
             if (file) {
                 guest.openFilePie(p.x, p.y, 0);
                 if (!guest.filePieAsked) {
@@ -372,7 +376,7 @@ Item {
                 }
             } else if (!guest.openAppPie(widget, p.x, p.y)) {
                 contextStroke.cancel(false);
-                guest.openWidgetPie(widget, p.x, p.y, false, guest.pieMode("touch-screen"));
+                guest.openWidgetPie(widget, p.x, p.y, false, 0, true);
             }
             return "stroke";
         }
@@ -430,6 +434,8 @@ Item {
     // ---- the file pie ------------------------------------------------------
 
     property double contextPieAskedAt: 0
+    /// A finger asked for it, as on the Table.
+    property bool contextPieByFinger: false
     property bool filePieAsked: false
     property point filePieAt
 
@@ -602,10 +608,10 @@ Item {
         };
     }
 
-    function openTablePie(x, y, held, mode) {
+    function openTablePie(x, y, held, mode, touch) {
         guest.pieWidget = null;
         guest.pieAt = Qt.point(x, y);
-        guest.openPie("Table", Host.TableI18n.menu(Table.TablePieMenu.document(guest.tableState())), x, y, mode, held);
+        guest.openPie("Table", Host.TableI18n.menu(Table.TablePieMenu.document(guest.tableState())), x, y, mode, held, touch);
     }
 
     /// ShowTablePieAt (org.ticktock.Table): the home pie's Context slice
@@ -702,9 +708,9 @@ Item {
         };
     }
 
-    function openWidgetPie(container, x, y, held, mode) {
+    function openWidgetPie(container, x, y, held, mode, touch) {
         guest.pieWidget = container;
-        guest.openPie("widget", Host.TableI18n.menu(Table.TablePieMenu.widgetDocument(guest.widgetState(container))), x, y, mode, held);
+        guest.openPie("widget", Host.TableI18n.menu(Table.TablePieMenu.widgetDocument(guest.widgetState(container))), x, y, mode, held, touch);
     }
 
     /// A launcher's right-press: context pies' app-icon pie, as on the Table.
@@ -732,7 +738,7 @@ Item {
         if (!guest.appPieContainer) {
             return false;
         }
-        guest.openWidgetPie(guest.appPieContainer, guest.appPieAt.x, guest.appPieAt.y, false, guest.pieMode("mouse"));
+        guest.openWidgetPie(guest.appPieContainer, guest.appPieAt.x, guest.appPieAt.y, false, guest.pieMode("mouse"), guest.contextPieByFinger);
         return true;
     }
     Connections {
@@ -742,14 +748,14 @@ Item {
                 return;
             }
             if (!opened && Date.now() - guest.contextPieAskedAt < 6000 && !(pieLoader.item && pieLoader.item.controller.open)) {
-                guest.openWidgetPie(guest.appPieContainer, guest.appPieAt.x, guest.appPieAt.y, false, guest.pieMode("mouse"));
+                guest.openWidgetPie(guest.appPieContainer, guest.appPieAt.x, guest.appPieAt.y, false, guest.pieMode("mouse"), guest.contextPieByFinger);
             }
         }
     }
 
     // ---- opening the pie and running its actions -------------------------------
 
-    function openPie(kind, json, x, y, mode, held) {
+    function openPie(kind, json, x, y, mode, held, touch) {
         guest.lastPieKind = kind;
         if (!pieLoader.item) {
             console.warn("tick-tock-table: the pie cannot open:", pieLoader.errorString);
@@ -778,6 +784,11 @@ Item {
                     win.backdrop = result.url;
                 }, Qt.size(Math.max(1, Math.round(guest.width / 4)), Math.max(1, Math.round(guest.height / 4))));
             }
+        }
+        if (touch === true) {
+            mode = win.modeByFinger();
+        } else {
+            win.forgetFinger();
         }
         guest.loggedDepth = 1;
         win.strokeHeld = held === true;
@@ -880,6 +891,7 @@ Item {
                 KCM.KCMLauncher.openSystemSettings("kcm_kscreen");
             } else if (screenLayout.apply(args.mode)) {
                 guest.screensAsked = args.mode;
+                guest.screensByFinger = pieLoader.item.usedByFinger();
             }
             break;
         case "table.screens.keep":
