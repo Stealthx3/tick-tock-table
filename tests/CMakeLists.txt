@@ -87,6 +87,18 @@ if(TICKTOCK_BUILD_HOST)
     set_tests_properties(tick-tock-table.host.overlay-shield PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 endif()
 
+# A finger held on a widget, an app icon or a file (rules 2.17, 2.18).
+if(TICKTOCK_BUILD_HOST)
+    add_executable(table_widget_hold_test widget_hold_test.cpp
+        ${PROJECT_SOURCE_DIR}/src/host/qml/widgetholddrag.cpp ${PROJECT_SOURCE_DIR}/src/host/qml/widgetholddrag.h
+        ${PROJECT_SOURCE_DIR}/src/host/qml/tablelog.cpp ${PROJECT_SOURCE_DIR}/src/host/qml/tablelog.h)
+    set_target_properties(table_widget_hold_test PROPERTIES AUTOMOC ON)
+    target_include_directories(table_widget_hold_test PRIVATE ${PROJECT_SOURCE_DIR}/src/host/qml)
+    target_link_libraries(table_widget_hold_test PRIVATE Qt6::Quick Qt6::Test)
+    add_test(NAME tick-tock-table.host.widget-hold COMMAND table_widget_hold_test)
+    set_tests_properties(tick-tock-table.host.widget-hold PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+endif()
+
 # The Table reads Plasma's animation speed through KConfig, live. Run in a
 # session bus of its own (dbus-run-session) where there is one: the live step
 # needs the change notification; without a bus it skips that step.
@@ -219,6 +231,20 @@ if(TICKTOCK_BUILD_HOST AND KWIN_WAYLAND_EXECUTABLE AND PLASMASHELL_EXECUTABLE
             $<TARGET_FILE:table-fake-input>
             "$<TARGET_PROPERTY:TickTockInputQml,SOURCE_DIR>/../../data/desktop-release1.json")
     set_tests_properties(tick-tock-table.e2e.summon PROPERTIES LABELS e2e TIMEOUT 320)
+
+    # A finger held on an app icon, a file and a widget (rules 2.17, 2.18).
+    add_test(NAME tick-tock-table.e2e.touch
+        COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/e2e/test-touch.sh"
+            "${CMAKE_BINARY_DIR}/bin"
+            "${TICKTOCK_TABLE_STAGE_DIR}"
+            "${_shell_package}"
+            "${TICKTOCK_TABLE_SHELL_FILES_DIR}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/e2e/touch-widget"
+            $<TARGET_FILE:ticktock-fake-input>
+            "$<TARGET_PROPERTY:TickTockInputQml,SOURCE_DIR>/../../data/desktop-release1.json"
+            $<TARGET_FILE:table-fake-input>
+            "$<$<TARGET_EXISTS:tick-tock-context-pies>:$<TARGET_FILE:tick-tock-context-pies>>")
+    set_tests_properties(tick-tock-table.e2e.touch PROPERTIES LABELS e2e TIMEOUT 320)
 
     # Preloaded into a process a test crashes on purpose: no core, no DrKonqi.
     add_library(table-no-core MODULE e2e/no-core.c)

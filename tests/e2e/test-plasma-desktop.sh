@@ -44,6 +44,17 @@ fi
 mkdir -p "$home/config" "$home/data" "$home/cache" "$home/state" "$home/runtime" "$home/share/plasma/shells"
 chmod 700 "$home/runtime"
 
+# An app for the touch hold on a launcher, which leaves a line each time it
+# starts; KService finds apps only through an applications menu.
+mkdir -p "$home/data/applications" "$home/config/menus"
+for menu in applications.menu "${XDG_MENU_PREFIX:-plasma-}applications.menu"; do
+    echo '<!DOCTYPE Menu PUBLIC "-//freedesktop//DTD Menu 1.0//EN" "http://www.freedesktop.org/standards/menu-spec/1.0/menu.dtd"><Menu><Name>Applications</Name><DefaultAppDirs/><Include><All/></Include></Menu>' \
+        >"$home/config/menus/$menu"
+done
+printf '#!/bin/sh\necho started >>"%s/launched"\n' "$home" >"$home/app.sh"
+chmod +x "$home/app.sh"; : >"$home/launched"
+printf '[Desktop Entry]\nType=Application\nName=TT Touch App\nExec="%s/app.sh"\nIcon=utilities-terminal\n' "$home" >"$home/data/applications/tt-touch-app.desktop"
+
 pkg="$home/share/plasma/shells/$SHELL_ID"
 if [ -f "$SHELLPKG/metadata.json" ]; then
     cp -r "$SHELLPKG" "$pkg"
@@ -290,6 +301,31 @@ if [ -n "$TT_CONTEXTPIES" ] && [ -x "$TT_CONTEXTPIES" ] && [ -n "$icon" ]; then
     "$TT_FAKE" move ${to% *} sleep 500
     moved=$(cprop Hub | sed 's/ ·.*//')
     echo "file_pie_aim=$center from=$icon distance=${to##* } rest=$rest moved=$moved slices=$(cprop Slices)" >>"$r"
+
+    # A finger held on the same icon: its file pie too, and not Plasma's own
+    # menu, which its folder view opens a little later. Then an app's launcher:
+    # the app's pie, and the app does not start.
+    gone() {
+        dbus-send --session --print-reply --dest=org.ticktock.ContextPies /ContextPies org.ticktock.ContextPies.Dismiss >/dev/null 2>&1
+        for i in $(seq 1 25); do [ "$(cprop PieOpen)" = false ] && break; sleep 0.2; done
+        sleep 0.5
+    }
+    hold_at() { # X Y, until a pie of context pies' is open (up to 15 s)
+        "$TT_FAKE" sleep 150 touch-down 0 "$1" "$2" touch-frame sleep 1200 touch-up 0 touch-frame sleep 300
+        for i in $(seq 1 75); do [ "$(cprop PieOpen)" = true ] && break; sleep 0.2; done
+        sleep 1
+    }
+    gone
+    asked=$(logged "on Plasma's desktop: file pie asked for"); tp=$(logged ' pie open at')
+    hold_at "${icon%,*}" "${icon#*,}"
+    echo "file_touch=$(( $(logged "on Plasma's desktop: file pie asked for") - asked )) $(cprop PieOpen) here=$(( $(logged ' pie open at') - tp )) menu=$(grep "Plasma's menu opened" "$log" | wc -l)" >>"$r"
+    gone
+    dbus-send --session --print-reply --dest=org.kde.plasmashell /org/ticktock/Table org.ticktock.Table.AddLauncher string:tt-touch-app >/dev/null 2>&1
+    sleep 3
+    hold_at $(script 'var g = desktops()[0].widgets("org.kde.plasma.icon")[0].geometry; print(Math.round(g.x + g.width / 2) + " " + Math.round(g.y + g.height / 2))')
+    sleep 1
+    echo "launcher_touch=$(cprop PieOpen) $(cprop Hub | sed 's/ ·.*//') launched=$(wc -l <"$h/launched" | tr -d ' ') here=$(( $(logged ' pie open at') - tp ))" >>"$r"
+    script 'desktops()[0].widgets("org.kde.plasma.icon")[0].remove()' >/dev/null
     dbus-send --session --print-reply --dest=org.ticktock.ContextPies /ContextPies org.ticktock.ContextPies.Dismiss >/dev/null 2>&1
     sleep 0.5
     kill $cp_pid 2>/dev/null
@@ -341,6 +377,8 @@ check '^renamed=1$' "New ▸ Folder was not named in place in Plasma's folder vi
 check '^created=ab hello\.txt $' "New ▸ Folder did not land in ~/Desktop under the typed name"
 check '^file_pie=(skipped|1 true hello\.txt( .*)? table=0)' "a right-click on a file icon did not open its file pie (context pies), or opened the Table pie"
 check '^(file_pie=skipped|file_pie_for=hello\.txt$)' "the file pie was not asked for hello.txt"
+check '^(file_pie=skipped|file_touch=1 true here=0 menu=0$)' "a finger held on a file icon did not open its file pie alone"
+check '^(file_pie=skipped|launcher_touch=true TT Touch App launched=0 here=0$)' "a finger held on an app's launcher did not open the app's pie alone, or started the app"
 if grep -q '^file_pie=1 ' "$home/result" 2>/dev/null; then
     check '^file_pie_aim=[0-9]+,[0-9]+ from=[0-9]+,[0-9]+ distance=[0-9]+ rest=hello\.txt moved=' "the file pie, moved to fit on screen, aimed the slice under the resting pointer before it moved"
     aim=$(sed -n 's/^file_pie_aim=.* moved=\(.*\) slices=\(.*\)$/\1|\2/p' "$home/result")

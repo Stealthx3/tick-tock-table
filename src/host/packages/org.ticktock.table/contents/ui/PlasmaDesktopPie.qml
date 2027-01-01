@@ -316,7 +316,7 @@ Item {
     // Icons and widgets: a right-press opens the file pie or the widget pie,
     // as in the Table card and on the Table. Only the right button: left
     // clicks, the wheel, touch and pen reach Plasma's folder view and the
-    // widgets as before.
+    // widgets as before (a finger's hold on an icon: iconHold below).
     MouseArea {
         id: itemCatcher
         anchors.fill: parent
@@ -341,6 +341,51 @@ Item {
         onPositionChanged: mouse => guest.pieStroke("move", Qt.point(mouse.x, mouse.y))
         onReleased: mouse => guest.pieStroke("release", Qt.point(mouse.x, mouse.y))
         onCanceled: guest.pieStroke("cancel", null)
+    }
+
+    // A finger held on a file, folder or app icon (rule 2.18): the pie its
+    // right-click opens, and on through it in one stroke (rule 2.17). Plasma's
+    // own hold there (its menu, or moving the launcher) comes later and is
+    // replaced. Plasma's other widgets keep Plasma's hold, which moves them.
+    Host.WidgetHoldDrag {
+        id: iconHold
+        surface: guest
+        readonly property var timing: typeof inputArea.holdTiming === "function" ? inputArea.holdTiming("touch-screen") : ({})
+        holdMs: timing.ms ?? GestureValues.pressHoldMs
+        tolerance: timing.tolerance ?? GestureValues.pressHoldDistance
+        touchHeld: (container, x, y, owner) => {
+            const p = guest.mapFromItem(null, x, y);
+            if (guest.editMode || (owner !== "" && owner !== "press-and-hold") || (pieLoader.item && pieLoader.item.controller.open)) {
+                return "";
+            }
+            const widget = guest.widgetAt(p.x, p.y);
+            const file = !widget && guest.fileRowAt(p.x, p.y) >= 0;
+            if (!file && !(widget && guest.isLauncher(widget))) {
+                return "";
+            }
+            iconHold.takeTouch();
+            contextStroke.begin(guest.mapToGlobal(p.x, p.y));
+            if (file) {
+                guest.openFilePie(p.x, p.y, 0);
+                if (!guest.filePieAsked) {
+                    contextStroke.cancel(false); // Plasma's own menu for it
+                }
+            } else if (!guest.openAppPie(widget, p.x, p.y)) {
+                contextStroke.cancel(false);
+                guest.openWidgetPie(widget, p.x, p.y, false, guest.pieMode("touch-screen"));
+            }
+            return "stroke";
+        }
+        onStrokeMoved: (x, y) => contextStroke.move(guest.mapToGlobal(guest.mapFromItem(null, x, y)))
+        onStrokeReleased: (x, y, moved) => contextStroke.release(guest.mapToGlobal(guest.mapFromItem(null, x, y)), moved)
+        onStrokeCancelled: undo => contextStroke.cancel(undo)
+    }
+    Host.ContextStroke {
+        id: contextStroke
+    }
+    function isLauncher(container) {
+        const applet = container.applet ? container.applet.plasmoid : null;
+        return !!applet && applet.pluginName === guest.launcherPlugin && String(applet.configuration.url || "").endsWith(".desktop");
     }
 
     function pieStroke(what, p) {
