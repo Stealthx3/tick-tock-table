@@ -331,6 +331,67 @@ ContainmentItem {
         }
     }
 
+    /// A finger was held on the widget in `container`, at `p` (in root's
+    /// coordinates; holdDrag below): it opens what a right-click there opens,
+    /// the file's pie, the app's, else the widget's. What it does next, for
+    /// holdDrag: "stroke" on through an app's or a file's pie (rule 2.17);
+    /// "move" the widget, whose pie stays only if the finger lifts where it is.
+    /// "" where the widget's own content needs the hold (`owner`): no pie.
+    function touchHeld(container, p, owner) {
+        if (container.editMode || Plasmoid.corona.editMode || root.resizing) {
+            return "";
+        }
+        const plugin = container.applet.plasmoid.pluginName;
+        // Plasma's folder view has a menu of its own on a hold on a file,
+        // which the file's pie replaces, as it does on a right-click.
+        if (owner !== "" && !(plugin === root.cardPlugin && owner === "press-and-hold")) {
+            return "";
+        }
+        holdDrag.takeTouch();
+        if (plugin === root.cardPlugin || plugin === root.launcherPlugin) {
+            contextStroke.begin(root.mapToGlobal(p.x, p.y));
+            if (root.openFilePie(container, p.x, p.y) || root.openAppPie(container, p.x, p.y)) {
+                root.touchStrokeOf = "context";
+                return "stroke";
+            }
+            contextStroke.cancel(false); // neither: context pies was not asked
+        }
+        const area = inputLoader.item;
+        const mode = area && typeof area.modeFor === "function" ? area.modeFor("touch-screen") : -1;
+        root.openWidgetPie(container, p.x, p.y, true, mode >= 0 ? mode : 0);
+        root.touchStrokeOf = "pie";
+        return "move";
+    }
+    /// What the finger that opened a pie drives: "context", context pies', or
+    /// "pie", the widget pie.
+    property string touchStrokeOf: ""
+    Host.ContextStroke {
+        id: contextStroke
+    }
+    /// The finger, still down: "move" on to `p` (in root's coordinates),
+    /// lifted there ("choose") or where it was held ("rest"), or ended with
+    /// nothing chosen ("cancel"; "undo" when it was no hold after all).
+    function touchStroke(what, p) {
+        if (root.touchStrokeOf === "context") {
+            if (what === "move") {
+                contextStroke.move(root.mapToGlobal(p.x, p.y));
+            } else if (what === "choose" || what === "rest") {
+                contextStroke.release(root.mapToGlobal(p.x, p.y), what === "choose");
+            } else {
+                contextStroke.cancel(what === "undo");
+            }
+            return;
+        }
+        const c = pieLoader.item ? pieLoader.item.controller : null;
+        if (what === "move" || what === "choose") {
+            root.pieStroke(what === "move" ? "move" : "release", p);
+        } else if (what === "undo" && c && c.open) {
+            c.dismiss();
+        } else if (c && c.held) {
+            c.pointerCancelled(); // it stays open, for taps
+        }
+    }
+
     /// The widget's own actions the pie offers, with their place in its list.
     function ownActions(applet) {
         const actions = [];
@@ -1449,6 +1510,7 @@ ContainmentItem {
             }
         }
         console.info(tableLog, "tick-tock-table: widgets shown:", shown.length > 0 ? shown.join("; ") : "none");
+        cardItemsLog.restart(); // the card's too, if it is there
     }
     Timer {
         id: shownLog
@@ -1632,7 +1694,8 @@ ContainmentItem {
                     // right-click on any widget opens its widget pie, even on
                     // a widget that takes right-clicks itself. Only the right
                     // button: left clicks, the wheel, touch and pen still
-                    // reach the widget. Off while the resize handles are up.
+                    // reach the widget (a finger's hold: holdDrag below). Off
+                    // while the resize handles are up.
                     MouseArea {
                         anchors.fill: parent
                         z: 1000
@@ -1681,6 +1744,12 @@ ContainmentItem {
                     // leaves the Table working without its pie.
                     source: pieLoader.status === Loader.Ready ? "PieInputSurface.qml" : ""
                     onLoaded: {
+                        // Meta+Space's holds are the shared ones too.
+                        if (item.timings) {
+                            Host.OverlayRouter.holdMs = item.timings.overlayHoldMs;
+                            Host.OverlayRouter.spreadHoldMs = item.timings.overlaySpreadHoldMs;
+                            console.info(tableLog, "tick-tock-table: overlay hold", Host.OverlayRouter.holdMs, "ms, spread hold", Host.OverlayRouter.spreadHoldMs, "ms");
+                        }
                         item.controller = Qt.binding(() => pieLoader.item ? pieLoader.item.controller : null);
                         item.containmentMask = bareWallpaper;
                     }
@@ -1721,6 +1790,11 @@ ContainmentItem {
                         }
                         const p = inputLoader.item.mapToItem(root, x, y);
                         const widget = root.widgetAt(x, y);
+                        // A finger on a widget that takes no touch itself: its
+                        // hold is holdDrag's, like every widget's.
+                        if (widget && inputLoader.item.activeInput === "touch-screen" && holdDrag.touching) {
+                            return;
+                        }
                         if (widget) {
                             root.openWidgetPie(widget, p.x, p.y, held, mode);
                         } else {
@@ -1739,20 +1813,28 @@ ContainmentItem {
                     layout: appletsLayout
                     readonly property var timing: inputLoader.item && typeof inputLoader.item.holdTiming === "function"
                         ? inputLoader.item.holdTiming("touch-screen") : ({})
-                    // PLACEHOLDER 500 ms and 12 px when the matrix gives none
-                    // (its own are guesses too: tick-tock-input open point 14).
-                    holdMs: root.timingValue(timing.ms, 500)
-                    tolerance: root.timingValue(timing.tolerance, 12)
+                    // The shared press and hold where the matrix's touch row
+                    // gives none of its own; the vocabulary's 500 ms and 12 px
+                    // with no input module at all.
+                    readonly property var shared: inputLoader.item ? inputLoader.item.timings : undefined
+                    holdMs: root.timingValue(timing.ms, root.timingValue(shared?.pressHoldMs, 500))
+                    tolerance: root.timingValue(timing.tolerance, root.timingValue(shared?.pressHoldDistance, 12))
                     // On the Table only, not lifted into the overlay; never
                     // with the widgets locked, a widget locked in place, the
                     // overlay's host, or a widget showing its resize handles.
                     enabled: !root.lifted && !Plasmoid.immutable
                     movable: container => !container.isOverlayHost && !container.editMode && root.resizing === null
                         && root.lockedWidgets.indexOf(container.widgetId) < 0
+                    // A finger held on a widget, an app icon or a file (rule
+                    // 2.18): the pie its right-click opens.
+                    touchHeld: (container, x, y, owner) => root.touchHeld(container, appletsLayout.mapToItem(root, appletsLayout.mapFromItem(null, x, y)), owner)
+                    onStrokeMoved: (x, y) => root.touchStroke("move", appletsLayout.mapToItem(root, appletsLayout.mapFromItem(null, x, y)))
+                    onStrokeReleased: (x, y, moved) => root.touchStroke(moved ? "choose" : "rest", appletsLayout.mapToItem(root, appletsLayout.mapFromItem(null, x, y)))
+                    onStrokeCancelled: undo => root.touchStroke(undo ? "undo" : "cancel", null)
                     onHeld: container => console.info(tableLog, "tick-tock-table: widget", container.widgetId, "held; a drag moves it")
                     onStarted: container => {
-                        // A touch hold on a widget that takes no touch may
-                        // have opened its pie: the drag is a move, not a pick.
+                        // A touch hold opened the widget's pie: the drag is a
+                        // move, not a pick.
                         const c = pieLoader.item ? pieLoader.item.controller : null;
                         if (c && c.open) {
                             c.dismiss();

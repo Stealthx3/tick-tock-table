@@ -46,7 +46,6 @@ OverlayRouter::OverlayRouter(QObject *parent)
     : QObject(parent)
 {
     m_hold.setSingleShot(true);
-    m_hold.setInterval(HoldMs);
     connect(&m_hold, &QTimer::timeout, this, [this] {
         if (!m_held) {
             return;
@@ -65,6 +64,32 @@ OverlayRouter::OverlayRouter(QObject *parent)
     const QString service = u"org.kde.kglobalaccel"_s, path = u"/component/plasmashell"_s, iface = u"org.kde.kglobalaccel.Component"_s;
     bus.connect(service, path, iface, u"globalShortcutPressed"_s, this, SLOT(shortcutPressed(QString, QString, qlonglong)));
     bus.connect(service, path, iface, u"globalShortcutReleased"_s, this, SLOT(shortcutReleased(QString, QString, qlonglong)));
+}
+
+int OverlayRouter::holdMs() const
+{
+    return m_holdMs;
+}
+
+void OverlayRouter::setHoldMs(int ms)
+{
+    if (ms > 0 && m_holdMs != ms) {
+        m_holdMs = ms;
+        Q_EMIT holdMsChanged();
+    }
+}
+
+int OverlayRouter::spreadHoldMs() const
+{
+    return m_spreadHoldMs;
+}
+
+void OverlayRouter::setSpreadHoldMs(int ms)
+{
+    if (ms > 0 && m_spreadHoldMs != ms) {
+        m_spreadHoldMs = ms;
+        Q_EMIT spreadHoldMsChanged();
+    }
 }
 
 void OverlayRouter::add(QObject *overlay, int appletId)
@@ -167,7 +192,7 @@ void OverlayRouter::shortcutPressed(const QString &, const QString &shortcut, ql
     if (m_held && m_releaseSeen) {
         return; // a key repeat
     }
-    press(QString(), m_releaseSeen);
+    press(QString(), m_releaseSeen, m_holdMs);
     m_lastFromActivation = false;
 }
 
@@ -192,7 +217,7 @@ void OverlayRouter::activated(int appletId)
     if (m_since.isValid() && (m_since.elapsed() < 300 || (m_held && m_releaseSeen))) {
         return;
     }
-    press(QString(), false);
+    press(QString(), false, m_holdMs);
     m_lastFromActivation = true;
 }
 
@@ -202,7 +227,7 @@ void OverlayRouter::Summon(const QString &output)
     if (refused(&TableConfig::overlaySummonGesture, "OverlaySummonGesture")) {
         return;
     }
-    press(output, false);
+    press(output, false, m_holdMs);
 }
 
 void OverlayRouter::Press(const QString &output)
@@ -211,7 +236,7 @@ void OverlayRouter::Press(const QString &output)
     if (refused(&TableConfig::overlaySummonGesture, "OverlaySummonGesture")) {
         return;
     }
-    press(output, true, HoldExtraMs);
+    press(output, true, m_spreadHoldMs);
 }
 
 void OverlayRouter::Release()

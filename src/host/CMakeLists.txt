@@ -33,6 +33,7 @@ target_sources(TickTockTableHostQml PRIVATE qml/screenlayout.cpp qml/screenlayou
     qml/tableactivepie.cpp qml/tableactivepie.h
     qml/tableactivities.cpp qml/tableactivities.h
     qml/widgetholddrag.cpp qml/widgetholddrag.h
+    qml/contextstroke.cpp qml/contextstroke.h
     qml/tablesurfaces.cpp qml/tablesurfaces.h
     qml/tablelog.cpp qml/tablelog.h)
 # The Table's user settings: the [Table] group of ticktockrc (decision 18),

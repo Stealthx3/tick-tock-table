@@ -39,18 +39,25 @@ class OverlayRouter : public QObject
     QML_ELEMENT
     QML_SINGLETON
     Q_CLASSINFO("D-Bus Interface", "org.ticktock.Table.Overlay")
+    Q_PROPERTY(int holdMs READ holdMs WRITE setHoldMs NOTIFY holdMsChanged)
+    Q_PROPERTY(int spreadHoldMs READ spreadHoldMs WRITE setSpreadHoldMs NOTIFY spreadHoldMsChanged)
 
 public:
     static OverlayRouter *instance();
     static OverlayRouter *create(QQmlEngine *, QJSEngine *);
 
-    /// How long a press must last to count as held (PLACEHOLDER: no document
-    /// gives the time; rule 5.7 says only "held").
-    static constexpr int HoldMs = 400;
+    /// How long Meta+Space must last to count as held: the shared timings'
+    /// overlay hold (the gesture vocabulary, approved 2026-12-30). The Table
+    /// sets both from tick-tock-input's GestureValues; until then, and without
+    /// that module, they are the vocabulary's values.
+    int holdMs() const;
+    void setHoldMs(int ms);
     /// Press(output) comes from triggers that are already a hold (a pinch
     /// held, a remote's long press): rule 5.7 spreads those to every screen
-    /// only when held 2 s longer.
-    static constexpr int HoldExtraMs = 2000;
+    /// only when held this much longer, the shared timings' overlay spread
+    /// hold.
+    int spreadHoldMs() const;
+    void setSpreadHoldMs(int ms);
     /// How long a summon waits for KWin to name the screen in use before it
     /// takes the first overlay: plasmashell's interface must not freeze on a
     /// busy compositor.
@@ -74,6 +81,10 @@ public Q_SLOTS:
     Q_SCRIPTABLE void Press(const QString &output);
     Q_SCRIPTABLE void Release();
 
+Q_SIGNALS:
+    void holdMsChanged();
+    void spreadHoldMsChanged();
+
 private Q_SLOTS:
     void shortcutPressed(const QString &component, const QString &shortcut, qlonglong timestamp);
     void shortcutReleased(const QString &component, const QString &shortcut, qlonglong timestamp);
@@ -96,7 +107,7 @@ private:
     void open(QObject *overlay, const QString &why);
     /// `releaseWillCome`: the trigger reports its release, so a hold can be
     /// told from a tap. Otherwise the press is a tap.
-    void press(const QString &output, bool releaseWillCome, int holdMs = HoldMs);
+    void press(const QString &output, bool releaseWillCome, int holdMs);
     void release();
     QObject *overlayOn(const QString &output) const;
 
@@ -105,6 +116,8 @@ private:
         int appletId = 0;
     };
     QList<Entry> m_overlays;
+    int m_holdMs = 500;
+    int m_spreadHoldMs = 2000;
     QTimer m_hold;
     QElapsedTimer m_since; ///< Since the last press.
     bool m_held = false;
